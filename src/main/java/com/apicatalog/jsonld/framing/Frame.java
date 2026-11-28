@@ -376,6 +376,27 @@ public final class Frame {
         return false;
     }
 
+    public static Object unwrapContext(Object document) throws JsonLdException {
+
+        if (!(document instanceof Map object)) {
+            throw new JsonLdException(ErrorCode.INVALID_CONTEXT_ENTRY,
+                    "Document is not map but [" + document.getClass() + "].");
+        }
+
+        final var context = object.get(Keywords.CONTEXT);
+
+        if (context != null
+                && (context instanceof String uri && !uri.isBlank()
+                        || context instanceof Map map && !map.isEmpty()
+                        || context instanceof Collection col && !col.isEmpty())) {
+            return context;
+        }
+
+        return Map.of();
+
+    }
+
+    @SuppressWarnings("unchecked")
     private static Collection<String> keysOf(Object frame) {
         return frame instanceof Map map
                 ? map.keySet()

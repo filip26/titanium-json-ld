@@ -29,6 +29,7 @@ import com.apicatalog.jsonld.JsonLdException;
 import com.apicatalog.jsonld.JsonLdException.ErrorCode;
 import com.apicatalog.jsonld.Options;
 import com.apicatalog.jsonld.context.Context;
+import com.apicatalog.jsonld.context.ContextBuilder;
 import com.apicatalog.jsonld.context.TermDefinition;
 import com.apicatalog.jsonld.expansion.UriExpansion;
 import com.apicatalog.jsonld.lang.JsonLdAdapter;
@@ -150,27 +151,23 @@ public final class Compaction {
 
         // 1.
         Context typeContext = context;
-        Context activeContext = context;
+        Context objectContext = context;
 
-        final var propertyDefinition = activeContext.findTerm(property).orElse(null);
+        final var propertyDefinition = objectContext.findTerm(property).orElse(null);
 
         // 5.
-        if (activeContext.previousContext() != null
+        if (objectContext.previousContext() != null
                 && !object.containsKey(Keywords.VALUE)
                 && !(object.containsKey(Keywords.ID)
                         && object.size() == 1)) {
-            activeContext = activeContext.previousContext();
+            objectContext = objectContext.previousContext();
         }
 
         // 6.
         if (propertyDefinition != null && propertyDefinition.hasLocalContext()) {
-
-            var localContext = propertyDefinition.localContext();
-
-            activeContext = activeContext
-                    .builder(options.loader(), runtime)
+            objectContext = ContextBuilder.with(options.loader(), runtime)
                     .overrideProtected(true)
-                    .build(localContext, propertyDefinition.baseUrl());
+                    .build(objectContext, propertyDefinition.localContext(), propertyDefinition.baseUrl());
         }
 
         // 7.
@@ -178,7 +175,7 @@ public final class Compaction {
                 && (!options.isRdfStar() || !object.containsKey(Keywords.ANNOTATION))) {
 
             final var result = ValueCompaction.compact(
-                    activeContext,
+                    objectContext,
                     object,
                     property,
                     options);
@@ -196,7 +193,7 @@ public final class Compaction {
                 && propertyDefinition.hasContainerMapping(Keywords.LIST)) {
 
             return Compaction
-                    .with(activeContext, options, runtime)
+                    .with(objectContext, options, runtime)
                     .compactArrays(compactArrays)
                     .ordered(ordered)
                     .compact(property, object.get(Keywords.LIST));
@@ -215,7 +212,7 @@ public final class Compaction {
 
             for (final var type : JsonLdAdapter.asCollection(object.get(Keywords.TYPE))) {
                 compactedTypes.add(UriCompaction.withVocab(
-                        activeContext,
+                        objectContext,
                         (String) type,
                         options));
             }
@@ -228,14 +225,10 @@ public final class Compaction {
 
                 // 11.1.
                 if (termDefinition != null && termDefinition.localContext() != null) {
-
-                    final var localContext = termDefinition.localContext();
-
-                    activeContext = activeContext
-                            .builder(options.loader(), runtime)
+                    objectContext = ContextBuilder.with(
+                            options.loader(), runtime)
                             .propagate(false)
-                            .build(localContext,
-                                    termDefinition.baseUrl());
+                            .build(objectContext, termDefinition.localContext(), termDefinition.baseUrl());
                 }
             }
         }
@@ -258,12 +251,12 @@ public final class Compaction {
 
                 // 12.1.1.
                 if (expandedValue instanceof String stringValue) {
-                    compactedValue = UriCompaction.compact(activeContext, stringValue, options);
+                    compactedValue = UriCompaction.compact(objectContext, stringValue, options);
 
                     // JSON-LD-star
                 } else if (options.isRdfStar()
                         && JsonLdAdapter.isEmbedded(expandedValue)) {
-                    compactedValue = Compaction.with(activeContext, options, runtime)
+                    compactedValue = Compaction.with(objectContext, options, runtime)
                             .compactArrays(compactArrays)
                             .ordered(ordered)
                             .compact(expandedValue);
@@ -271,7 +264,7 @@ public final class Compaction {
 
                 // 12.1.3.
                 result.put(
-                        UriCompaction.withVocab(activeContext, expandedProperty, options),
+                        UriCompaction.withVocab(objectContext, expandedProperty, options),
                         compactedValue);
 
                 continue;
@@ -306,12 +299,12 @@ public final class Compaction {
                 }
 
                 // 12.2.3.
-                final var alias = UriCompaction.withVocab(activeContext, expandedProperty, options);
+                final var alias = UriCompaction.withVocab(objectContext, expandedProperty, options);
 
                 // 12.2.4.
                 final boolean asArray = !compactArrays
-                        || (activeContext.isV11()
-                                && activeContext.findTerm(alias).filter(t -> t.hasContainerMapping(Keywords.SET))
+                        || (objectContext.isV11()
+                                && objectContext.findTerm(alias).filter(t -> t.hasContainerMapping(Keywords.SET))
                                         .isPresent());
 
                 // 12.2.5.
@@ -326,7 +319,7 @@ public final class Compaction {
 
                 // 12.3.1.
                 final var compactedMap = (Map<String, ?>) Compaction
-                        .with(activeContext, options, runtime)
+                        .with(objectContext, options, runtime)
                         .compactArrays(compactArrays)
                         .ordered(ordered)
                         .compact(Keywords.REVERSE, expandedValue);
@@ -337,14 +330,14 @@ public final class Compaction {
                 for (final var entry : compactedMap.entrySet()) {
 
                     // 12.3.2.1.
-                    if (activeContext
+                    if (objectContext
                             .findTerm(entry.getKey())
                             .filter(TermDefinition::isReverseProperty)
                             .isPresent()) {
 
                         // 12.3.2.1.1
                         final boolean asArray = !compactArrays
-                                || activeContext
+                                || objectContext
                                         .findTerm(entry.getKey())
                                         .filter(td -> td.hasContainerMapping(Keywords.SET))
                                         .isPresent();
@@ -368,7 +361,7 @@ public final class Compaction {
 
                     // 12.8.3.2.
                     result.put(
-                            UriCompaction.withVocab(activeContext, Keywords.REVERSE, options),
+                            UriCompaction.withVocab(objectContext, Keywords.REVERSE, options),
                             remaining);
                 }
 
@@ -381,7 +374,7 @@ public final class Compaction {
 
                 // 12.4.1.
                 final var compactedValue = Compaction
-                        .with(activeContext, options, runtime)
+                        .with(objectContext, options, runtime)
                         .compactArrays(compactArrays)
                         .ordered(ordered)
                         .compact(property, expandedValue);
@@ -405,7 +398,7 @@ public final class Compaction {
 
                 // 12.6.2.
                 result.put(
-                        UriCompaction.withVocab(activeContext, expandedProperty, options),
+                        UriCompaction.withVocab(objectContext, expandedProperty, options),
                         expandedValue);
 
                 continue;
@@ -416,14 +409,14 @@ public final class Compaction {
 
                 // 12.7.1.
                 final var itemActiveProperty = UriCompaction.withVocab(
-                        activeContext,
+                        objectContext,
                         expandedProperty,
                         expandedValue,
                         insideReverse,
                         options);
 
                 // 12.7.2.
-                final Optional<String> nestProperty = activeContext
+                final Optional<String> nestProperty = objectContext
                         .findTerm(itemActiveProperty)
                         .map(TermDefinition::nestValue);
 
@@ -434,7 +427,7 @@ public final class Compaction {
                     // 12.7.2.1.
                     if (!Keywords.NEST.equals(nestTerm)
                             && !Keywords.NEST.equals(
-                                    UriExpansion.with(activeContext, options.loader(), runtime)
+                                    UriExpansion.with(objectContext, options.loader(), runtime)
                                             .vocab(true)
                                             .expand(nestTerm))) {
                         throw new JsonLdException(ErrorCode.INVALID_KEYWORD_NEST_VALUE);
@@ -461,7 +454,7 @@ public final class Compaction {
 
                 // 12.8.1.
                 final var itemActiveProperty = UriCompaction.withVocab(
-                        activeContext,
+                        objectContext,
                         expandedProperty,
                         expandedItem,
                         insideReverse,
@@ -471,7 +464,7 @@ public final class Compaction {
                 String nestResultKey = null;
 
                 // 12.8.2.
-                final Optional<String> nestProperty = activeContext
+                final Optional<String> nestProperty = objectContext
                         .findTerm(itemActiveProperty)
                         .map(TermDefinition::nestValue);
 
@@ -482,7 +475,7 @@ public final class Compaction {
                     // 12.8.2.1.
                     if (!Keywords.NEST.equals(nestTerm)
                             && !Keywords.NEST.equals(
-                                    UriExpansion.with(activeContext, options.loader(), runtime)
+                                    UriExpansion.with(objectContext, options.loader(), runtime)
                                             .vocab(true)
                                             .expand(nestTerm))) {
                         throw new JsonLdException(ErrorCode.INVALID_KEYWORD_NEST_VALUE);
@@ -500,7 +493,7 @@ public final class Compaction {
                 }
 
                 // 12.8.4.
-                final Collection<String> container = activeContext
+                final Collection<String> container = objectContext
                         .findTerm(itemActiveProperty)
                         .map(TermDefinition::containerMapping)
                         .orElse(List.of());
@@ -524,7 +517,7 @@ public final class Compaction {
                 }
 
                 Object compactedItem = Compaction
-                        .with(activeContext, options, runtime)
+                        .with(objectContext, options, runtime)
                         .compactArrays(compactArrays)
                         .ordered(ordered)
                         .compact(itemActiveProperty, expandedItemValue);
@@ -540,12 +533,12 @@ public final class Compaction {
                     if (!container.contains(Keywords.LIST)) {
 
                         // 12.8.7.2.1.
-                        final var key = UriCompaction.withVocab(activeContext, Keywords.LIST, options);
+                        final var key = UriCompaction.withVocab(objectContext, Keywords.LIST, options);
 
                         // 12.8.7.2.2.
                         if (expandedItemMap.containsKey(Keywords.INDEX)) {
 
-                            final var indexKey = UriCompaction.withVocab(activeContext, Keywords.INDEX, options);
+                            final var indexKey = UriCompaction.withVocab(objectContext, Keywords.INDEX, options);
 
                             compactedItem = Map.of(
                                     key, compactedItem,
@@ -579,10 +572,10 @@ public final class Compaction {
 
                         if (id instanceof String idString) {
 
-                            mapKey = UriCompaction.compact(activeContext, idString, options);
+                            mapKey = UriCompaction.compact(objectContext, idString, options);
 
                         } else if (id == null) {
-                            mapKey = UriCompaction.withVocab(activeContext, Keywords.NONE, options);
+                            mapKey = UriCompaction.withVocab(objectContext, Keywords.NONE, options);
 
                         } else {
                             throw new IllegalStateException();
@@ -625,7 +618,7 @@ public final class Compaction {
                         // 12.8.8.3.1.
                         if (compactedItem instanceof Collection array && array.size() > 1) {
                             compactedItem = Map.of(
-                                    UriCompaction.withVocab(activeContext, Keywords.INCLUDED, options),
+                                    UriCompaction.withVocab(objectContext, Keywords.INCLUDED, options),
                                     compactedItem);
                         }
 
@@ -644,16 +637,16 @@ public final class Compaction {
                         // 12.8.8.4.2.
                         if (expandedItemMap.containsKey(Keywords.ID)) {
                             compactedItemMap = Map.of(
-                                    UriCompaction.withVocab(activeContext, Keywords.GRAPH, options),
+                                    UriCompaction.withVocab(objectContext, Keywords.GRAPH, options),
                                     compactedItem,
-                                    UriCompaction.withVocab(activeContext, Keywords.ID, options),
-                                    UriCompaction.compact(activeContext, (String) expandedItemMap.get(Keywords.ID),
+                                    UriCompaction.withVocab(objectContext, Keywords.ID, options),
+                                    UriCompaction.compact(objectContext, (String) expandedItemMap.get(Keywords.ID),
                                             options));
 
                         } else {
                             // 12.8.8.4.1.
                             compactedItemMap = Map.of(
-                                    UriCompaction.withVocab(activeContext, Keywords.GRAPH, options),
+                                    UriCompaction.withVocab(objectContext, Keywords.GRAPH, options),
                                     compactedItem);
                         }
 
@@ -663,7 +656,7 @@ public final class Compaction {
                         if (expandedItemMap.containsKey(Keywords.INDEX)) {
 
                             var map = new LinkedHashMap<>(compactedItemMap);
-                            map.put(UriCompaction.withVocab(activeContext, Keywords.INDEX, options),
+                            map.put(UriCompaction.withVocab(objectContext, Keywords.INDEX, options),
                                     (String) expandedItemMap.get(Keywords.INDEX));
 
                             compactedItem = map;
@@ -696,10 +689,10 @@ public final class Compaction {
                         keyToCompact = Keywords.TYPE;
                     }
 
-                    var containerKey = UriCompaction.withVocab(activeContext, keyToCompact, options);
+                    var containerKey = UriCompaction.withVocab(objectContext, keyToCompact, options);
 
                     // 12.8.9.3.
-                    final var indexKey = activeContext
+                    final var indexKey = objectContext
                             .findTerm(itemActiveProperty)
                             .map(TermDefinition::indexMapping)
                             .orElse(Keywords.INDEX);
@@ -734,8 +727,8 @@ public final class Compaction {
 
                         // 12.8.9.6.1.
                         containerKey = UriCompaction.withVocab(
-                                activeContext,
-                                UriExpansion.with(activeContext, options.loader(), runtime)
+                                objectContext,
+                                UriExpansion.with(objectContext, options.loader(), runtime)
                                         .expand(indexKey),
                                 options);
 
@@ -868,13 +861,13 @@ public final class Compaction {
                         // 12.8.9.8.4.
                         if (compactedItem instanceof Map map && map.size() == 1) {
 
-                            final var expandedKey = UriExpansion.with(activeContext, options.loader(), runtime)
+                            final var expandedKey = UriExpansion.with(objectContext, options.loader(), runtime)
                                     .vocab(true)
                                     .expand((String) map.keySet().iterator().next());
 
                             if (Keywords.ID.equals(expandedKey)) {
                                 compactedItem = Compaction
-                                        .with(activeContext, options, runtime)
+                                        .with(objectContext, options, runtime)
                                         .compact(itemActiveProperty,
                                                 Map.of(
                                                         Keywords.ID,
@@ -885,7 +878,7 @@ public final class Compaction {
 
                     // 12.8.9.9.
                     if (mapKey == null) {
-                        mapKey = UriCompaction.withVocab(activeContext, Keywords.NONE, options);
+                        mapKey = UriCompaction.withVocab(objectContext, Keywords.NONE, options);
                     }
 
                     // 12.8.9.10.

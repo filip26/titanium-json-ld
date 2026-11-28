@@ -24,8 +24,8 @@ import java.util.function.BiConsumer;
 
 import com.apicatalog.jsonld.JsonLdException;
 import com.apicatalog.jsonld.lang.Keywords;
-import com.apicatalog.jsonld.runtime.Execution.EventType;
 import com.apicatalog.jsonld.runtime.Execution.EventConsumer;
+import com.apicatalog.jsonld.runtime.Execution.EventType;
 
 public final class TypeMapCollector implements EventConsumer {
 
@@ -62,10 +62,6 @@ System.out.println("onEvent " + type + ", " + key + ", " + value);
             return;
 
         case TERM_KEY:
-//            throw new IllegalStateException();
-//            if (!Keywords.contains(value)) {
-//                return;
-//            }
             return;
             
         case TYPE_KEY:

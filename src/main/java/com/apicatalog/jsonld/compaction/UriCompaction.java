@@ -75,13 +75,7 @@ public final class UriCompaction {
             return null;
         }
 
-        // 2.
-        if (context.inverseContext() == null) {
-            context.createInverseContext();
-        }
-
-        // 3.
-        final var inverseContext = context.inverseContext();
+        final var inverseContext = context.createInverseContext();
 
         var node = value;
 
@@ -458,7 +452,7 @@ public final class UriCompaction {
         String compactUri = null;
 
         // 7.
-        for (final var termEntry : context.termsMapping().entrySet()) {
+        for (final var termEntry : context.terms().entrySet()) {
 
             final var termDefinition = termEntry.getValue();
 

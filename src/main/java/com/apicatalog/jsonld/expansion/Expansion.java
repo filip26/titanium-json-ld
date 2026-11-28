@@ -24,6 +24,7 @@ import java.util.Map;
 import com.apicatalog.jsonld.JsonLdException;
 import com.apicatalog.jsonld.Options;
 import com.apicatalog.jsonld.context.Context;
+import com.apicatalog.jsonld.context.ContextBuilder;
 import com.apicatalog.jsonld.context.TermDefinition;
 import com.apicatalog.jsonld.lang.Keywords;
 import com.apicatalog.jsonld.runtime.Execution;
@@ -88,9 +89,7 @@ public final class Expansion {
 
         // 3. If active property has a term definition in active context with a local
         // context, initialize property-scoped context to that local context.
-        var propertyContext = activeContext
-                .findTerm(activeProperty)
-                .orElse(null);
+        var propertyContext = activeContext.findTerm(activeProperty).orElse(null);
 
         // Extension: CBOR-LD context keys collector
         if (params.runtime().hasContextKeysCollector()
@@ -181,12 +180,10 @@ public final class Expansion {
          */
         if (propertyContext != null && propertyContext.hasLocalContext()) {
             return ValueExpansion.expand(
-                    context
-                            .builder(params.options().loader(), params.runtime())
-                            .build(propertyContext.localContext(),
-                                    context.findTerm(property)
-                                            .map(TermDefinition::baseUrl)
-                                            .orElse(null)),
+                    ContextBuilder.with(params.options().loader(), params.runtime())
+                            .build(context, propertyContext.localContext(), context.findTerm(property)
+                                    .map(TermDefinition::baseUrl)
+                                    .orElse(null)),
                     property,
                     node,
                     params);

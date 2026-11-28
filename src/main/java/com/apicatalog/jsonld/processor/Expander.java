@@ -19,13 +19,12 @@ import java.net.URI;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
-import java.util.Set;
 
 import com.apicatalog.jsonld.Document;
 import com.apicatalog.jsonld.JsonLdException;
 import com.apicatalog.jsonld.Options;
 import com.apicatalog.jsonld.context.Context;
+import com.apicatalog.jsonld.context.ContextBuilder;
 import com.apicatalog.jsonld.expansion.Expansion;
 import com.apicatalog.jsonld.expansion.Expansion.Params;
 import com.apicatalog.jsonld.lang.Keywords;
@@ -134,12 +133,9 @@ public final class Expander {
             baseUri = options.base();
         }
 
-        var builder = new Context.Builder(
-                baseUri,
-                baseUrl,
-                options.mode())
-                .runtime(runtime)
-                .loader(options.loader());
+        var builder = ContextBuilder.with(options.loader(), runtime)
+                .useInline(options.useInlineContexts())
+                .init(options.mode(), baseUri, baseUrl);
 
         // 6. If the expandContext option in options is set, update the active context
         // using the Context Processing algorithm, passing the expandContext as
@@ -147,20 +143,12 @@ public final class Expander {
         // If expandContext is a map having an @context entry, pass that entry's value
         // instead for local context.
         if (options.expandContext() != null) {
-            final var expandContext = options.expandContext();
-
-            builder.update(
-                    extractExpansionContext(expandContext),
-                    true,
-                    baseUrl);
+            builder.addContext(Context.unwrap(options.expandContext()), baseUrl);
         }
 
         // 7.
         if (context != null) {
-            builder.update(
-                    context.toString(),
-                    true,
-                    context);
+            builder.addContext(context.toString(), context);
         }
 
         return builder.build();
@@ -198,7 +186,7 @@ public final class Expander {
 
         // 8.2
         if (expanded == null) {
-            return Set.of();
+            return List.of();
         }
 
         if (expanded instanceof Collection<?> collection) {
@@ -206,43 +194,6 @@ public final class Expander {
         }
 
         // 8.3
-        return Set.of(expanded);
-    }
-
-    // TODO replace with Context.unwrap?
-    @Deprecated
-    private static Object extractExpansionContext(final Object context) throws JsonLdException {
-        // Defensive null check — optional, but safer in utility code
-        Objects.requireNonNull(context, "context must not be null");
-
-        // Case 1: Collection
-        if (context instanceof Collection col) {
-            // Single-element collection: check if it’s a map with @context key
-            if (col.size() == 1) {
-                final var element = col.iterator().next();
-
-                if (element instanceof Map map
-                        && map.containsKey(Keywords.CONTEXT)) {
-                    return map.get(Keywords.CONTEXT);
-                }
-            }
-            // Otherwise return the raw node
-            return context;
-        }
-
-        // Case 2: Map with @context key
-        if (context instanceof Map map
-                && map.containsKey(Keywords.CONTEXT)) {
-            return map.get(Keywords.CONTEXT);
-        }
-
-        return context;
-//        // Case 3: Native adapter — wrap as list
-//        if (NativeAdapter.instance().isCompatibleWith(context.adapter())) {
-//            return List.of(context.node());
-//        }
-//
-//        // Case 4: Fallback — materialize node and wrap
-//        return List.of(NativeMaterializer.node(context));
+        return List.of(expanded);
     }
 }

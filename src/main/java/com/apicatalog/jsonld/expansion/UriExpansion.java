@@ -16,11 +16,13 @@
 package com.apicatalog.jsonld.expansion;
 
 import java.util.Map;
+import java.util.Optional;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
 import com.apicatalog.jsonld.JsonLdException;
 import com.apicatalog.jsonld.Options;
+import com.apicatalog.jsonld.context.ActiveContext;
 import com.apicatalog.jsonld.context.Context;
 import com.apicatalog.jsonld.context.TermDefinition;
 import com.apicatalog.jsonld.lang.Keywords;
@@ -64,7 +66,7 @@ public final class UriExpansion {
     private static final Logger LOGGER = Logger.getLogger(UriExpansion.class.getName());
 
     // mandatory
-    private final Context activeContext;
+    private Context context;
     private final DocumentLoader loader;
     private final Execution runtime;
 
@@ -76,8 +78,8 @@ public final class UriExpansion {
     private Map<String, ?> localContext;
     private Map<String, Boolean> defined;
 
-    private UriExpansion(final Context activeContext, final DocumentLoader loader, final Execution runtime) {
-        this.activeContext = activeContext;
+    private UriExpansion(final Context context, final DocumentLoader loader, final Execution runtime) {
+        this.context = context;
         this.loader = loader;
         this.runtime = runtime;
 
@@ -93,16 +95,16 @@ public final class UriExpansion {
      * Creates a new {@link UriExpansion} instance for the given active context.
      * This is the entry point for configuring and executing an URI expansion.
      *
-     * @param activeContext the active context to use for expansion
+     * @param context the active context to use for expansion
      * @param loader
      * @param runtime
      * @return a new, configurable {@code UriExpansion} instance
      */
     public static final UriExpansion with(
-            final Context activeContext,
+            final Context context,
             final DocumentLoader loader,
             final Execution runtime) {
-        return new UriExpansion(activeContext, loader, runtime);
+        return new UriExpansion(context, loader, runtime);
     }
 
     /**
@@ -133,7 +135,7 @@ public final class UriExpansion {
 
         initLocalContext(value);
 
-        final var definition = activeContext.findTerm(value)
+        final var definition = context.findTerm(value)
                 .filter(term -> vocab || Keywords.contains(term.uriMapping()));
 
         // 4. if active context has a term definition for value,
@@ -217,11 +219,11 @@ public final class UriExpansion {
      * Sets the map of defined terms to prevent circular definitions during context
      * processing.
      *
-     * @param value a map tracking which terms have been defined
+     * @param defined a map tracking which terms have been defined // * @param terms
      * @return this instance, for method chaining
      */
-    public UriExpansion defined(Map<String, Boolean> value) {
-        this.defined = value;
+    public UriExpansion defined(Map<String, Boolean> defined) {
+        this.defined = defined;
         return this;
     }
 
@@ -254,18 +256,21 @@ public final class UriExpansion {
          */
         if (localContext != null && localContext.get(value) instanceof String localValue) {
 
+            if (!(context instanceof ActiveContext activeContext)) {
+                throw new IllegalStateException();
+            }
+
             if (!defined.containsKey(localValue) || Boolean.FALSE.equals(defined.get(localValue))) {
-                activeContext
-                        .addTerm(
-                                value,
-                                localContext,
-                                defined,
-                                loader,
-                                runtime);
+                activeContext.addTerm(
+                        value,
+                        localContext,
+                        defined,
+                        loader,
+                        runtime);
 
                 // Extension: CBOR-LD context keys collector
                 if (runtime.hasContextKeysCollector()) {
-                    runtime.acceptContextKeys(activeContext.termsMapping().keySet());
+                    runtime.acceptContextKeys(activeContext.terms().keySet());
                 }
             }
         }
@@ -291,17 +296,21 @@ public final class UriExpansion {
                 && localContext.containsKey(prefix)
                 && !Boolean.TRUE.equals(defined.get(prefix))) {
 
+            if (!(context instanceof ActiveContext activeContext)) {
+                throw new IllegalStateException();
+            }
+
             activeContext.addTerm(prefix, localContext, defined, loader, runtime);
 
             // Extension: CBOR-LD context keys collector
             if (runtime.hasContextKeysCollector()) {
-                runtime.acceptContextKeys(activeContext.termsMapping().keySet());
+                runtime.acceptContextKeys(activeContext.terms().keySet());
             }
         }
 
         // 6.4. If the prefix is a term in the active context, append the suffix to its
         // URI mapping.
-        return activeContext.findTerm(prefix)
+        return Optional.ofNullable(context.terms().get(prefix))
                 .filter(TermDefinition::isPrefix)
                 .map(TermDefinition::uriMapping)
                 .map(uriMapping -> uriMapping + suffix)
@@ -318,15 +327,19 @@ public final class UriExpansion {
     private String expandResult(final String result) {
         // 7. If vocab is true, and active context has a vocabulary mapping,
         // return the result of concatenating the vocabulary mapping with value.
-        if (vocab && activeContext.vocabularyMapping() != null) {
-            return activeContext.vocabularyMapping() + result;
+        if (vocab && context.vocabularyMapping() != null) {
+            return context.vocabularyMapping() + result;
 
         } else if (documentRelative) {
             // 8. If documentRelative is true, resolve the result against the base URI.
-            return UriResolver.resolve(activeContext.baseUri(), result);
+            return UriResolver.resolve(context.baseUri(), result);
         }
 
         // 9. Return the result as is.
         return result;
+    }
+
+    public Context context() {
+        return context;
     }
 }

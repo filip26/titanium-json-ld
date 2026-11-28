@@ -30,7 +30,8 @@ import java.util.logging.Logger;
 import com.apicatalog.jsonld.JsonLdException;
 import com.apicatalog.jsonld.JsonLdException.ErrorCode;
 import com.apicatalog.jsonld.context.Context;
-import com.apicatalog.jsonld.context.Direction;
+import com.apicatalog.jsonld.context.Context.Direction;
+import com.apicatalog.jsonld.context.ContextBuilder;
 import com.apicatalog.jsonld.context.TermDefinition;
 import com.apicatalog.jsonld.expansion.Expansion.Params;
 import com.apicatalog.jsonld.lang.JsonLdAdapter;
@@ -255,11 +256,8 @@ final class ObjectExpansion1314 {
 
                         // TODO contextKeys?
 
-                        mapContext = mapContext
-                                .builder(params.options().loader(), params.runtime())
-                                .build(
-                                        indexTermDefinition.localContext(),
-                                        indexTermDefinition.baseUrl());
+                        mapContext = ContextBuilder.with(params.options().loader(), params.runtime())
+                                .build(mapContext, indexTermDefinition.localContext(), indexTermDefinition.baseUrl());
                     }
 
                     // 13.8.3.3.
@@ -1084,16 +1082,11 @@ final class ObjectExpansion1314 {
                         && Keywords.JSON.equals(inputType))) {
 
             if (Keywords.TYPE.equals(expandedProperty)) {
-                if (expandedValue instanceof String typeValue) {
-                    params.runtime().fireEvent(EventType.TYPE_KEY, Keywords.TYPE, typeValue);
-
-                } else if (expandedValue instanceof Collection<?> types && types.size() == 1) {
-
+                if (expandedValue instanceof Collection<?> types && types.size() == 1) {
                     params.runtime().fireEvent(EventType.TYPE_KEY, Keywords.TYPE, (String) types.iterator().next());
 
-                } else if (params.runtime().hasEventConsumer()
-                        && expandedValue instanceof Collection<?> types) {
-                    params.runtime().fireEvent(EventType.TYPE_KEY, expandedProperty, types);
+                } else {
+                    params.runtime().fireEvent(EventType.TYPE_KEY, Keywords.TYPE, expandedValue);
                 }
             }
 
@@ -1120,15 +1113,12 @@ final class ObjectExpansion1314 {
 
         // step 8
         if (propertyDefinition != null && propertyDefinition.hasLocalContext()) {
-            activeContext = activeContext
-                    .builder(params.options().loader(), params.runtime())
+            activeContext = ContextBuilder.with(params.options().loader(), params.runtime())
                     .overrideProtected(true)
-                    .build(
-                            propertyDefinition.localContext(),
-                            activeContext
-                                    .findTerm(activeProperty)
-                                    .map(TermDefinition::baseUrl)
-                                    .orElse(null));
+                    .build(activeContext, propertyDefinition.localContext(), activeContext
+                            .findTerm(activeProperty)
+                            .map(TermDefinition::baseUrl)
+                            .orElse(null));
 
             // TODO contextKeys?
         }

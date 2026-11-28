@@ -72,7 +72,7 @@ class PoliciesTest {
             Expander.expand(
                     JsonLd.load(testCase.input, options),
                     options,
-                    Execution.of(options).add(termMapper));
+                    Execution.of(options).addEventConsumer(termMapper));
 
             if (testCase.expectErrorCode != null) {
                 JunitRunner.write(testCase, null, null, null);

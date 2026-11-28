@@ -25,6 +25,7 @@ import com.apicatalog.jsonld.Options;
 import com.apicatalog.jsonld.compaction.Compaction;
 import com.apicatalog.jsonld.compaction.UriCompaction;
 import com.apicatalog.jsonld.context.Context;
+import com.apicatalog.jsonld.context.ContextBuilder;
 import com.apicatalog.jsonld.lang.JsonLdAdapter;
 import com.apicatalog.jsonld.lang.Keywords;
 import com.apicatalog.jsonld.runtime.Execution;
@@ -124,54 +125,21 @@ public final class Compactor {
 //                .orElse(JsonValue.EMPTY_JSON_OBJECT);
 
         // 7.
-        final var builder = new Context.Builder(options.mode())
-                .runtime(runtime)
-                .loader(options.loader())
-                .update(localContext, options.useInlineContexts(), contextBase);
+        final var activeContext = ContextBuilder.with(options.loader(), runtime)
+                .useInline(options.useInlineContexts())
+                .init(options.mode(), null, null)
+                .addContext(localContext, contextBase)
+                .build();
 
         // 8.
-        if (builder.baseUri() == null) {
-
+        if (activeContext.baseUri() == null) {
             if (options.base() != null) {
-                builder.baseUri(options.base());
+                activeContext.baseUri(options.base());
 
             } else if (options.isCompactToRelative()) {
-                builder.baseUri(baseUrl);
+                activeContext.baseUri(baseUrl);
             }
         }
-
-        return compact(
-                expanded,
-                builder.build(),
-                localContext,
-                options,
-                runtime);
-    }
-
-    static final Map<String, ?> compact(
-            final Object expanded,
-            final Context context,
-            final Object contextSource,
-            final Options options,
-            final Execution runtime) throws JsonLdException {
-
-        var activeContext = context;
-
-//        // 8.
-//        if (builder.baseUri() == null) {
-
-//            if (options.getBase() != null) {
-//        activeContext = new Context.Builder(context)
-//                .baseUri(options.getBase())
-//                .build();
-
-//                builder.baseUri(options.getBase());
-//
-//            } else if (options.isCompactToRelative()) {
-//                builder.baseUri(baseUrl);
-//            }
-//        }
-//
 
         // 9.
         var compactedOutput = Compaction
@@ -186,18 +154,17 @@ public final class Compactor {
             if (col.isEmpty()) {
                 return Map.of();
 
-            } else if (JsonLdAdapter.isEmptyOrNull(contextSource)) {
+            } else if (JsonLdAdapter.isEmptyOrNull(localContext)) {
                 return Map.of(
-                        UriCompaction.withVocab(context, Keywords.GRAPH, options),
+                        UriCompaction.withVocab(activeContext, Keywords.GRAPH, options),
                         compactedOutput);
 
             } else {
                 return Map.of(
                         Keywords.CONTEXT,
-                        contextSource,
-                        UriCompaction.withVocab(context, Keywords.GRAPH, options),
+                        localContext,
+                        UriCompaction.withVocab(activeContext, Keywords.GRAPH, options),
                         compactedOutput);
-
             }
         }
 
@@ -209,8 +176,8 @@ public final class Compactor {
             @SuppressWarnings("unchecked")
             final var typedMap = (Map<String, ?>) map;
 
-            if (contextSource != null) {
-                return Context.inject(typedMap, contextSource);
+            if (localContext != null) {
+                return Context.inject(typedMap, localContext);
             }
 
             return typedMap;

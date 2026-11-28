@@ -21,6 +21,8 @@ import java.util.HashSet;
 import java.util.Objects;
 import java.util.Set;
 
+import com.apicatalog.jsonld.context.Context.Direction;
+
 /**
  * Represents a JSON-LD term definition mapping a term to an IRI and associated
  * processing metadata.

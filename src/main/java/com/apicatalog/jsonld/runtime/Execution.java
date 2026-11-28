@@ -28,7 +28,7 @@ import com.apicatalog.jsonld.Options;
  * 
  * @since 2.0.0
  */
-public class Execution {
+public final class Execution {
 
     public enum EventType {
         BEGIN_MAP,
@@ -53,7 +53,7 @@ public class Execution {
     private Collection<EventConsumer> keyValueConsumer;
     private Consumer<Collection<String>> contextKeysCollector;
 
-    protected Execution(
+    private Execution(
             Collection<EventConsumer> keyValueConsumer,
             Consumer<Collection<String>> contextKeysCollector) {
         this.keyValueConsumer = keyValueConsumer;
@@ -82,7 +82,7 @@ public class Execution {
         return new Execution(List.of(), null);
     }
 
-    public Execution add(EventConsumer consumer) {
+    public Execution addEventConsumer(EventConsumer consumer) {
         if (keyValueConsumer.isEmpty()) {
             keyValueConsumer = new ArrayList<>();
         }

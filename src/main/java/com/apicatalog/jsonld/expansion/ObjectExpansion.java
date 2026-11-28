@@ -25,6 +25,7 @@ import java.util.Map;
 import com.apicatalog.jsonld.JsonLdException;
 import com.apicatalog.jsonld.JsonLdException.ErrorCode;
 import com.apicatalog.jsonld.context.Context;
+import com.apicatalog.jsonld.context.ContextBuilder;
 import com.apicatalog.jsonld.context.TermDefinition;
 import com.apicatalog.jsonld.expansion.Expansion.Params;
 import com.apicatalog.jsonld.lang.JsonLdAdapter;
@@ -72,26 +73,23 @@ public final class ObjectExpansion {
 
         // 8. initialize property context
         if (propertyContext != null && propertyContext.hasLocalContext()) {
-            activeContext = activeContext
-                    .builder(params.options().loader(), params.runtime())
+            activeContext = ContextBuilder
+                    .with(params.options().loader(), params.runtime())
                     .overrideProtected(true)
-                    .build(
-                            propertyContext.localContext(),
-                            activeContext
-                                    .findTerm(property)
-                                    .map(TermDefinition::baseUrl)
-                                    .orElse(null));
+                    .build(activeContext, propertyContext.localContext(), activeContext
+                            .findTerm(property)
+                            .map(TermDefinition::baseUrl)
+                            .orElse(null));
         }
 
         // 9. initialize local context
         if (element.containsKey(Keywords.CONTEXT)) {
-            activeContext = activeContext
-                    .builder(params.options().loader(), params.runtime())
+            activeContext = ContextBuilder.with(params.options().loader(), params.runtime())
                     .useInline(params.options().useInlineContexts())
                     .collectTerms(params.runtime().hasContextKeysCollector()
                             ? params.runtime()::acceptContextKeys
                             : null)
-                    .build(element.get(Keywords.CONTEXT), params.baseUrl());
+                    .build(activeContext, element.get(Keywords.CONTEXT), params.baseUrl());
         }
 
         // 10.
@@ -237,17 +235,15 @@ public final class ObjectExpansion {
                             .orElse(null);
 
                     if (termDefinition != null && termDefinition.hasLocalContext()) {
-
-                        activeContext = activeContext
-                                .builder(params.options().loader(), params.runtime())
+                        activeContext = ContextBuilder.with(
+                                params.options().loader(), params.runtime())
                                 .propagate(false)
                                 .collectTerms(params.runtime().hasContextKeysCollector()
                                         ? params.runtime()::acceptContextKeys
                                         : null)
-                                .build(termDefinition.localContext(),
-                                        activeContext.findTerm(term)
-                                                .map(TermDefinition::baseUrl)
-                                                .orElse(null));
+                                .build(activeContext, termDefinition.localContext(), activeContext.findTerm(term)
+                                        .map(TermDefinition::baseUrl)
+                                        .orElse(null));
                     }
                 }
             }

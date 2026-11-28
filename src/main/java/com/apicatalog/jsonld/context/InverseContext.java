@@ -26,6 +26,7 @@ import java.util.Map.Entry;
 import java.util.Set;
 import java.util.function.Predicate;
 
+import com.apicatalog.jsonld.context.Context.Direction;
 import com.apicatalog.jsonld.lang.Keywords;
 
 /**
@@ -68,7 +69,7 @@ public final class InverseContext {
      *      Context Creation</a>
      *
      */
-    static InverseContext newInstance(ActiveContext activeContext) {
+    static InverseContext newInstance(Context activeContext) {
 
         // 1.
         final var result = new InverseContext();
@@ -78,7 +79,7 @@ public final class InverseContext {
             // 3
             final var termMapping = new ArrayList<Entry<String, String>>();
 
-            for (var term : activeContext.terms()) {
+            for (var term : activeContext.terms().keySet()) {
 
                 var mapping = activeContext.findTerm(term).map(TermDefinition::uriMapping);
 
@@ -107,7 +108,7 @@ public final class InverseContext {
     }
 
     private static void processTerm(
-            final ActiveContext activeContext,
+            final Context activeContext,
             final String termName,
             final InverseContext result,
             final String variableValue,

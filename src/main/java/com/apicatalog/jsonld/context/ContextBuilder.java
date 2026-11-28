@@ -30,6 +30,7 @@ import com.apicatalog.jsonld.Document;
 import com.apicatalog.jsonld.JsonLd.Version;
 import com.apicatalog.jsonld.JsonLdException;
 import com.apicatalog.jsonld.JsonLdException.ErrorCode;
+import com.apicatalog.jsonld.context.Context.Direction;
 import com.apicatalog.jsonld.expansion.UriExpansion;
 import com.apicatalog.jsonld.lang.JsonLdAdapter;
 import com.apicatalog.jsonld.lang.Keywords;
@@ -55,7 +56,6 @@ public final class ContextBuilder {
     private static final Logger LOGGER = Logger.getLogger(ContextBuilder.class.getName());
 
     // mandatory
-    private final ActiveContext activeContext;
     private final DocumentLoader loader;
     private final Execution runtime;
 
@@ -77,9 +77,7 @@ public final class ContextBuilder {
     // runtime
     private ActiveContext result;
 
-    private ContextBuilder(final ActiveContext activeContext, final DocumentLoader loader, final Execution runtime) {
-
-        this.activeContext = activeContext;
+    private ContextBuilder(final DocumentLoader loader, final Execution runtime) {
         this.loader = loader;
         this.runtime = runtime;
 
@@ -97,22 +95,43 @@ public final class ContextBuilder {
     }
 
     public static ContextBuilder with(
-            final ActiveContext activeContext,
-            final DocumentLoader loader,
-            final Execution runtime) {
-        return new ContextBuilder(activeContext, loader, runtime);
+            DocumentLoader loader,
+            Execution runtime) {
+        return new ContextBuilder(loader, runtime);
+    }
+
+    public ContextBuilder init(Version version, URI baseUri, URI baseUrl) throws JsonLdException {
+        // 1. Initialize result to the result of cloning context, with inverse
+        // context set to null.
+        result = new ActiveContext(version, baseUri, baseUrl);
+        result.resetInverseContext();
+        return this;
+    }
+
+    public ContextBuilder addContext(Object contextValue, URI baseUrl) throws JsonLdException {
+        if (result == null) {
+            throw new IllegalStateException("init method must be called prior this method ..."); // TODO
+        }
+        build(result, contextValue, baseUrl);
+        return this;
+    }
+
+    public ActiveContext build() {
+        if (result == null) {
+            throw new IllegalStateException("init method must be called prior this method ..."); // TODO
+        }
+        return result;
     }
 
     public ActiveContext build(
+            final Context context,
             final Object contextValue,
             final URI baseUrl) throws JsonLdException {
 
-        // 1. Initialize result to the result of cloning active context, with inverse
+        // 1. Initialize result to the result of cloning context, with inverse
         // context set to null.
-        result = ActiveContext.copyOf(activeContext);
-        result.inverseContext(null);
-        // TODO better
-//        result.setVersion(activeContext.runtime().version());
+        result = ActiveContext.from(context);
+        result.resetInverseContext();
 
         // 2. If local context is an object containing the member @propagate,
         // its value MUST be boolean true or false, set propagate to that value.
@@ -138,7 +157,7 @@ public final class ContextBuilder {
         // 3. If propagate is false, and result does not have a previous context, set
         // previous context in result to active context.
         if (!propagate && result.previousContext() == null) {
-            result.previousContext(activeContext);
+            result.previousContext(context);
         }
 
         // 5. For each item context in local context:
@@ -159,14 +178,8 @@ public final class ContextBuilder {
                 // context, and, if propagate is false, previous context in result to the
                 // previous value of result.
                 result = propagate
-                        ? new ActiveContext(activeContext.baseUrl(),
-                                activeContext.baseUrl(),
-                                activeContext.version())
-
-                        : new ActiveContext(activeContext.baseUrl(),
-                                activeContext.baseUrl(),
-                                result.previousContext(),
-                                activeContext.version());
+                        ? new ActiveContext(result.version(), baseUrl, baseUrl)
+                        : new ActiveContext(result.version(), baseUrl, baseUrl, result.previousContext());
 
                 // 5.1.3. Continue with the next context
                 continue;
@@ -216,7 +229,7 @@ public final class ContextBuilder {
                 }
 
                 // 5.5.2.
-                if (activeContext.isV10()) {
+                if (result.isV10()) {
                     throw new JsonLdException(ErrorCode.PROCESSING_MODE_CONFLICT);
                 }
 
@@ -230,7 +243,7 @@ public final class ContextBuilder {
             if (contextImport != null) {
 
                 // 5.6.1.
-                if (activeContext.isV10()) {
+                if (result.isV10()) {
                     throw new JsonLdException(ErrorCode.INVALID_CONTEXT_ENTRY);
                 }
 
@@ -439,22 +452,22 @@ public final class ContextBuilder {
                 final var dirValue = contextDefinition.get(Keywords.DIRECTION);
 
                 // 5.10.1.
-                if (activeContext.isV10()) {
+                if (result.isV10()) {
                     throw new JsonLdException(ErrorCode.INVALID_CONTEXT_ENTRY);
                 }
 
                 // 5.10.3.
                 if (dirValue == null) {
-                    result.defaultBaseDirection(Direction.NULL);
+                    result.defaultDirection(Direction.NULL);
 
                     // 5.10.4.
                 } else if (dirValue instanceof String direction) {
 
                     if ("ltr".equalsIgnoreCase(direction)) {
-                        result.defaultBaseDirection(Direction.LTR);
+                        result.defaultDirection(Direction.LTR);
 
                     } else if ("rtl".equalsIgnoreCase(direction)) {
-                        result.defaultBaseDirection(Direction.RTL);
+                        result.defaultDirection(Direction.RTL);
 
                     } else {
                         throw new JsonLdException(ErrorCode.INVALID_BASE_DIRECTION);
@@ -471,7 +484,7 @@ public final class ContextBuilder {
                 var propagateValue = contextDefinition.get(Keywords.PROPAGATE);
 
                 // 5.11.1.
-                if (activeContext.isV10()) {
+                if (result.isV10()) {
                     throw new JsonLdException(ErrorCode.INVALID_CONTEXT_ENTRY);
                 }
                 // 5.11.2.
@@ -483,7 +496,11 @@ public final class ContextBuilder {
             }
 
             final var termBuilder = TermDefinitionBuilder
-                    .newInstance(result, contextDefinition, new HashMap<>(), loader, runtime)
+                    .newInstance(result,
+                            contextDefinition,
+                            new HashMap<>(),
+                            loader,
+                            runtime)
                     .baseUrl(baseUrl)
                     .overrideProtectedFlag(overrideProtected);
 
@@ -497,11 +514,12 @@ public final class ContextBuilder {
 
                     termBuilder
                             .protectedFlag(Boolean.TRUE.equals(contextDefinition.get(Keywords.PROTECTED)))
-                            .remoteContexts(new ArrayList<>(remoteContexts))
+                            .remoteContexts(remoteContexts)
                             .addTerm(key);
                 }
             }
         }
+
         // 6.
         return result;
     }
@@ -663,12 +681,11 @@ public final class ContextBuilder {
 
         // 5.2.6
         try {
-            result = result
-                    .builder(loader, runtime)
-                    .remoteContexts(new ArrayList<>(remoteContexts))
+            result = ContextBuilder.with(loader, runtime)
+                    .remoteContexts(remoteContexts)
                     .validateScopedContext(validateScopedContext)
                     .collectTerms(collectTerms)
-                    .build(newContext, remoteDocument.url());
+                    .build(result, newContext, remoteDocument.url());
 
         } catch (JsonLdException e) {
             throw new JsonLdException(ErrorCode.LOADING_REMOTE_CONTEXT_FAILED, e);

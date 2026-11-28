@@ -41,9 +41,6 @@ public final class Flattener {
             Object context, 
             Options options, 
             Execution runtime) throws JsonLdException {
-//        if (options.expandContext() == null) {
-//            return flatten(input, (Document) null, options, runtime);
-//        }
 
         // 4.
         final var expansionOptions = Options.copyOf(options).ordered(false);
@@ -64,9 +61,6 @@ public final class Flattener {
             Object context, 
             Options options, 
             Execution runtime) throws JsonLdException {
-//        if (options.expandContext() == null) {
-//            return flatten(input, (Document) null, options, runtime);
-//        }
 
         // 4.
         final var expansionOptions = Options.copyOf(options).ordered(false);
@@ -81,8 +75,6 @@ public final class Flattener {
                 null,
                 expansionOptions,
                 runtime);
-
-//        final var contextDocument = Context.load(options.loader(), context);
 
         return flatten(
                 expandedInput,
@@ -97,9 +89,6 @@ public final class Flattener {
             Object context, 
             Options options, 
             Execution runtime) throws JsonLdException {
-//        if (options.expandContext() == null) {
-//            return flatten(input, (Document) null, options, runtime);
-//        }
 
         // 4.
         final var expansionOptions = Options.copyOf(options).ordered(false);
@@ -114,8 +103,6 @@ public final class Flattener {
                 null,
                 expansionOptions,
                 runtime);
-
-//        final var contextDocument = Context.load(options.loader(), context);
 
         return flatten(
                 expandedInput,
@@ -155,84 +142,4 @@ public final class Flattener {
         }
         return flattenedOutput;
     }
-
-    /* --- remove --- */
-//    public static final Object flatten(
-//            final Document input,
-//            final Document context,
-//            final Options options,
-//            final Execution runtime) throws JsonLdException, IOException {
-//
-//        // 4.
-//        final var expansionOptions = Options.copyOf(options).ordered(false);
-//
-//        var expandedInput = Expander.expand(input, expansionOptions, runtime);
-//
-//        // 6.
-//        var flattenedOutput = Flattening.flatten(expandedInput, options.isOrdered());
-//
-//        // 6.1.
-//        if (context != null && context.content() != null) {
-//
-//            Options compactionOptions = Options.copyOf(options);
-//
-//            if (options.base() != null) {
-//                compactionOptions.base(options.base());
-//
-//            } else if (options.isCompactArrays()) {
-//                compactionOptions.base(input.url());
-//            }
-//
-//            flattenedOutput = Compactor.compact(
-//                    flattenedOutput,
-//                    input.url(),
-//                    context.content(),
-//                    compactionOptions,
-//                    runtime);
-//        }
-//
-//        return flattenedOutput;
-//    }
-
-//    public static final Object flatten(
-//            final Document input,
-//            final Context context,
-//            final Options options,
-//            final Execution runtime) throws JsonLdException, IOException {
-//
-//        // 4.
-//        final var expansionOptions = Options.copyOf(options).ordered(false);
-//
-//        var expandedInput = Expander.expand(input, expansionOptions, runtime);
-//
-//        // 6.
-//        var flattenedOutput = Flattening.flatten(expandedInput, options.isOrdered());
-//
-//        // 6.1.
-//        if (context != null) {
-//
-//            Options compactionOptions = Options.copyOf(options);
-//
-//            if (options.base() != null) {
-//                compactionOptions.base(options.base());
-//
-//            } else if (options.isCompactArrays()) {
-//                compactionOptions.base(input.url());
-//            }
-//
-//            flattenedOutput = Compactor.compact(
-//                    flattenedOutput,
-//                    context,
-//                    compactionOptions,
-//                    runtime);
-//        }
-//
-//        return flattenedOutput;
-//    }
-//
-//    private static final void assertDocumentLoader(final Options options, final URI target) throws JsonLdException {
-//        if (options.loader() == null) {
-//            throw new JsonLdException(ErrorCode.LOADING_DOCUMENT_FAILED, "Document loader is null. Cannot fetch [" + target + "].");
-//        }
-//    }
 }

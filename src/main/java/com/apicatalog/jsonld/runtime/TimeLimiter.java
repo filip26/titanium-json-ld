@@ -19,8 +19,8 @@ import java.time.Duration;
 
 import com.apicatalog.jsonld.JsonLdException;
 import com.apicatalog.jsonld.JsonLdException.ErrorCode;
-import com.apicatalog.jsonld.runtime.Execution.EventType;
 import com.apicatalog.jsonld.runtime.Execution.EventConsumer;
+import com.apicatalog.jsonld.runtime.Execution.EventType;
 
 public final class TimeLimiter implements EventConsumer {
 

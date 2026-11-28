@@ -31,6 +31,7 @@ import com.apicatalog.jsonld.Options;
 import com.apicatalog.jsonld.compaction.Compaction;
 import com.apicatalog.jsonld.compaction.UriCompaction;
 import com.apicatalog.jsonld.context.Context;
+import com.apicatalog.jsonld.context.ContextBuilder;
 import com.apicatalog.jsonld.flattening.NodeMap;
 import com.apicatalog.jsonld.flattening.NodeMapBuilder;
 import com.apicatalog.jsonld.framing.Frame;
@@ -49,12 +50,12 @@ import com.apicatalog.web.uri.BlankNode;
 public final class Framer {
 
     public static Map<String, ?> frame(
-            final Document document,
-            final Document frame,
-            final Options options,
-            final Execution runtime) throws JsonLdException {
+            Document document,
+            Document frame,
+            Options options,
+            Execution runtime) throws JsonLdException {
 
-        final var contextNode = Context.extract(frame.content());
+        final var contextNode = Frame.unwrapContext(frame.content());
 
         return Context.inject(
                 Framer.frame(
@@ -71,20 +72,17 @@ public final class Framer {
     }
 
     public static Context context(
-            final URI baseUrl,
-            final Object localContext,
-            final URI localContextBase,
-            final Options options,
-            final Execution runtime) throws JsonLdException {
+            URI baseUrl,
+            Object localContext,
+            URI localContextBase,
+            Options options,
+            Execution runtime) throws JsonLdException {
 
         // 10-11.
-        return new Context.Builder(
-                baseUrl,
-                baseUrl,
-                options.mode())
-                .runtime(runtime)
-                .loader(options.loader())
-                .update(localContext, options.useInlineContexts(), localContextBase)
+        return ContextBuilder.with(options.loader(), runtime)
+                .useInline(options.useInlineContexts())
+                .init(options.mode(), baseUrl, baseUrl)
+                .addContext(localContext, localContextBase)
                 .build();
     }
 
@@ -115,10 +113,10 @@ public final class Framer {
     }
 
     public static Map<String, ?> frame(
-            final Collection<?> expanded,
-            final Frame frame,
-            final Context context,
-            final Options options) throws JsonLdException {
+            Collection<?> expanded,
+            Frame frame,
+            Context context,
+            Options options) throws JsonLdException {
 
         final var runtime = Execution.of(options);
 
@@ -339,7 +337,7 @@ public final class Framer {
         return value;
     }
 
-    private static List<String> findBlankNodes(final Collection<?> array) {
+    private static List<String> findBlankNodes(Collection<?> array) {
 
         final var candidates = new HashMap<String, Integer>();
 
@@ -356,7 +354,7 @@ public final class Framer {
         return result;
     }
 
-    private static void findBlankNodes(Object value, final Map<String, Integer> blankNodes) {
+    private static void findBlankNodes(Object value, Map<String, Integer> blankNodes) {
 
         if (value instanceof String string) {
 
@@ -377,8 +375,7 @@ public final class Framer {
         }
     }
 
-    private static Map<String, Map<String, Map<String, Set<String>>>> buildReversePropertyIndex(
-            final NodeMap graphMap) {
+    private static Map<String, Map<String, Map<String, Set<String>>>> buildReversePropertyIndex(NodeMap graphMap) {
 
         final var index = new HashMap<String, Map<String, Map<String, Set<String>>>>();
 

@@ -467,7 +467,7 @@ public final class JsonLd {
 
         final var runtime = Execution.of(options);
 
-        final var contextNode = Context.extract(frame);
+        final var contextNode = Frame.unwrapContext(frame);
 
         return Context.inject(
                 Framer.frame(

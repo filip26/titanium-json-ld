@@ -65,7 +65,7 @@ class TermMapTest {
                     .fallback(options.loader())
                     .build());
 
-            var runtime = Execution.of(options).add(termMapper);
+            var runtime = Execution.of(options).addEventConsumer(termMapper);
 
             var expanded = Expander.expand(
                     JsonLd.load(testCase.input, options),

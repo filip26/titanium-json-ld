@@ -16,12 +16,8 @@
 package com.apicatalog.jsonld.context;
 
 import java.net.URI;
-import java.util.Collection;
-import java.util.Collections;
 import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 
 import com.apicatalog.jsonld.JsonLd.Version;
 import com.apicatalog.jsonld.JsonLdException;
@@ -29,17 +25,21 @@ import com.apicatalog.jsonld.loader.DocumentLoader;
 import com.apicatalog.jsonld.runtime.Execution;
 
 /**
- * A context that is used to resolve terms while the processing algorithm is
- * running.
- *
+ * A context that is used to resolve terms while the context processing
+ * algorithm is running.
+ * 
+ * @see <a href=
+ *      "https://www.w3.org/TR/json-ld11-api/#context-processing-algorithms">Context
+ *      Processing Algorithm</a>
  */
 public final class ActiveContext implements Context {
+
+    // JSON-LD context version
+    private Version version;
 
     // the active term definitions which specify how keys and values have to be
     // interpreted
     private Map<String, TermDefinition> terms;
-
-    private Version version;
 
     // the current base URI
     private URI baseUri;
@@ -50,7 +50,7 @@ public final class ActiveContext implements Context {
     private InverseContext inverseContext;
 
     // an optional previous context, used when a non-propagated context is defined.
-    private ActiveContext previousContext;
+    private Context previousContext;
 
     // an optional vocabulary mapping
     private String vocabularyMapping;
@@ -59,46 +59,31 @@ public final class ActiveContext implements Context {
     private String defaultLanguage;
 
     // an optional default base direction ("ltr" or "rtl")
-    private Direction defaultBaseDirection;
+    private Direction defaultDirection;
 
-    ActiveContext(Version version) {
-        this(null, null, null, version);
+    ActiveContext(Version version, URI baseUri, URI baseUrl) {
+        this(version, baseUri, baseUrl, null);
     }
 
-    ActiveContext(URI baseUri, URI baseUrl, Version version) {
-        this(baseUri, baseUrl, null, version);
-    }
-
-    ActiveContext(URI baseUri, URI baseUrl, ActiveContext previousContext, Version version) {
+    ActiveContext(Version version, URI baseUri, URI baseUrl, Context previousContext) {
+        this.version = version;
         this.baseUri = baseUri;
         this.baseUrl = baseUrl;
         this.previousContext = previousContext;
         this.terms = new LinkedHashMap<>();
-        this.version = version;
     }
 
-    // copy constructor
-    static ActiveContext copyOf(ActiveContext origin) {
-        
-        var context = new ActiveContext(origin.version);
-        context.terms = new LinkedHashMap<>(origin.terms);
-//        context.terms = Collections.unmodifiableMap(origin.terms);
-        context.baseUri = origin.baseUri;
-        context.baseUrl = origin.baseUrl;
-        context.inverseContext = origin.inverseContext;
-        context.previousContext = origin.previousContext;
-        context.vocabularyMapping = origin.vocabularyMapping;
-        context.defaultLanguage = origin.defaultLanguage;
-        context.defaultBaseDirection = origin.defaultBaseDirection;
+    public static ActiveContext from(Context origin) {
+        var context = new ActiveContext(origin.version(), origin.baseUri(), origin.baseUrl());
+        context.terms = new LinkedHashMap<>(origin.terms());
+        context.inverseContext = origin.inverseContext();
+        context.previousContext = origin.previousContext();
+        context.vocabularyMapping = origin.vocabularyMapping();
+        context.defaultLanguage = origin.defaultLanguage();
+        context.defaultDirection = origin.defaultDirection();
         return context;
     }
 
-    @Override
-    public ContextBuilder builder(DocumentLoader loader, Execution runtime) {
-        return ContextBuilder.with(this, loader, runtime);
-    }
-
-    @Override
     public void addTerm(
             String term,
             Map<String, ?> localContext,
@@ -109,48 +94,29 @@ public final class ActiveContext implements Context {
     }
 
     public InverseContext createInverseContext() {
-        this.inverseContext = InverseContext.newInstance(this);
-        return this.inverseContext;
-    }
-
-    public boolean containsProtectedTerm() {
-        for (var term : terms.values()) {
-            if (term.isProtected()) {
-                return true;
-            }
+        if (this.inverseContext == null) {
+            this.inverseContext = InverseContext.newInstance(this);
         }
-        return false;
-    }
-
-    public boolean containsTerm(String term) {
-        return terms.containsKey(term);
-    }
-
-    public Optional<TermDefinition> findTerm(String value) {
-        return Optional.ofNullable(terms.get(value));
-    }
-
-    TermDefinition removeTerm(String term) {
-        return terms.remove(term);
-    }
-
-    public String selectTerm(
-            Collection<String> preferredValues,
-            String variable,
-            Collection<String> containerMapping,
-            String typeLanguage) {
-        return TermSelector.match(this, preferredValues, variable, containerMapping, typeLanguage);
+        return this.inverseContext;
     }
 
     @Override
     public String toString() {
-        return "ActiveContext[uri=" + baseUri
+        return "ActiveContext["
+                + "version=" + version
+                + ", defaultDirection=" + defaultDirection
+                + ", defaultLanguage=" + defaultLanguage
+                + ", baseUri=" + baseUri
+                + ", baseUrl=" + baseUrl
+                + ", vocabularyMapping=" + vocabularyMapping
+                + ", previousContext=" + previousContext
+                + ", inverseContext=" + inverseContext
                 + ", terms=" + terms
-                + ", previousContext=" + previousContext + "]";
+                + ']';
     }
 
     public Direction defaultDirection() {
-        return defaultBaseDirection;
+        return defaultDirection;
     }
 
     @Override
@@ -167,7 +133,7 @@ public final class ActiveContext implements Context {
         return vocabularyMapping;
     }
 
-    public ActiveContext previousContext() {
+    public Context previousContext() {
         return previousContext;
     }
 
@@ -183,16 +149,18 @@ public final class ActiveContext implements Context {
         return inverseContext;
     }
 
-    public Map<String, TermDefinition> termsMapping() {
+    @Override
+    public Map<String, TermDefinition> terms() {
         return terms;
     }
-
-    public Collection<String> terms() {
-        return terms.keySet();
+    
+    @Override
+    public Version version() {
+        return version;
     }
 
-    void defaultBaseDirection(Direction defaultBaseDirection) {
-        this.defaultBaseDirection = defaultBaseDirection;
+    void defaultDirection(Direction defaultBaseDirection) {
+        this.defaultDirection = defaultBaseDirection;
     }
 
     void defaultLanguage(String defaultLanguage) {
@@ -203,24 +171,32 @@ public final class ActiveContext implements Context {
         this.vocabularyMapping = vocabularyMapping;
     }
 
-    void previousContext(ActiveContext previousContext) {
+    void previousContext(Context previousContext) {
         this.previousContext = previousContext;
     }
 
-    void inverseContext(InverseContext inverseContext) {
-        this.inverseContext = inverseContext;
+    void resetInverseContext() {
+        this.inverseContext = null;
     }
 
-    void term(String term, TermDefinition definition) {
-        terms.put(term, definition);
-    }
-
-    @Override
-    public Version version() {
-        return version;
-    }
-
-    public void version(Version version) {
+    void version(Version version) {
         this.version = version;
+    }
+
+    TermDefinition remove(String term) {
+        return terms.remove(term);
+    }
+    
+    boolean containsProtectedTerm() {
+        for (var term : terms.values()) {
+            if (term.isProtected()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    void addTerm(String term, TermDefinition def) {
+        terms.put(term, def);
     }
 }

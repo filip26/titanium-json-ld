@@ -22,8 +22,8 @@ import java.util.Deque;
 import java.util.function.BiConsumer;
 
 import com.apicatalog.jsonld.JsonLdException;
-import com.apicatalog.jsonld.runtime.Execution.EventType;
 import com.apicatalog.jsonld.runtime.Execution.EventConsumer;
+import com.apicatalog.jsonld.runtime.Execution.EventType;
 
 public final class TermMapCollector implements EventConsumer {
 

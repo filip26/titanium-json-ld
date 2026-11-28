@@ -26,6 +26,7 @@ import java.util.logging.Logger;
 
 import com.apicatalog.jsonld.JsonLdException;
 import com.apicatalog.jsonld.JsonLdException.ErrorCode;
+import com.apicatalog.jsonld.context.Context.Direction;
 import com.apicatalog.jsonld.expansion.UriExpansion;
 import com.apicatalog.jsonld.lang.JsonLdAdapter;
 import com.apicatalog.jsonld.lang.Keywords;
@@ -72,7 +73,7 @@ final class TermDefinitionBuilder {
             Keywords.TYPE);
 
     // mandatory
-    private final ActiveContext activeContext;
+    private ActiveContext activeContext;
 
     private final Map<String, ?> localContext;
 
@@ -208,7 +209,7 @@ final class TermDefinitionBuilder {
         }
 
         // 6.
-        final var previousDefinition = activeContext.removeTerm(term);
+        final var previousDefinition = activeContext.remove(term);
 
         final Map<?, ?> valueObject;
         final boolean isSimpleTerm;
@@ -218,7 +219,7 @@ final class TermDefinitionBuilder {
         case null -> {
             valueObject = Map.of();
             isSimpleTerm = false;
-            idValue =  Keywords.NULL;
+            idValue = Keywords.NULL;
         }
         case String s -> {
             valueObject = Map.of();
@@ -273,9 +274,15 @@ final class TermDefinitionBuilder {
                 if (((Keywords.JSON.equals(expandedTypeString) || Keywords.NONE.equals(expandedTypeString))
                         && activeContext.isV10())
                         // 12.4.
-                        || (Keywords.noneMatch(expandedTypeString, Keywords.ID, Keywords.JSON, Keywords.NONE,
+                        || (Keywords.noneMatch(
+                                expandedTypeString,
+                                Keywords.ID,
+                                Keywords.JSON,
+                                Keywords.NONE,
                                 Keywords.VOCAB)
-                                && UriUtils.isNotAbsoluteUri(expandedTypeString, UriValidationPolicy.Full))) {
+                                && UriUtils.isNotAbsoluteUri(
+                                        expandedTypeString,
+                                        UriValidationPolicy.Full))) {
                     throw new JsonLdException(ErrorCode.INVALID_TYPE_MAPPING);
                 }
 
@@ -333,7 +340,7 @@ final class TermDefinitionBuilder {
                 definition.reverseProperty(true);
 
                 // 13.7.
-                activeContext.term(term, definition);
+                activeContext.addTerm(term, definition);
                 defined.put(term, Boolean.TRUE);
 
             } else {
@@ -417,26 +424,18 @@ final class TermDefinitionBuilder {
             if (compactUri != null
                     && compactUri.isNotBlank()
                     && localContext.containsKey(compactUri.prefix())) {
-
-                activeContext
-                        .addTerm(
-                                compactUri.prefix(),
-                                localContext,
-                                defined,
-                                loader,
-                                runtime);
+                addTerm(compactUri.prefix());
             }
             // 15.2.
             if (compactUri != null
                     && compactUri.isNotBlank()
                     && activeContext.containsTerm(compactUri.prefix())) {
 
-                definition.uriMapping(
-                        activeContext
-                                .findTerm(compactUri.prefix())
-                                .map(TermDefinition::uriMapping)
-                                .map(u -> u + compactUri.suffix())
-                                .orElse(null));
+                definition.uriMapping(activeContext
+                        .findTerm(compactUri.prefix())
+                        .map(TermDefinition::uriMapping)
+                        .map(u -> u + compactUri.suffix())
+                        .orElse(null));
 
                 // 15.3.
             } else if (UriUtils.isURI(term) || BlankNode.hasPrefix(term)) {
@@ -466,7 +465,7 @@ final class TermDefinitionBuilder {
             throw new JsonLdException(ErrorCode.INVALID_IRI_MAPPING);
 
         } else {
-            definition.uriMapping(activeContext.vocabularyMapping().concat(term));
+            definition.uriMapping(activeContext.vocabularyMapping() + term);
         }
 
         // 19.
@@ -543,12 +542,12 @@ final class TermDefinitionBuilder {
 
             // 21.3.
             try {
-                activeContext
-                        .builder(loader, runtime)
+
+                ContextBuilder.with(loader, runtime)
                         .overrideProtected(true)
-                        .remoteContexts(new ArrayList<>(remoteContexts))
+                        .remoteContexts(remoteContexts)
                         .validateScopedContext(false)
-                        .build(contextValue, baseUrl);
+                        .build(activeContext, contextValue, baseUrl);
 
             } catch (JsonLdException e) {
                 throw new JsonLdException(ErrorCode.INVALID_SCOPED_CONTEXT, e);
@@ -649,10 +648,10 @@ final class TermDefinitionBuilder {
             }
 
             // 27.2.
-            activeContext.term(term, previousDefinition);
+            activeContext.addTerm(term, previousDefinition);
 
         } else {
-            activeContext.term(term, definition);
+            activeContext.addTerm(term, definition);
         }
 
         defined.put(term, true);
