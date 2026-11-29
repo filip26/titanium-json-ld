@@ -180,7 +180,7 @@ public final class Expansion {
          */
         if (propertyContext != null && propertyContext.hasLocalContext()) {
             return ValueExpansion.expand(
-                    ContextBuilder.with(params.options().loader(), params.runtime())
+                    ContextBuilder.create(params.options().loader(), params.runtime())
                             .build(context, propertyContext.localContext(), context.findTerm(property)
                                     .map(TermDefinition::baseUrl)
                                     .orElse(null)),

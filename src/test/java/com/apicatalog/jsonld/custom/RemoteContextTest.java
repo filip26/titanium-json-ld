@@ -23,7 +23,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
-import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.LinkedHashSet;
 import java.util.Map;
@@ -39,16 +38,16 @@ import com.apicatalog.jsonld.Options;
 import com.apicatalog.jsonld.loader.CacheLoader;
 import com.apicatalog.jsonld.loader.ClasspathLoader;
 import com.apicatalog.jsonld.suite.SuiteConfig;
+import com.apicatalog.jsonld.test.JunitRunner;
 import com.apicatalog.rdf.RdfComparison;
 import com.apicatalog.rdf.model.RdfQuad;
 import com.apicatalog.rdf.nquads.NQuadsReader;
 import com.apicatalog.rdf.nquads.NQuadsReaderException;
 import com.apicatalog.rdf.provider.QuadSetProvider;
-import com.apicatalog.web.media.MediaType;
 
 class RemoteContextTest {
 
-    static ClasspathLoader LOADER = ClasspathLoader.newInstance(SuiteConfig::read, JsonLd.class);
+    static ClasspathLoader LOADER = ClasspathLoader.create(SuiteConfig::read, JsonLd.class);
 
     /**
      * @see <a href="https://github.com/filip26/titanium-json-ld/issues/61">Issue
@@ -57,13 +56,13 @@ class RemoteContextTest {
     @Test
     void testToRdfMissingTriples1() throws JsonLdException, IOException, NQuadsReaderException {
 
-        final var document = read("/com/apicatalog/jsonld/test/issue61-in.json");
-        final var context = read("/com/apicatalog/jsonld/test/issue61-context.json");
+        final var document = JunitRunner.readMap(getClass(), "/com/apicatalog/jsonld/test/issue61-in.json");
+        final var context = JunitRunner.readMap(getClass(), "/com/apicatalog/jsonld/test/issue61-context.json");
 
         final var result = new LinkedHashSet<RdfQuad>();
 
         JsonLd.toRdf(
-                (Map) document,
+                document,
                 new QuadSetProvider(result)::quad,
                 Options.newOptions()
                         .expandContext(context)
@@ -76,7 +75,7 @@ class RemoteContextTest {
             var expected = new LinkedHashSet<RdfQuad>();
 
             try (var reader = new NQuadsReader(new InputStreamReader(is))) {
-                reader.provide(new QuadSetProvider(expected)::quad);
+                reader.read(new QuadSetProvider(expected)::quad);
             }
 
             boolean match = RdfComparison.equals(result, expected);
@@ -93,13 +92,13 @@ class RemoteContextTest {
     void testToRdfMissingTriples2()
             throws JsonLdException, IOException, NQuadsReaderException {
 
-        final var document = read("/com/apicatalog/jsonld/test/issue61-in.json");
-        final var context = read("/com/apicatalog/jsonld/test/issue61-context.json");
+        final var document = JunitRunner.readMap(getClass(), "/com/apicatalog/jsonld/test/issue61-in.json");
+        final var context = JunitRunner.readMap(getClass(), "/com/apicatalog/jsonld/test/issue61-context.json");
 
         final var result = new LinkedHashSet<RdfQuad>();
 
         JsonLd.toRdf(
-                (Map) document,
+                document,
                 new QuadSetProvider(result)::quad,
                 Options.newOptions().expandContext(context));
 
@@ -110,7 +109,7 @@ class RemoteContextTest {
             final var expected = new LinkedHashSet<RdfQuad>();
 
             try (var reader = new NQuadsReader(new InputStreamReader(is))) {
-                reader.provide(new QuadSetProvider(expected));
+                reader.read(new QuadSetProvider(expected));
             }
 
             boolean match = RdfComparison.equals(result, expected);
@@ -127,12 +126,12 @@ class RemoteContextTest {
     void testRemoteContext()
             throws JsonLdException, IOException, NQuadsReaderException {
 
-        final var document = read("/com/apicatalog/jsonld/test/issue63-in.json");
+        final var document = JunitRunner.readMap(getClass(), "/com/apicatalog/jsonld/test/issue63-in.json");
 
         final var result = new LinkedHashSet<RdfQuad>();
 
         JsonLd.toRdf(
-                (Map) document,
+                document,
                 new QuadSetProvider(result)::quad,
                 Options.with(LOADER));
 
@@ -145,7 +144,7 @@ class RemoteContextTest {
             final var expected = new LinkedHashSet<RdfQuad>();
 
             try (var reader = new NQuadsReader(new InputStreamReader(is))) {
-                reader.provide(new QuadSetProvider(expected));
+                reader.read(new QuadSetProvider(expected));
             }
 
             boolean match = RdfComparison.equals(result, expected);
@@ -166,20 +165,20 @@ class RemoteContextTest {
     @Disabled
     void testPerformance() throws JsonLdException, IOException {
 
-        final var document = read("/com/apicatalog/jsonld/test/issue62-in.json");
+        final var document = JunitRunner.readMap(getClass(), "/com/apicatalog/jsonld/test/issue62-in.json");
         assertNotNull(document);
 
-        final var expected = read("/com/apicatalog/jsonld/test/issue62-out.json");
+        final var expected = JunitRunner.readMap(getClass(), "/com/apicatalog/jsonld/test/issue62-out.json");
         assertNotNull(expected);
 
         assertTimeout(ofMinutes(1), () -> {
 
             long start = System.nanoTime();
 
-            final var loader = CacheLoader.newInstance(SuiteConfig.HTTP_LOADER, 256);
+            final var loader = CacheLoader.create(SuiteConfig.HTTP_LOADER, 256);
 
             final var result = JsonLd.expand(
-                    (Map) document,
+                    (Map<String, ?>) document,
                     Options.with(loader));
 
             System.out.println("Time elapsed: " + Duration.ofNanos(System.nanoTime() - start));
@@ -193,11 +192,5 @@ class RemoteContextTest {
 
             assertTrue(match);
         });
-    }
-
-    private final Object read(final String name) throws JsonLdException, IOException {
-        try (final var reader = new InputStreamReader(getClass().getResourceAsStream(name), StandardCharsets.UTF_8)) {
-            return SuiteConfig.read(MediaType.JSON, reader);
-        }
     }
 }

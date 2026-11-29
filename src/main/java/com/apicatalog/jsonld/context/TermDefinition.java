@@ -255,7 +255,7 @@ public final class TermDefinition {
      *
      * @param indexMapping the index mapping string
      */
-    void indexMapping(String indexMapping) {
+    public void indexMapping(String indexMapping) {
         this.indexMapping = indexMapping;
     }
 
@@ -264,7 +264,7 @@ public final class TermDefinition {
      *
      * @param prefixFlag {@code true} if prefix mode is enabled
      */
-    void prefix(boolean prefixFlag) {
+    public void prefix(boolean prefixFlag) {
         this.prefixFlag = prefixFlag;
     }
 
@@ -273,7 +273,7 @@ public final class TermDefinition {
      *
      * @param protectedFlag {@code true} if protected
      */
-    void protectedFlag(boolean protectedFlag) {
+    public void protectedFlag(boolean protectedFlag) {
         this.protectedFlag = protectedFlag;
     }
 
@@ -282,7 +282,7 @@ public final class TermDefinition {
      *
      * @param reversePropertyFlag {@code true} if this is a reverse property
      */
-    void reverseProperty(boolean reversePropertyFlag) {
+    public void reverseProperty(boolean reversePropertyFlag) {
         this.reversePropertyFlag = reversePropertyFlag;
     }
 
@@ -291,7 +291,7 @@ public final class TermDefinition {
      *
      * @param typeMapping the type mapping string
      */
-    void typeMapping(String typeMapping) {
+    public void typeMapping(String typeMapping) {
         this.typeMapping = typeMapping;
     }
 
@@ -300,7 +300,7 @@ public final class TermDefinition {
      *
      * @param directionMapping the {@link Direction} mapping
      */
-    void directionMapping(Direction directionMapping) {
+    public void directionMapping(Direction directionMapping) {
         this.directionMapping = directionMapping;
     }
 
@@ -309,7 +309,7 @@ public final class TermDefinition {
      *
      * @param nestValue the nest value string
      */
-    void nestValue(String nestValue) {
+    public void nestValue(String nestValue) {
         this.nestValue = nestValue;
     }
 

@@ -205,7 +205,7 @@ class NativeInputTest {
         try (final var reader = new NQuadsReader(
                 new InputStreamReader(NativeInputTest.class.getResourceAsStream(name)))) {
             final var content = new HashSet<RdfQuad>();
-            reader.provide(new QuadSetProvider(content)::quad);
+            reader.read(new QuadSetProvider(content)::quad);
             return content;
         }
     }

@@ -63,18 +63,6 @@ public class JsonLdAdapter {
                         || Set.of(Keywords.CONTEXT, Keywords.GRAPH).containsAll(map.keySet()));
     }
 
-//    public static boolean isNode(Object value, TreeAdapter adapter) {
-//        return adapter.isMap(value)
-//                && (adapter.keyStream(value).noneMatch(
-//                        Set.of(
-//                                Keywords.VALUE,
-//                                Keywords.LIST,
-//                                Keywords.SET)::contains)
-//                        || Set.of(
-//                                Keywords.CONTEXT,
-//                                Keywords.GRAPH).containsAll(adapter.keys(value)));
-//    }
-//
     public static final boolean isReference(final Object node) {
         return node instanceof Map map
                 && map.size() == 1

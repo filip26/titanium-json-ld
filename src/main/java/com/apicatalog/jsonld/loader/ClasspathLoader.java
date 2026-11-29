@@ -70,7 +70,7 @@ public final class ClasspathLoader implements DocumentLoader {
      *                      loaded resource (must not be {@code null})
      * @param base          the class from which relative classpaths are resolved
      */
-    public static ClasspathLoader newInstance(
+    public static ClasspathLoader create(
             Document.ContentReader contentParser,
             Class<?> base) {
         return new ClasspathLoader(

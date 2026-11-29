@@ -48,22 +48,15 @@ public final class RdfEmitter {
      * 
      * @param document
      * @param consumer that accepts emitted RDF statements
+     * @param options
+     * @param runtime
      * @throws JsonLdException if the document transformation fails
      */
-    public void provide(
-            Document document,
+    public static void toRdf(
+            Document input,
             QuadConsumer consumer,
-            final Options options,
-            final Execution runtime) throws JsonLdException {
-
-        RdfEmitter.toRdf(document, consumer, options, runtime);
-    }
-
-    public static final void toRdf(
-            final Document input,
-            final QuadConsumer consumer,
-            final Options options,
-            final Execution runtime) throws JsonLdException {
+            Options options,
+            Execution runtime) throws JsonLdException {
         final Options expansionOptions = Options.copyOf(options);
 
         expansionOptions.mode(options.mode());
@@ -75,7 +68,7 @@ public final class RdfEmitter {
         toRdf(expanded, consumer, options, runtime);
     }
 
-    public static final void toRdf(
+    public static void toRdf(
             Map<String, ?> input,
             QuadConsumer consumer,
             Options options,
@@ -97,7 +90,7 @@ public final class RdfEmitter {
         toRdf(expanded, consumer, options, runtime);
     }
 
-    public static final void toRdf(
+    public static void toRdf(
             Collection<?> expanded,
             QuadConsumer consumer,
             Options options,

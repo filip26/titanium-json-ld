@@ -25,6 +25,7 @@ import com.apicatalog.jsonld.Options;
 import com.apicatalog.jsonld.context.ActiveContext;
 import com.apicatalog.jsonld.context.Context;
 import com.apicatalog.jsonld.context.TermDefinition;
+import com.apicatalog.jsonld.context.TermDefinitionBuilder;
 import com.apicatalog.jsonld.lang.Keywords;
 import com.apicatalog.jsonld.loader.DocumentLoader;
 import com.apicatalog.jsonld.runtime.Execution;
@@ -256,17 +257,15 @@ public final class UriExpansion {
          */
         if (localContext != null && localContext.get(value) instanceof String localValue) {
 
-            if (!(context instanceof ActiveContext activeContext)) {
-                throw new IllegalStateException();
-            }
-
             if (!defined.containsKey(localValue) || Boolean.FALSE.equals(defined.get(localValue))) {
-                activeContext.addTerm(
-                        value,
-                        localContext,
-                        defined,
-                        loader,
-                        runtime);
+
+                if (!(context instanceof ActiveContext activeContext)) {
+                    throw new IllegalStateException();
+                }
+
+                TermDefinitionBuilder
+                        .create(activeContext, localContext, defined, loader, runtime)
+                        .addTerm(value);
 
                 // Extension: CBOR-LD context keys collector
                 if (runtime.hasContextKeysCollector()) {
@@ -300,7 +299,9 @@ public final class UriExpansion {
                 throw new IllegalStateException();
             }
 
-            activeContext.addTerm(prefix, localContext, defined, loader, runtime);
+            TermDefinitionBuilder
+                    .create(activeContext, localContext, defined, loader, runtime)
+                    .addTerm(prefix);
 
             // Extension: CBOR-LD context keys collector
             if (runtime.hasContextKeysCollector()) {

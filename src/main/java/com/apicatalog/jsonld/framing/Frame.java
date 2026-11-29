@@ -59,7 +59,6 @@ public final class Frame {
          * neither @embed nor object embed flag is specified.
          */
         ONCE
-
     }
 
     public static final Frame EMPTY = new Frame(Map.of(), Set.of());

@@ -32,7 +32,7 @@ import com.apicatalog.web.media.MediaType;
 
 class FileLoaderTest {
 
-    public static FileLoader FILE_LOADER = FileLoader.newInstance(SuiteConfig::read);
+    public static FileLoader FILE_LOADER = FileLoader.create(SuiteConfig::read);
 
     @Test
     void testLoadJson() throws URISyntaxException, LoaderException {

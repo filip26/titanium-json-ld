@@ -38,11 +38,10 @@ import com.apicatalog.jsonld.runtime.Execution;
  */
 public final class Expander {
 
-    public static final Collection<?> expand(
+    public static Collection<?> expand(
             final Document document,
             final Options options,
             final Execution runtime) throws JsonLdException {
-
         return Expander.expand(
                 document.content(),
                 Expander.context(
@@ -80,16 +79,7 @@ public final class Expander {
                 runtime);
     }
 
-    static final Collection<?> expand(
-            final Object node,
-            final Context context,
-            final URI baseUrl,
-            final Options options,
-            final Execution runtime) throws JsonLdException {
-        return expand(node, context, baseUrl, false, options, runtime);
-    }
-
-    public static final Collection<?> expandFrame(
+    public static Collection<?> expandFrame(
             final Document document,
             final Options options,
             final Execution runtime) throws JsonLdException {
@@ -106,7 +96,7 @@ public final class Expander {
                 runtime);
     }
 
-    public static final Collection<?> expandFrame(
+    public static Collection<?> expandFrame(
             final Object node,
             final Context context,
             final URI baseUrl,
@@ -115,7 +105,7 @@ public final class Expander {
         return expand(node, context, baseUrl, true, options, runtime);
     }
 
-    public static final Context context(
+    public static Context context(
             final URI document,
             final URI context,
             final Options options,
@@ -133,7 +123,7 @@ public final class Expander {
             baseUri = options.base();
         }
 
-        var builder = ContextBuilder.with(options.loader(), runtime)
+        var builder = ContextBuilder.create(options.loader(), runtime)
                 .useInline(options.useInlineContexts())
                 .init(options.mode(), baseUri, baseUrl);
 
@@ -154,13 +144,22 @@ public final class Expander {
         return builder.build();
     }
 
-    public static final URI baseUrl(URI document, Options options) {
+    public static URI baseUrl(URI document, Options options) {
         return document != null
                 ? document
                 : options.base();
     }
+    
+    static Collection<?> expand(
+            final Object node,
+            final Context context,
+            final URI baseUrl,
+            final Options options,
+            final Execution runtime) throws JsonLdException {
+        return expand(node, context, baseUrl, false, options, runtime);
+    }
 
-    private static final Collection<?> expand(
+    private static Collection<?> expand(
             final Object node,
             final Context context,
             final URI baseUrl,

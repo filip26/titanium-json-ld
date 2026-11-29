@@ -256,7 +256,7 @@ final class ObjectExpansion1314 {
 
                         // TODO contextKeys?
 
-                        mapContext = ContextBuilder.with(params.options().loader(), params.runtime())
+                        mapContext = ContextBuilder.create(params.options().loader(), params.runtime())
                                 .build(mapContext, indexTermDefinition.localContext(), indexTermDefinition.baseUrl());
                     }
 
@@ -963,7 +963,7 @@ final class ObjectExpansion1314 {
         if (Keywords.REVERSE.equals(expandedProperty)) {
 
             // 13.4.13.1.
-            if (!(value instanceof Map map)) {
+            if (!(value instanceof Map)) {
                 throw new JsonLdException(ErrorCode.INVALID_KEYWORD_REVERSE_VALUE);
             }
 
@@ -976,11 +976,12 @@ final class ObjectExpansion1314 {
                     expandedProperty,
                     params);
 
-            if (expandedValue instanceof Map expandedValueObject) {
+            if (expandedValue instanceof Map<?, ?> expandedValueObject) {
 
                 // 13.4.13.3.
-                if (expandedValueObject.get(Keywords.REVERSE) instanceof Map reverseMap) {
+                if (expandedValueObject.get(Keywords.REVERSE) instanceof Map<?, ?> reverseMap) {
 
+                    @SuppressWarnings("unchecked")
                     final var reverse = (Map<String, ?>) reverseMap;
 
                     for (var entry : reverse.entrySet()) {
@@ -1113,7 +1114,7 @@ final class ObjectExpansion1314 {
 
         // step 8
         if (propertyDefinition != null && propertyDefinition.hasLocalContext()) {
-            activeContext = ContextBuilder.with(params.options().loader(), params.runtime())
+            activeContext = ContextBuilder.create(params.options().loader(), params.runtime())
                     .overrideProtected(true)
                     .build(activeContext, propertyDefinition.localContext(), activeContext
                             .findTerm(activeProperty)
@@ -1156,7 +1157,7 @@ final class ObjectExpansion1314 {
             for (final var nestValue : collection) {
 
                 // 14.2.1
-                if (!(nestValue instanceof Map nestedMap)) {
+                if (!(nestValue instanceof Map<?, ?> nestedMap)) {
                     throw new JsonLdException(ErrorCode.INVALID_KEYWORD_NEST_VALUE);
                 }
 
@@ -1182,7 +1183,7 @@ final class ObjectExpansion1314 {
                         .nest(new LinkedHashMap<>())
                         .recurse(
                                 activeContext,
-                                nestedMap,
+                                (Map<String, ?>) nestedMap,
                                 nestedKey,
                                 isCollection
                                         ? Integer.toString(counter++)
@@ -1211,6 +1212,7 @@ final class ObjectExpansion1314 {
         return keys;
     }
 
+    @SuppressWarnings("unchecked")
     private Collection<Entry<String, Object>> entries(Map<?, ?> map) {
         if (params.options().isOrdered()) {
             var sorted = new ArrayList<>(((Map<String, Object>) map).entrySet());

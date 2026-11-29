@@ -40,7 +40,7 @@ import com.apicatalog.web.media.MediaType;
 
 class PoliciesTest {
 
-    static ClasspathLoader LOADER = ClasspathLoader.newInstance(SuiteConfig::read, JsonLd.class);
+    static ClasspathLoader LOADER = ClasspathLoader.create(SuiteConfig::read, JsonLd.class);
 
     static final DocumentLoader UTOPIA_LOADER = StaticLoader.newBuilder()
             .reader(MediaType.JSON_LD, SuiteConfig::read)

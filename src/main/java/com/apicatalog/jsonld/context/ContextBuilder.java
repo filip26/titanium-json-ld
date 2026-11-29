@@ -94,9 +94,7 @@ public final class ContextBuilder {
         this.result = null;
     }
 
-    public static ContextBuilder with(
-            DocumentLoader loader,
-            Execution runtime) {
+    public static ContextBuilder create(DocumentLoader loader, Execution runtime) {
         return new ContextBuilder(loader, runtime);
     }
 
@@ -116,14 +114,14 @@ public final class ContextBuilder {
         return this;
     }
 
-    public ActiveContext build() {
+    public Context build() {
         if (result == null) {
             throw new IllegalStateException("init method must be called prior this method ..."); // TODO
         }
         return result;
     }
 
-    public ActiveContext build(
+    public Context build(
             final Context context,
             final Object contextValue,
             final URI baseUrl) throws JsonLdException {
@@ -157,7 +155,7 @@ public final class ContextBuilder {
         // 3. If propagate is false, and result does not have a previous context, set
         // previous context in result to active context.
         if (!propagate && result.previousContext() == null) {
-            result.previousContext(context);
+            result.previousContext = context;
         }
 
         // 5. For each item context in local context:
@@ -197,14 +195,14 @@ public final class ContextBuilder {
 
             // 5.3. If context is not a map, an invalid local context error has been
             // detected and processing is aborted.
-            if (!(itemContext instanceof Map itemContextMap)) {
+            if (!(itemContext instanceof Map<?, ?> itemContextMap)) {
                 throw new JsonLdException(ErrorCode.INVALID_LOCAL_CONTEXT,
-                        "A context must be a map, context=" + itemContext);
+                        "A context must be map, string, or null; context=" + itemContext);
             }
 
             // Extension: CBOR-LD context keys collector
             if (collectTerms != null) {
-                collectTerms.accept(itemContextMap.keySet());
+                collectTerms.accept((Collection<String>) itemContextMap.keySet());
             }
 
             // 5.4. Otherwise, it's a context definition
@@ -233,12 +231,14 @@ public final class ContextBuilder {
                     throw new JsonLdException(ErrorCode.PROCESSING_MODE_CONFLICT);
                 }
 
-                result.version(Version.V1_1);
+                result.version = Version.V1_1;
             }
 
             // 5.6. If context has an @import
             var contextImport = itemContextMap.get(Keywords.IMPORT);
-            var contextDefinition = itemContextMap;
+
+            @SuppressWarnings("unchecked")
+            Map<String, ?> contextDefinition = (Map<String, ?>) itemContextMap;
 
             if (contextImport != null) {
 
@@ -283,25 +283,16 @@ public final class ContextBuilder {
                                 "Imported context is null, uri = " + contextImportUri);
                     }
 
-//                    if (importedDocument instanceof JsonDocument jsonDocument) {
-//                    if (importedDocument.content() instanceof PolyNode adaptedContent) {
                     importedContent = importedDocument.content();
-//                    } else {
-//                        throw new JsonLdError(JsonLdErrorCode.INVALID_REMOTE_CONTEXT, "Invalid context " + contextImportUri + " to import.");
-//                    }
-//                    importedStructure = importedDocument
-//                            .getJsonContent()
-//                            .orElseThrow(() -> new JsonLdError(JsonLdErrorCode.INVALID_KEYWORD_IMPORT_VALUE));
 
-                    // 5.6.5
                 } catch (LoaderException e) {
+                    // 5.6.5
                     throw new JsonLdException(ErrorCode.INVALID_KEYWORD_IMPORT_VALUE, e);
                 }
 
-//                final var importedNode = importedContent;
-                Map<String, ?> importedContextMap;
+                final Map<String, ?> importedContextMap;
 
-                if (importedContent instanceof Map nodeMap) {
+                if (importedContent instanceof Map<?, ?> nodeMap) {
 
                     var importedContext = nodeMap.get(Keywords.CONTEXT);
 
@@ -324,11 +315,8 @@ public final class ContextBuilder {
                 }
 
                 // 5.6.8
-                final var merged = new LinkedHashMap<Object, Object>(importedContextMap);
-
-                if (contextDefinition instanceof Map<?, ?> map) {
-                    merged.putAll(map);
-                }
+                final var merged = new LinkedHashMap<String, Object>(importedContextMap);
+                merged.putAll(contextDefinition);
 
                 contextDefinition = merged;
             }
@@ -341,7 +329,7 @@ public final class ContextBuilder {
 
                 // 5.7.2.
                 if (baseValue == null) {
-                    result.baseUri(null);
+                    result.baseUri = null;
 
                 } else if (baseValue instanceof String valueString) {
 
@@ -353,11 +341,11 @@ public final class ContextBuilder {
 
                         // 5.7.3
                         if (valueUri.isAbsolute()) {
-                            result.baseUri(valueUri);
+                            result.baseUri = valueUri;
 
                             // 5.7.4
                         } else if (result.baseUri() != null) {
-                            result.baseUri(UriResolver.resolveAsUri(result.baseUri(), valueUri));
+                            result.baseUri = UriResolver.resolveAsUri(result.baseUri(), valueUri);
 
                         } else {
                             LOGGER.log(Level.FINE,
@@ -387,7 +375,7 @@ public final class ContextBuilder {
 
                 // 5.8.2.
                 if (vocabValue == null) {
-                    result.vocabularyMapping(null);
+                    result.vocabularyMapping = null;
 
                     // 5.8.3
                 } else if (vocabValue instanceof String valueString) {
@@ -403,7 +391,7 @@ public final class ContextBuilder {
                                 .expand(valueString);
 
                         if (BlankNode.hasPrefix(valueString) || UriUtils.isURI(vocabularyMapping)) {
-                            result.vocabularyMapping(vocabularyMapping);
+                            result.vocabularyMapping = vocabularyMapping;
 
                         } else {
                             throw new JsonLdException(ErrorCode.INVALID_VOCAB_MAPPING,
@@ -428,12 +416,12 @@ public final class ContextBuilder {
 
                 // 5.9.2.
                 if (langValue == null) {
-                    result.defaultLanguage(null);
+                    result.defaultLanguage = null;
 
                     // 5.9.3
                 } else if (langValue instanceof String langString) {
 
-                    result.defaultLanguage(langString);
+                    result.defaultLanguage = langString;
 
                     if (!LanguageTag.isWellFormed(result.defaultLanguage())) {
                         LOGGER.log(Level.WARNING, "Language tag [{0}] is not well formed.",
@@ -458,16 +446,16 @@ public final class ContextBuilder {
 
                 // 5.10.3.
                 if (dirValue == null) {
-                    result.defaultDirection(Direction.NULL);
+                    result.defaultDirection = Direction.NULL;
 
                     // 5.10.4.
                 } else if (dirValue instanceof String direction) {
 
                     if ("ltr".equalsIgnoreCase(direction)) {
-                        result.defaultDirection(Direction.LTR);
+                        result.defaultDirection = Direction.LTR;
 
                     } else if ("rtl".equalsIgnoreCase(direction)) {
-                        result.defaultDirection(Direction.RTL);
+                        result.defaultDirection = Direction.RTL;
 
                     } else {
                         throw new JsonLdException(ErrorCode.INVALID_BASE_DIRECTION);
@@ -496,7 +484,7 @@ public final class ContextBuilder {
             }
 
             final var termBuilder = TermDefinitionBuilder
-                    .newInstance(result,
+                    .create(result,
                             contextDefinition,
                             new HashMap<>(),
                             loader,
@@ -627,40 +615,22 @@ public final class ContextBuilder {
 //        }
 
         if (remoteDocument == null) {
-
-            final var loaderOptions = new DocumentLoader.Options(
-                    false,
-                    Terms.PROFILE_CONTEXT,
-                    List.of(Terms.PROFILE_CONTEXT));
-
-            try {
-
-                remoteDocument = loader.loadDocument(contextUri, loaderOptions);
-
-                // 5.2.5.1.
-            } catch (LoaderException e) {
-                throw new JsonLdException(ErrorCode.LOADING_REMOTE_CONTEXT_FAILED,
-                        "There was a problem encountered loading a remote context, uri=" + contextUri, e);
-            }
-
-            if (remoteDocument == null) {
-                throw new JsonLdException(ErrorCode.INVALID_REMOTE_CONTEXT,
-                        "Remote context cannot be retrieved, uri=" + contextUri);
-            }
+            remoteDocument = Context.load(contextUri, loader);
         }
 
-        final var importedContent = remoteDocument.content();
+        @SuppressWarnings("rawtypes")
+        final var importedContextMap = (Map) remoteDocument.content();
 
-        if (importedContent == null) {
-            throw new JsonLdException(ErrorCode.INVALID_REMOTE_CONTEXT,
-                    "Remote context cannot be retrieved, uri=" + contextUri);
-        }
-
-        // 5.2.5.2.
-        if (!(importedContent instanceof Map<?, ?> importedContextMap)) {
-            throw new JsonLdException(ErrorCode.INVALID_REMOTE_CONTEXT,
-                    "An invalid remote context, uri=" + contextUri + ", context=" + importedContent);
-        }
+//        if (importedContent == null) {
+//            throw new JsonLdException(ErrorCode.INVALID_REMOTE_CONTEXT,
+//                    "Remote context cannot be retrieved, uri=" + contextUri);
+//        }
+//
+//        // 5.2.5.2.
+//        if (!(importedContent instanceof Map<?, ?> importedContextMap)) {
+//            throw new JsonLdException(ErrorCode.INVALID_REMOTE_CONTEXT,
+//                    "An invalid remote context, uri=" + contextUri + ", context=" + importedContent);
+//        }
 
         // 5.2.5.3.
         final var importedContext = importedContextMap.get(Keywords.CONTEXT);
@@ -681,7 +651,7 @@ public final class ContextBuilder {
 
         // 5.2.6
         try {
-            result = ContextBuilder.with(loader, runtime)
+            result = (ActiveContext) ContextBuilder.create(loader, runtime)
                     .remoteContexts(remoteContexts)
                     .validateScopedContext(validateScopedContext)
                     .collectTerms(collectTerms)
@@ -690,5 +660,13 @@ public final class ContextBuilder {
         } catch (JsonLdException e) {
             throw new JsonLdException(ErrorCode.LOADING_REMOTE_CONTEXT_FAILED, e);
         }
+    }
+
+    public URI baseUri() {
+        return result.baseUri;
+    }
+
+    public void baseUri(URI uri) {
+        this.result.baseUri = uri;
     }
 }

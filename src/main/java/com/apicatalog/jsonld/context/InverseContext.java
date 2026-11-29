@@ -69,7 +69,7 @@ public final class InverseContext {
      *      Context Creation</a>
      *
      */
-    static InverseContext newInstance(Context activeContext) {
+    static InverseContext from(Context activeContext) {
 
         // 1.
         final var result = new InverseContext();

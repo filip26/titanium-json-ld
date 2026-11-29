@@ -74,7 +74,7 @@ public final class ObjectExpansion {
         // 8. initialize property context
         if (propertyContext != null && propertyContext.hasLocalContext()) {
             activeContext = ContextBuilder
-                    .with(params.options().loader(), params.runtime())
+                    .create(params.options().loader(), params.runtime())
                     .overrideProtected(true)
                     .build(activeContext, propertyContext.localContext(), activeContext
                             .findTerm(property)
@@ -84,7 +84,7 @@ public final class ObjectExpansion {
 
         // 9. initialize local context
         if (element.containsKey(Keywords.CONTEXT)) {
-            activeContext = ContextBuilder.with(params.options().loader(), params.runtime())
+            activeContext = ContextBuilder.create(params.options().loader(), params.runtime())
                     .useInline(params.options().useInlineContexts())
                     .collectTerms(params.runtime().hasContextKeysCollector()
                             ? params.runtime()::acceptContextKeys
@@ -235,7 +235,7 @@ public final class ObjectExpansion {
                             .orElse(null);
 
                     if (termDefinition != null && termDefinition.hasLocalContext()) {
-                        activeContext = ContextBuilder.with(
+                        activeContext = ContextBuilder.create(
                                 params.options().loader(), params.runtime())
                                 .propagate(false)
                                 .collectTerms(params.runtime().hasContextKeysCollector()

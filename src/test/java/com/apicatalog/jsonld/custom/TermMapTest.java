@@ -97,7 +97,7 @@ class TermMapTest {
     }
 
     static DocumentLoader TEST_SUITE_LOADER = UriFilter.newBlacklist(
-            ClasspathLoader.newInstance(SuiteConfig::read, JsonLd.class))
+            ClasspathLoader.create(SuiteConfig::read, JsonLd.class))
             .base("http:")
             .base("https:")
             .build();

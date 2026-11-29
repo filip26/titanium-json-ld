@@ -46,7 +46,7 @@ import com.apicatalog.web.uri.UriValidationPolicy;
  *      "https://www.w3.org/TR/json-ld11-api/#create-term-definition">Create
  *      Term Definition</a>
  */
-final class TermDefinitionBuilder {
+public final class TermDefinitionBuilder {
 
     private static final Logger LOGGER = Logger.getLogger(TermDefinitionBuilder.class.getName());
 
@@ -73,7 +73,7 @@ final class TermDefinitionBuilder {
             Keywords.TYPE);
 
     // mandatory
-    private ActiveContext activeContext;
+    private final ActiveContext activeContext;
 
     private final Map<String, ?> localContext;
 
@@ -121,7 +121,7 @@ final class TermDefinitionBuilder {
      * @param runtime       the execution environment state
      * @return a new {@link TermDefinitionBuilder} instance
      */
-    public static final TermDefinitionBuilder newInstance(
+    public static TermDefinitionBuilder create(
             ActiveContext activeContext,
             Map<String, ?> localContext,
             Map<String, Boolean> defined,
@@ -542,14 +542,13 @@ final class TermDefinitionBuilder {
 
             // 21.3.
             try {
-
-                ContextBuilder.with(loader, runtime)
+                ContextBuilder.create(loader, runtime)
                         .overrideProtected(true)
                         .remoteContexts(remoteContexts)
                         .validateScopedContext(false)
                         .build(activeContext, contextValue, baseUrl);
 
-            } catch (JsonLdException e) {
+            } catch (Exception e) {
                 throw new JsonLdException(ErrorCode.INVALID_SCOPED_CONTEXT, e);
             }
 

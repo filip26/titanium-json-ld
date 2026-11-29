@@ -48,7 +48,7 @@ public class SuiteConfig {
             .build();
 
     public static final HttpLoader HTTP_LOADER = HttpLoader
-            .newInstance(HTTP_CLIENT, SuiteConfig::read)
+            .create(HTTP_CLIENT, SuiteConfig::read)
             .timeout(Duration.ofSeconds(5));
 
     public static final Object read(MediaType contentType, Reader reader) {

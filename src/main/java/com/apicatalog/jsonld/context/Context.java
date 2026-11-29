@@ -161,26 +161,22 @@ public interface Context {
 
         Document document = null;
 
+        final var loaderOptions = new DocumentLoader.Options(
+                false,
+                Terms.PROFILE_CONTEXT,
+                List.of(Terms.PROFILE_CONTEXT));
+
+        try {
+            document = loader.loadDocument(uri, loaderOptions);
+
+        } catch (LoaderException e) {
+            // 5.2.5.1.
+            throw new JsonLdException(ErrorCode.LOADING_REMOTE_CONTEXT_FAILED,
+                    "There was a problem encountered loading a remote context [" + uri + "]", e);
+        }
+
         if (document == null) {
-
-            final var loaderOptions = new DocumentLoader.Options(
-                    false,
-                    Terms.PROFILE_CONTEXT,
-                    List.of(Terms.PROFILE_CONTEXT));
-
-            try {
-
-                document = loader.loadDocument(uri, loaderOptions);
-
-                // 5.2.5.1.
-            } catch (LoaderException e) {
-                throw new JsonLdException(ErrorCode.LOADING_REMOTE_CONTEXT_FAILED,
-                        "There was a problem encountered loading a remote context [" + uri + "]", e);
-            }
-
-            if (document == null) {
-                throw new JsonLdException(ErrorCode.INVALID_REMOTE_CONTEXT, "Imported context is null.");
-            }
+            throw new JsonLdException(ErrorCode.INVALID_REMOTE_CONTEXT, "Imported context is null.");
         }
 
         // 5.2.5.2.

@@ -79,7 +79,7 @@ public final class Framer {
             Execution runtime) throws JsonLdException {
 
         // 10-11.
-        return ContextBuilder.with(options.loader(), runtime)
+        return ContextBuilder.create(options.loader(), runtime)
                 .useInline(options.useInlineContexts())
                 .init(options.mode(), baseUrl, baseUrl)
                 .addContext(localContext, localContextBase)

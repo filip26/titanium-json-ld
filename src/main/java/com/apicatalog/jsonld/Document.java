@@ -26,7 +26,8 @@ import com.apicatalog.web.media.MediaType;
 /**
  * A JSON-LD document that can be processed by the processor.
  * 
- * Holds tree alike data structure as a content.
+ * Holds tree alike data structure as a content and represents JSON-LD
+ * documents, contexts, or frames.
  * 
  * @param url        {@link URI} of the loaded document or <code>null</code> if
  *                   not available

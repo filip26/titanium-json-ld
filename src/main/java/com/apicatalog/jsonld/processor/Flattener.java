@@ -55,7 +55,6 @@ public final class Flattener {
                 runtime);
     }
     
-    
     public static Object flatten(
             Map<String, ?> document, 
             Object context, 
@@ -111,7 +110,8 @@ public final class Flattener {
                 options,
                 runtime);
     }
-    static final Object flatten(
+    
+    private static Object flatten(
             final Collection<?> expandedInput,
             final URI documentUrl,
             final Object context,

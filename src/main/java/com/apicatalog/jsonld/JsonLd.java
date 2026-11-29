@@ -52,7 +52,7 @@ import com.apicatalog.jsonld.tordf.JsonLdToQuads.QuadConsumer;
 public final class JsonLd {
 
     private JsonLd() {
-        // protected
+        // Prevents instantiation of this utility class.
     }
 
     /* --- EXPAND -- */
@@ -285,9 +285,13 @@ public final class JsonLd {
     /**
      * Flattens the remote input and optionally compacts it using context.
      *
-     * @param document to flatten
+     * @param document a {@link Document} representing the JSON-LD document to
+     *                 flatten
+     * @param context  an optional {@link Document} representing the context to
+     *                 apply during compaction
+     * @param options  options to configure flattening
      * @return the flattened JSON-LD document; {@link Map} or {@link Collection}.
-     * @throws JsonLdException
+     * @throws JsonLdException if flattening fails
      */
     public static Object flatten(
             Document document,
@@ -504,8 +508,8 @@ public final class JsonLd {
     /**
      * Transforms the given JSON-LD document into RDF quads.
      *
-     * @param document {@link URI} referencing the JSON-LD document to transform
-     * @param consumer {@link QuadConsumer} receiving emitted RDF quads
+     * @param document representing the JSON-LD document to transform
+     * @param consumer receiving emitted RDF quads
      * @param options  options to configure transformation
      * @throws JsonLdException if transformation fails
      */
@@ -592,6 +596,7 @@ public final class JsonLd {
 
     /**
      * Transforms an RDF quad set into a JSON-LD document in expanded form.
+     *
      * <p>
      * Use <a href="https://github.com/filip26/titanium-rdf-n-quads">Titanium RDF
      * N-QUADS</a> or any 3rd party library to read quads, or manually add them to
@@ -600,17 +605,17 @@ public final class JsonLd {
      * Retrieve the expanded JSON-LD document by calling
      * {@link QuadsToJsonLd#toJsonLd()}.
      * </p>
+     *
      * <p>
      * <strong>Note:</strong> {@link QuadsToJsonLd} adopts the
      * {@link RdfQuadConsumer} interface, allowing integration with Jena, Jelly,
      * RDF4J, and other RDF libraries.
      * </p>
-     * 
-     * @since 2.0.0
      *
-     * @param options
+     * @param options options to configure RDF-to-JSON-LD conversion
      * @return a {@link QuadsToJsonLd} instance, allowing additional parameter
      *         configuration
+     * @since 2.0.0
      */
     public static QuadsToJsonLd fromRdf(Options options) {
         return new QuadsToJsonLd().options(options);
@@ -618,10 +623,31 @@ public final class JsonLd {
 
     /* --- REMOTE DOCUMENT -- */
 
+    /**
+     * Loads a remote {@link Document} using the loader and script-extraction
+     * setting from {@code options}.
+     *
+     * @param url     {@link URI} of the remote document to load
+     * @param options options providing the document loader and script-extraction
+     *                setting
+     * @return the loaded {@link Document}
+     * @throws JsonLdException if loading fails or no document loader is configured
+     */
     public static Document load(URI url, Options options) throws JsonLdException {
         return load(url, options.loader(), options.isExtractAllScripts());
     }
 
+    /**
+     * Loads a remote {@link Document} using the given {@link DocumentLoader}.
+     *
+     * @param url               {@link URI} of the remote document to load
+     * @param loader            loader used to retrieve the document
+     * @param extractAllScripts whether to extract all script elements when loading
+     *                          HTML documents
+     * @return the loaded {@link Document}
+     * @throws JsonLdException if {@code loader} is {@code null}, loading fails, or
+     *                         the loaded document is {@code null}
+     */
     public static Document load(
             URI url,
             DocumentLoader loader,
@@ -666,10 +692,23 @@ public final class JsonLd {
      */
     public enum Version {
 
-        V1_0("json-ld-1.0"), V1_1("json-ld-1.1");
+        /**
+         * JSON-LD 1.0 specification version.
+         */
+        V1_0("json-ld-1.0"),
+
+        /**
+         * JSON-LD 1.1 specification version.
+         */
+        V1_1("json-ld-1.1");
 
         private final String text;
 
+        /**
+         * Creates a version constant with its string identifier.
+         *
+         * @param text version identifier string
+         */
         Version(final String text) {
             this.text = text;
         }

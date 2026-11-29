@@ -65,7 +65,7 @@ public final class FileLoader implements DocumentLoader {
      *
      * @param parser parser used to decode the file content
      */
-    public static final FileLoader newInstance(Document.ContentReader parser) {
+    public static final FileLoader create(Document.ContentReader parser) {
         return new FileLoader(Objects.requireNonNull(parser));
     }
 

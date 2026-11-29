@@ -41,7 +41,7 @@ public final class Compactor {
     private Compactor() {
     }
 
-    public static final Collection<?> expand(
+    public static Collection<?> expand(
             final Map<String, ?> input,
             final Options options,
             final Execution runtime) throws JsonLdException {
@@ -62,7 +62,7 @@ public final class Compactor {
                 runtime);
     }
 
-    public static final Collection<?> expand(
+    public static Collection<?> expand(
             final Collection<?> input,
             final Options options,
             final Execution runtime) throws JsonLdException {
@@ -83,7 +83,7 @@ public final class Compactor {
                 runtime);
     }
 
-    public static final Map<String, ?> compact(
+    public static Map<String, ?> compact(
             final Document input,
             final Document context,
             final Options options,
@@ -104,10 +104,10 @@ public final class Compactor {
                 runtime);
     }
 
-    public static final Map<String, ?> compact(
+    public static Map<String, ?> compact(
             final Object expanded,
             final URI baseUrl,
-            final Object context,
+            final Object contextValue,
             final Options options,
             final Execution runtime) throws JsonLdException {
 
@@ -117,29 +117,26 @@ public final class Compactor {
             contextBase = options.base();
         }
 
-        final var localContext = Context.unwrap(context);
-
         // 6.
-//        final JsonValue contextValue = context.getJsonContent()
-//                .map(ctx -> JsonUtils.flatten(ctx, Keywords.CONTEXT))
-//                .orElse(JsonValue.EMPTY_JSON_OBJECT);
+        final var localContext = Context.unwrap(contextValue);
 
         // 7.
-        final var activeContext = ContextBuilder.with(options.loader(), runtime)
+        final var builder = ContextBuilder.create(options.loader(), runtime)
                 .useInline(options.useInlineContexts())
                 .init(options.mode(), null, null)
-                .addContext(localContext, contextBase)
-                .build();
+                .addContext(localContext, contextBase);
 
         // 8.
-        if (activeContext.baseUri() == null) {
+        if (builder.baseUri() == null) {
             if (options.base() != null) {
-                activeContext.baseUri(options.base());
+                builder.baseUri(options.base());
 
             } else if (options.isCompactToRelative()) {
-                activeContext.baseUri(baseUrl);
+                builder.baseUri(baseUrl);
             }
         }
+
+        var activeContext = builder.build();
 
         // 9.
         var compactedOutput = Compaction

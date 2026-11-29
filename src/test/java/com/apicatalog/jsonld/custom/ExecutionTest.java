@@ -21,10 +21,8 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
-import java.io.InputStreamReader;
 import java.io.PrintWriter;
 import java.io.StringWriter;
-import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -61,13 +59,13 @@ class ExecutionTest {
     @Test
     void testExpandTimeout() throws JsonLdException, IOException {
 
-        var document = read("/com/apicatalog/jsonld/test/vc-utopia.jsonld");
+        var document = JunitRunner.readMap(getClass(), "/com/apicatalog/jsonld/test/vc-utopia.jsonld");
 
         var options = Options.with(UTOPIA_LOADER)
                 .timeout(Duration.ofNanos(0));
 
         var ex = assertThrows(JsonLdException.class, () -> JsonLd.expand(
-                (Map) document,
+                document,
                 options));
 
         assertEquals(ErrorCode.PROCESSING_TIMEOUT_EXCEEDED, ex.code());
@@ -87,7 +85,7 @@ class ExecutionTest {
     @MethodSource("contextKeysCases")
     void testContextKeyCollector(String input, String output) throws JsonLdException, IOException {
 
-        var document = read(input);
+        var document = JunitRunner.readMap(getClass(), input);
 
         var options = Options.with(UTOPIA_LOADER);
 
@@ -105,7 +103,7 @@ class ExecutionTest {
 
         var result = Map.of("contextKeys", keys);
 
-        var expected = read(output);
+        var expected = JunitRunner.readMap(getClass(), output);
 
         var match = Comparison.equals(expected, result);
 
@@ -119,11 +117,5 @@ class ExecutionTest {
         }
 
         assertTrue(match);
-    }
-
-    private final Object read(final String name) throws JsonLdException, IOException {
-        try (final var reader = new InputStreamReader(getClass().getResourceAsStream(name), StandardCharsets.UTF_8)) {
-            return SuiteConfig.read(MediaType.JSON, reader);
-        }
     }
 }

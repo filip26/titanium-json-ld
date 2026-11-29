@@ -20,10 +20,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 
 import java.io.IOException;
+import java.io.InputStreamReader;
 import java.io.PrintWriter;
 import java.io.StringWriter;
 import java.net.URI;
+import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashSet;
+import java.util.Map;
 import java.util.Set;
 
 import com.apicatalog.jsonld.Comparison;
@@ -43,6 +46,7 @@ import com.apicatalog.rdf.provider.QuadEmitter;
 import com.apicatalog.rdf.provider.QuadSetProvider;
 import com.apicatalog.tree.io.Tree;
 import com.apicatalog.tree.io.jakcson.Jackson2Emitter;
+import com.apicatalog.web.media.MediaType;
 
 public class JunitRunner {
 
@@ -413,4 +417,12 @@ public class JunitRunner {
         assertNotNull(set);
         return set;
     }
+    
+    @SuppressWarnings("unchecked")
+    public static final Map<String, ?> readMap(Class<?> base, final String name) throws JsonLdException, IOException {
+        try (final var reader = new InputStreamReader(base.getResourceAsStream(name), StandardCharsets.UTF_8)) {
+            return (Map<String, ?>) SuiteConfig.read(MediaType.JSON, reader);
+        }
+    }
+
 }
