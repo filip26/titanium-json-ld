@@ -311,6 +311,19 @@
         "option": {
             "rdfDirection": "DIR_LANG_STRING"
         }      
-    }
+    },
+    {
+        "@id": "#ti0447",
+        "@type": [
+          "jld:PositiveEvaluationTest",
+          "jld:FromRDFTest"
+        ],
+        "name": "fromRDF: test native types; issue #447",
+        "input": "issue447-in.nq",
+        "expect": "issue447-out.json",
+        "option": {
+            "useNativeTypes": true
+        }      
+    }    
   ]
 }
