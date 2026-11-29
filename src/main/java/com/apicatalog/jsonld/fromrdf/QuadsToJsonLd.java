@@ -625,24 +625,18 @@ public final class QuadsToJsonLd {
         // 2.4.
         if (nativeTypes.containsKey(datatype)) {
 
+            final var convertor = nativeTypes.get(datatype);
 
-            if (datatype != null) {
+            if (convertor != null) {
+                convertedValue = convertor.apply(object);
 
-                final var convertor = nativeTypes.get(datatype);
-
-                if (convertor != null) {
-                    convertedValue = convertor.apply(object);
-
-                    if (convertedValue != null) {
-                        return Map.of(Keywords.VALUE, convertedValue);
-                    }
+                if (convertedValue != null) {
+                    return Map.of(Keywords.VALUE, convertedValue);
                 }
-
-                return Map.of(
-                        Keywords.VALUE, object,
-                        Keywords.TYPE, datatype);
             }
-            return Map.of(Keywords.VALUE, object);
+            return Map.of(
+                    Keywords.VALUE, object,
+                    Keywords.TYPE, datatype);//
         }
 
         // 2.5.
