@@ -49,10 +49,9 @@
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
         <argLine>-Dfile.encoding=UTF-8</argLine>
-
         <maven.compiler.release>21</maven.compiler.release>
 
-        <!-- test resources -->
+         <!-- Tests-->
         <jcs.version>3.0.0</jcs.version>
         <rdf.api.version>2.1.1</rdf.api.version>
         <nquads.version>2.2.0</nquads.version>
