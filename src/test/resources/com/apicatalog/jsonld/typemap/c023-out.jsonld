@@ -1,0 +1,5 @@
+{
+  "/" : "ex:Outer",
+  "/nested" : "ex:Inner",
+  "/nested/foo" : "@vocab"
+}

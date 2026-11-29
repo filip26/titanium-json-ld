@@ -1,5 +1,5 @@
 /*
- * Copyright 2020 the original author or authors.
+ * Copyright 2020-2026 the original author or authors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -20,7 +20,6 @@ import java.util.Collection;
 import java.util.List;
 
 import com.apicatalog.jsonld.Document;
-import com.apicatalog.jsonld.JsonLdException;
 
 /**
  * Loads JSON-LD documents identified by a URI.
@@ -48,6 +47,7 @@ import com.apicatalog.jsonld.JsonLdException;
  * @see <a href="https://www.w3.org/TR/json-ld11-api/#loaddocumentcallback">
  *      JSON-LD 1.1 API — LoadDocumentCallback</a>
  */
+//TODO move to Document
 public interface DocumentLoader {
 
     /**
@@ -60,14 +60,14 @@ public interface DocumentLoader {
      * specific profiles or extract script elements.
      * </p>
      *
-     * @param url     the absolute URI of the document to load (must not be
+     * @param uri     the absolute URI of the document to load (must not be
      *                {@code null})
      * @param options loader configuration options controlling retrieval behavior
      * @return the loaded {@link Document} representation
-     * @throws JsonLdException if the document cannot be retrieved, parsed, or
+     * @throws LoaderException if the document cannot be retrieved, parsed, or
      *                         resolved
      */
-    Document loadDocument(URI url, Options options) throws JsonLdException;
+    Document loadDocument(URI uri, Options options) throws LoaderException;
 
     /**
      * Returns the default {@link Options} instance used by loaders that do not

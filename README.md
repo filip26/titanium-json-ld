@@ -1,22 +1,5 @@
 # Titanium JSON-LD 1.1 Processor & API
 
-An implementation of the [JSON-LD 1.1](https://www.w3.org/TR/json-ld/) (JSON-based Serialization for Linked Data) specification in Java.
-
-### ✨ Features
-- No vibe coding. No generated code. Just deliberate engineering
-- Full conformance with the JSON-LD 1.1 specification  
-- Secure, stable, high-performance implementation with ~3000 tests
-- Minimal external dependencies
-- Simple, easy-to-use API
-- Extensions (since v2.0):
-  - JSON-LD-star expansion (experimental)
-  - Processing policies: undefined terms, dropped values, time/space constraints
-  - Generated TypeMap / TermMap (experimental)
-  - Built-in loaders: HTTPS, file, classpath, scheme router, URI rewriter, LRUCache, in-memory
-  - Generalized processing with [tree-io](https://github.com/filip26/tree-io) (Jakarta JSON, Jackson, or anything else)
-    
-### 🎯 Status
-
 [![Java 21 CI](https://github.com/filip26/titanium-json-ld/actions/workflows/java21-build.yml/badge.svg)](https://github.com/filip26/titanium-json-ld/actions/workflows/java21-build.yml)
 [![CodeQL](https://github.com/filip26/titanium-json-ld/actions/workflows/codeql.yml/badge.svg)](https://github.com/filip26/titanium-json-ld/actions/workflows/codeql.yml)
 [![Codacy Badge](https://app.codacy.com/project/badge/Grade/c530c6b43b0243c08ce81521c5b4cf6a)](https://app.codacy.com/gh/filip26/titanium-json-ld/dashboard?utm_source=gh&utm_medium=referral&utm_content=&utm_campaign=Badge_grade)
@@ -26,6 +9,25 @@ An implementation of the [JSON-LD 1.1](https://www.w3.org/TR/json-ld/) (JSON-bas
 [![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](https://opensource.org/licenses/Apache-2.0)
 [![NO VIBE CODING AI](https://raw.githubusercontent.com/nuxy/no-ai-badge/master/badge.svg)](https://github.com/nuxy/no-ai-badge)
 
+An implementation of the [JSON-LD 1.1](https://www.w3.org/TR/json-ld/) (JSON-based Serialization for Linked Data) specification in Java.
+
+### ✨ Features
+
+- Secure, stable, high-performance implementation backed by ~1,900 automated tests
+- Full conformance with the W3C JSON-LD 1.1 specification  
+- No vibe coding. No generated code. Just deliberate engineering
+- Clean, intuitive, and customizable API
+
+### 🚀 Coming in v2.0
+
+- Generalized processing utilizing native `Map`, `Collection`, `String`, `Number`, `Boolean`.
+- Processing policies for undefined terms, dropped values, time/space constraints, invalid statements, disallowed keywords, and more
+- Built-in loaders: HTTPS, file, classpath, scheme router, URI rewriter, URI filter, LRU cache, in-memory
+- RDF 1.2 directional language tagged string support (`rdf:dirLangString`) 
+- 💯 ZERO external dependencies
+
+- JSON-LD-star expansion (🧬 Experimental)
+- Generated term and type maps (🧬 Experimental)
 
 ### 🧩 Libraries & Tools
 
@@ -49,7 +51,7 @@ An implementation of the [JSON-LD 1.1](https://www.w3.org/TR/json-ld/) (JSON-bas
 
 📄 **See also:** [EARL Results from the JSON-LD 1.1 Test Suite](https://w3c.github.io/json-ld-api/reports/#subj_Titanium_JSON_LD_Java)
 
-## 💡 Examples
+## Examples (v1.x.x)
 
 Titanium provides a high-level [`JsonLd`](https://javadoc.io/doc/com.apicatalog/titanium-json-ld/latest/com/apicatalog/jsonld/JsonLd.html) API for working with JSON-LD documents.
 
@@ -164,7 +166,51 @@ JsonLd.expand(document)
       .get();
 ```
 
-📘 **Learn more:** See the [Javadoc API Reference](https://javadoc.io/doc/com.apicatalog/titanium-json-ld/latest/) for advanced configuration and usage options.
+👉 See the [Javadoc API Reference](https://javadoc.io/doc/com.apicatalog/titanium-json-ld/latest/) for advanced configuration and usage options.
+
+## Examples (v2.x.x)
+
+Convert JSON-LD written in plain Java into RDF using a custom static document loader and UUID URN space.
+
+```javascript
+static DocumentLoader loader = StaticLoader.newBuilder()
+    .document(
+        "urn:uuid:133e236f-e96a-400b-a009-6f8e08618b99",
+        Map.of(
+            "@context", Map.of(
+                "name", "http://xmlns.com/foaf/0.1/name",
+                "project", Map.of(
+                        "@id", "http://xmlns.com/foaf/0.1/project",
+                        "@type", "@id"),
+                "Person", "http://xmlns.com/foaf/0.1/Person",
+                "modified", Map.of(
+                        "@id", "https://schema.org/dateModified",
+                        "@type", "http://www.w3.org/2001/XMLSchema#dateTime"))))
+    .build();
+
+var document = Map.of(
+    "@context", "urn:uuid:133e236f-e96a-400b-a009-6f8e08618b99",
+    "@type", "Person",
+    "name", "Filip Kolařík",
+    "project", "https://github.com/filip26/titanium-json-ld",
+    "modified", "2025-11-25T01:02:03Z");
+
+var writer = new StringWriter();
+
+try (var nquadsWriter = new NQuadsWriter(writer)) {
+    JsonLd.toRdf(
+        document, 
+        nquadsWriter, 
+        Options.with(loader));
+}
+
+System.out.println(writer.toString());
+// prints
+// _:b0 <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://xmlns.com/foaf/0.1/Person> .
+// _:b0 <http://xmlns.com/foaf/0.1/name> "Filip Kolařík" .
+// _:b0 <http://xmlns.com/foaf/0.1/project> <https://github.com/filip26/titanium-json-ld> .
+// _:b0 <https://schema.org/dateModified> "2025-11-25T01:02:03Z"^^<http://www.w3.org/2001/XMLSchema#dateTime> .
+```
 
 ## ⚙️ Installation
 
@@ -213,22 +259,7 @@ implementation("org.glassfish:jakarta.json:2.0.1")
 
 ## 🤝 Contributing
 
-Contributions of all kinds are welcome — whether it’s code, documentation, testing, or community support! Please open a **pull request** or **issue** to get started.
-
-### 💻 Develop
-- Implement a new feature  
-- Fix an existing issue or bug  
-- Refactor or optimize existing code  
-
-### 🧪 Test
-- Report bugs or unexpected behavior  
-- Add or improve unit/integration tests  
-- Verify milestone builds and provide feedback  
-
-### 📖 Document
-- Write or improve **Javadoc** and inline comments  
-- Create or update tutorials and usage guides  
-- Proofread and improve clarity or accuracy in documentation  
+Contributions of all kinds are welcome - whether it’s code, documentation, testing, or community support! Please open a pull request or issue to get started.
 
 ### 🌟 Promote
 - Star ⭐ and share the project  

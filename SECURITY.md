@@ -2,7 +2,6 @@
 
 ## Supported Versions
 
-
 | Version | Supported          |
 | ------- |:------------------:|
 | 2.x.x   | ✅ Supported |

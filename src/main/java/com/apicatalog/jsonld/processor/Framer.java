@@ -1,5 +1,5 @@
 /*
- * Copyright 2020 the original author or authors.
+ * Copyright 2020-2026 the original author or authors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -23,10 +23,7 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Map.Entry;
 import java.util.Set;
-import java.util.stream.Collectors;
-import java.util.stream.Stream;
 
 import com.apicatalog.jsonld.Document;
 import com.apicatalog.jsonld.JsonLdException;
@@ -34,15 +31,15 @@ import com.apicatalog.jsonld.Options;
 import com.apicatalog.jsonld.compaction.Compaction;
 import com.apicatalog.jsonld.compaction.UriCompaction;
 import com.apicatalog.jsonld.context.Context;
+import com.apicatalog.jsonld.context.ContextBuilder;
 import com.apicatalog.jsonld.flattening.NodeMap;
 import com.apicatalog.jsonld.flattening.NodeMapBuilder;
 import com.apicatalog.jsonld.framing.Frame;
 import com.apicatalog.jsonld.framing.Framing;
 import com.apicatalog.jsonld.framing.FramingState;
-import com.apicatalog.jsonld.lang.BlankNode;
 import com.apicatalog.jsonld.lang.Keywords;
 import com.apicatalog.jsonld.runtime.Execution;
-import com.apicatalog.tree.io.TreeIO;
+import com.apicatalog.web.uri.BlankNode;
 
 /**
  *
@@ -52,60 +49,35 @@ import com.apicatalog.tree.io.TreeIO;
  */
 public final class Framer {
 
-    public static Map<String, ?> frame(
-            final Document document,
-            final Document frame,
-            final Options options,
-            final Execution runtime) throws JsonLdException {
-
-        final var contextNode = Context.extract(frame.content());
-
-        return Context.inject(
-                Framer.frame(
-                        Framer.expand(document, options, runtime),
-                        Frame.of(frame, options, runtime),
-                        Framer.context(
-                                document.url(),
-                                contextNode,
-                                Frame.contextBase(frame, options),
-                                options,
-                                runtime),
-                        options),
-                contextNode);
-    }
-
-    public static final Context context(
-            final URI baseUrl,
-            final TreeIO localContext,
-            final URI localContextBase,
-            final Options options,
-            final Execution runtime) throws JsonLdException {
+    public static Context context(
+            URI baseUrl,
+            Object localContext,
+            URI localContextBase,
+            Options options,
+            Execution runtime) throws JsonLdException {
 
         // 10-11.
-        return new Context.Builder(
-                baseUrl,
-                baseUrl,
-                options.mode())
-                .runtime(runtime)
-                .loader(options.loader())
-                .update(localContext, options.useInlineContexts(), localContextBase)
+        return ContextBuilder.create(options.loader(), runtime)
+                .useInline(options.useInlineContexts())
+                .init(options.mode(), baseUrl, baseUrl)
+                .addContext(localContext, localContextBase)
                 .build();
     }
 
-    public static final Collection<?> expand(
+    public static Collection<?> expand(
             Document document,
-            final Options options,
-            final Execution runtime) throws JsonLdException {
+            Options options,
+            Execution runtime) throws JsonLdException {
         return Expander.expand(
                 document,
                 Options.copyOf(options).ordered(false),
                 runtime);
     }
 
-    public static final Collection<?> expand(
-            TreeIO document,
-            final Options options,
-            final Execution runtime) throws JsonLdException {
+    public static Collection<?> expand(
+            Map<String, ?> document,
+            Options options,
+            Execution runtime) throws JsonLdException {
         return Expander.expand(
                 document,
                 Expander.context(
@@ -118,11 +90,49 @@ public final class Framer {
                 runtime);
     }
 
-    public static final Map<String, ?> frame(
-            final Collection<?> expanded,
-            final Frame frame,
-            final Context context,
-            final Options options) throws JsonLdException {
+    public static Collection<?> expand(
+            Collection<?> document,
+            Options options,
+            Execution runtime) throws JsonLdException {
+        return Expander.expand(
+                document,
+                Expander.context(
+                        null,
+                        null,
+                        options,
+                        runtime),
+                options.base(),
+                Options.copyOf(options).ordered(false),
+                runtime);
+    }
+
+    public static Map<String, ?> frame(
+            Document document,
+            Document frame,
+            Options options,
+            Execution runtime) throws JsonLdException {
+
+        final var contextNode = Frame.unwrapContext(frame.content());
+
+        return Context.inject(
+                Framer.frame(
+                        Framer.expand(document, options, runtime),
+                        Frame.create(frame, options, runtime),
+                        Framer.context(
+                                document.url(),
+                                contextNode,
+                                Frame.contextBase(frame, options),
+                                options,
+                                runtime),
+                        options),
+                contextNode);
+    }
+
+    public static Map<String, ?> frame(
+            Collection<?> expanded,
+            Frame frame,
+            Context context,
+            Options options) throws JsonLdException {
 
         final var runtime = Execution.of(options);
 
@@ -136,7 +146,7 @@ public final class Framer {
         state.setOmitDefault(options.isOmitDefault()); // 14.5.
         state.setGraphMap(new NodeMapBuilder(expanded, new NodeMap()).build()); // 14.7.
 
-        final String graphKey = UriCompaction.withVocab(context, Keywords.GRAPH, options);
+        final var graphKey = UriCompaction.withVocab(context, Keywords.GRAPH, options);
 
         if (frame.isDefault(graphKey)) {
             state.setGraphName(Keywords.DEFAULT); // 14.6.
@@ -161,7 +171,7 @@ public final class Framer {
                 .ordered(options.isOrdered())
                 .frame();
 
-        Stream<?> result = null;
+        Collection<Object> result = null;
 
         // 17. - remove blank @id
         if (!context.isV10()) {
@@ -171,21 +181,26 @@ public final class Framer {
             final var remove = findBlankNodes(values);
 
             if (!remove.isEmpty()) {
-                result = values.stream().map(v -> Framer.removeBlankIdKey(v, remove));
+                result = new ArrayList<>(values.size());
+                for (var value : values) {
+                    result.add(Framer.removeBlankIdKey(value, remove));
+                }
 
             } else {
-                result = values.stream();
+                result = values;
             }
         }
 
         if (result == null) {
-            result = resultMap.values().stream();
+            result = resultMap.values();
         }
 
         // 18. - remove preserve
-        final var filtered = result
-                .map(Framer::removePreserve)
-                .toList();
+        final var filtered = new ArrayList<>(result.size());
+
+        for (var value : result) {
+            filtered.add(Framer.removePreserve(value));
+        }
 
         // 19.
         var compactedOutput = Compaction
@@ -238,10 +253,17 @@ public final class Framer {
         throw new IllegalStateException();
     }
 
-    private static final Object removePreserve(Object value) {
+    private static Object removePreserve(Object value) {
 
         if (value instanceof Collection<?> array) {
-            return array.stream().map(Framer::removePreserve).toList();
+
+            final var result = new ArrayList<>(array.size());
+
+            for (var el : array) {
+                result.add(Framer.removePreserve(el));
+            }
+
+            return result;
         }
 
         if (value instanceof Map<?, ?> map) {
@@ -252,7 +274,6 @@ public final class Framer {
 
                 if (Keywords.PRESERVE.equals(entry.getKey())) {
                     return entry.getValue();
-                    // ((Collection<?>) entry.getValue()).iterator().next();
                 }
 
                 object.put(entry.getKey(), removePreserve(entry.getValue()));
@@ -264,7 +285,7 @@ public final class Framer {
         return value;
     }
 
-    private static final Object replaceNull(Object node) {
+    private static Object replaceNull(Object node) {
 
         if (node == null || Keywords.NULL.equals(node)) {
             return null;
@@ -272,10 +293,14 @@ public final class Framer {
 
         if (node instanceof Collection<?> col) {
 
-            final var result = col.stream().map(Framer::replaceNull).toList();
+            final var result = new ArrayList<>(col.size());
+
+            for (var el : col) {
+                result.add(Framer.replaceNull(el));
+            }
 
             return result.size() != 1
-                    || result.get(0) != null
+                    || result.getFirst() != null
                             ? result
                             : List.of();
         }
@@ -294,10 +319,17 @@ public final class Framer {
         return node;
     }
 
-    private static final Object removeBlankIdKey(Object value, List<String> blankNodes) {
+    private static Object removeBlankIdKey(Object value, List<String> blankNodes) {
 
         if (value instanceof Collection<?> array) {
-            return array.stream().map(item -> removeBlankIdKey(item, blankNodes)).toList();
+
+            final var result = new ArrayList<>(array.size());
+
+            for (final var el : array) {
+                result.add(removeBlankIdKey(el, blankNodes));
+            }
+
+            return result;
         }
 
         if (value instanceof Map<?, ?> map) {
@@ -321,28 +353,36 @@ public final class Framer {
         return value;
     }
 
-    private static final List<String> findBlankNodes(final Collection<?> array) {
+    private static List<String> findBlankNodes(Collection<?> array) {
 
-        Map<String, Integer> candidates = new HashMap<>();
+        final var candidates = new HashMap<String, Integer>();
 
         array.forEach(v -> findBlankNodes(v, candidates));
 
-        return candidates.entrySet().stream().filter(e -> e.getValue() == 1).map(Entry::getKey).collect(Collectors.toList());
+        final var result = new ArrayList<String>();
+
+        for (var candidate : candidates.entrySet()) {
+            if (candidate.getValue() == 1) {
+                result.add(candidate.getKey());
+            }
+        }
+
+        return result;
     }
 
-    private static final void findBlankNodes(Object value, final Map<String, Integer> blankNodes) {
+    private static void findBlankNodes(Object value, Map<String, Integer> blankNodes) {
 
         if (value instanceof String string) {
 
             if (BlankNode.isWellFormed(string)) {
-                Integer count = blankNodes.computeIfAbsent(string, x -> 0);
+                var count = blankNodes.computeIfAbsent(string, x -> 0);
                 blankNodes.put(string, ++count);
             }
 
             return;
         }
         if (value instanceof Collection<?> array) {
-            array.forEach(item -> findBlankNodes(item, blankNodes));
+            array.forEach(el -> findBlankNodes(el, blankNodes));
             return;
         }
 
@@ -351,7 +391,7 @@ public final class Framer {
         }
     }
 
-    private static Map<String, Map<String, Map<String, Set<String>>>> buildReversePropertyIndex(final NodeMap graphMap) {
+    private static Map<String, Map<String, Map<String, Set<String>>>> buildReversePropertyIndex(NodeMap graphMap) {
 
         final var index = new HashMap<String, Map<String, Map<String, Set<String>>>>();
 

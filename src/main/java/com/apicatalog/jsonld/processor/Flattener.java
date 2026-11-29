@@ -1,5 +1,5 @@
 /*
- * Copyright 2020 the original author or authors.
+ * Copyright 2020-2026 the original author or authors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -17,13 +17,13 @@ package com.apicatalog.jsonld.processor;
 
 import java.net.URI;
 import java.util.Collection;
+import java.util.Map;
 
 import com.apicatalog.jsonld.Document;
 import com.apicatalog.jsonld.JsonLdException;
 import com.apicatalog.jsonld.Options;
 import com.apicatalog.jsonld.flattening.Flattening;
 import com.apicatalog.jsonld.runtime.Execution;
-import com.apicatalog.tree.io.TreeIO;
 
 /**
  *
@@ -38,12 +38,9 @@ public final class Flattener {
 
     public static Object flatten(
             Document document, 
-            TreeIO context, 
+            Object context, 
             Options options, 
             Execution runtime) throws JsonLdException {
-//        if (options.expandContext() == null) {
-//            return flatten(input, (Document) null, options, runtime);
-//        }
 
         // 4.
         final var expansionOptions = Options.copyOf(options).ordered(false);
@@ -57,15 +54,12 @@ public final class Flattener {
                 options,
                 runtime);
     }
-
+    
     public static Object flatten(
-            TreeIO document, 
-            TreeIO context, 
+            Map<String, ?> document, 
+            Object context, 
             Options options, 
             Execution runtime) throws JsonLdException {
-//        if (options.expandContext() == null) {
-//            return flatten(input, (Document) null, options, runtime);
-//        }
 
         // 4.
         final var expansionOptions = Options.copyOf(options).ordered(false);
@@ -81,8 +75,6 @@ public final class Flattener {
                 expansionOptions,
                 runtime);
 
-//        final var contextDocument = Context.load(options.loader(), context);
-
         return flatten(
                 expandedInput,
                 null,
@@ -91,10 +83,38 @@ public final class Flattener {
                 runtime);
     }
 
-    static final Object flatten(
+    public static Object flatten(
+            Collection<?> document, 
+            Object context, 
+            Options options, 
+            Execution runtime) throws JsonLdException {
+
+        // 4.
+        final var expansionOptions = Options.copyOf(options).ordered(false);
+
+        var expandedInput = Expander.expand(
+                document,
+                Expander.context(
+                        null,
+                        null,
+                        options,
+                        runtime),
+                null,
+                expansionOptions,
+                runtime);
+
+        return flatten(
+                expandedInput,
+                null,
+                context,
+                options,
+                runtime);
+    }
+    
+    private static Object flatten(
             final Collection<?> expandedInput,
             final URI documentUrl,
-            final TreeIO context,
+            final Object context,
             final Options options,
             final Execution runtime) throws JsonLdException {
 
@@ -122,84 +142,4 @@ public final class Flattener {
         }
         return flattenedOutput;
     }
-
-    /* --- remove --- */
-//    public static final Object flatten(
-//            final Document input,
-//            final Document context,
-//            final Options options,
-//            final Execution runtime) throws JsonLdException, IOException {
-//
-//        // 4.
-//        final var expansionOptions = Options.copyOf(options).ordered(false);
-//
-//        var expandedInput = Expander.expand(input, expansionOptions, runtime);
-//
-//        // 6.
-//        var flattenedOutput = Flattening.flatten(expandedInput, options.isOrdered());
-//
-//        // 6.1.
-//        if (context != null && context.content() != null) {
-//
-//            Options compactionOptions = Options.copyOf(options);
-//
-//            if (options.base() != null) {
-//                compactionOptions.base(options.base());
-//
-//            } else if (options.isCompactArrays()) {
-//                compactionOptions.base(input.url());
-//            }
-//
-//            flattenedOutput = Compactor.compact(
-//                    flattenedOutput,
-//                    input.url(),
-//                    context.content(),
-//                    compactionOptions,
-//                    runtime);
-//        }
-//
-//        return flattenedOutput;
-//    }
-
-//    public static final Object flatten(
-//            final Document input,
-//            final Context context,
-//            final Options options,
-//            final Execution runtime) throws JsonLdException, IOException {
-//
-//        // 4.
-//        final var expansionOptions = Options.copyOf(options).ordered(false);
-//
-//        var expandedInput = Expander.expand(input, expansionOptions, runtime);
-//
-//        // 6.
-//        var flattenedOutput = Flattening.flatten(expandedInput, options.isOrdered());
-//
-//        // 6.1.
-//        if (context != null) {
-//
-//            Options compactionOptions = Options.copyOf(options);
-//
-//            if (options.base() != null) {
-//                compactionOptions.base(options.base());
-//
-//            } else if (options.isCompactArrays()) {
-//                compactionOptions.base(input.url());
-//            }
-//
-//            flattenedOutput = Compactor.compact(
-//                    flattenedOutput,
-//                    context,
-//                    compactionOptions,
-//                    runtime);
-//        }
-//
-//        return flattenedOutput;
-//    }
-//
-//    private static final void assertDocumentLoader(final Options options, final URI target) throws JsonLdException {
-//        if (options.loader() == null) {
-//            throw new JsonLdException(ErrorCode.LOADING_DOCUMENT_FAILED, "Document loader is null. Cannot fetch [" + target + "].");
-//        }
-//    }
 }

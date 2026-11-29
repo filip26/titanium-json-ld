@@ -1,5 +1,5 @@
 /*
- * Copyright 2020 the original author or authors.
+ * Copyright 2020-2026 the original author or authors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -21,25 +21,29 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.SequencedCollection;
 
 import com.apicatalog.jsonld.Document;
 import com.apicatalog.jsonld.JsonLd.Version;
 import com.apicatalog.jsonld.JsonLdException;
 import com.apicatalog.jsonld.JsonLdException.ErrorCode;
-import com.apicatalog.jsonld.lang.Direction;
 import com.apicatalog.jsonld.lang.Keywords;
 import com.apicatalog.jsonld.lang.Terms;
 import com.apicatalog.jsonld.loader.DocumentLoader;
-import com.apicatalog.jsonld.runtime.Execution;
-import com.apicatalog.tree.io.TreeAdapter;
-import com.apicatalog.tree.io.TreeIO;
-import com.apicatalog.tree.io.java.NativeAdapter;
+import com.apicatalog.jsonld.loader.LoaderException;
 
 /**
- * A context that is used to resolve terms while the processing algorithm is
+ * A context that is used to resolve terms while the transform algorithms are
  * running.
  */
 public interface Context {
+
+    /** directional language string base direction */
+    public enum Direction {
+        LTR,
+        RTL,
+        NULL
+    }
 
     default boolean isV11() {
         return version() == null
@@ -48,124 +52,107 @@ public interface Context {
     }
 
     default boolean isV10() {
-        return version() == null
-                ? false
-                : Version.V1_0 == version();
+        return Version.V1_0 == version();
     }
 
     /** context version, might be null if unspecified */
     Version version();
 
-    Optional<TermDefinition> findTerm(final String value);
+    URI baseUri();
 
-    Direction getDefaultBaseDirection();
+    URI baseUrl();
 
-    String getDefaultLanguage();
+    /**
+     * 
+     * @return the language ISO code or {@code nulll} if the language is undefined.
+     *         Might return {@link Keywords#NULL} if language is set to
+     *         {@code null}.
+     */
+    String defaultLanguage();
 
-    URI getBaseUri();
+    Direction defaultDirection();
 
-    String getVocabularyMapping();
+    String vocabularyMapping();
 
-    Context getPreviousContext();
+    Context previousContext();
 
-    void newTerm(
-            String term,
-            Object localContext,
-            TreeAdapter adapter,
-            Map<String, Boolean> defined,
-            DocumentLoader loader,
-            final Execution runtime) throws JsonLdException;
+    InverseContext inverseContext();
 
-    ContextBuilder newContext(DocumentLoader loader, final Execution runtime);
+    InverseContext createInverseContext();
 
-    InverseContext getInverseContext();
+    Map<String, TermDefinition> terms();
 
-    void createInverseContext();
+    default boolean containsTerm(String term) {
+        return terms().containsKey(term);
+    }
 
-    Optional<String> selectTerm(
-            final Collection<String> preferredValues,
-            final String variable,
-            final Collection<String> containerMapping,
-            final String typeLanguage);
+    default Optional<TermDefinition> findTerm(String value) {
+        if (value == null) {
+            return Optional.empty();
+        }
+        return Optional.ofNullable(terms().get(value));
+    }
 
-    boolean containsTerm(final String term);
-
-    Map<String, TermDefinition> getTermsMapping();
+    default String selectTerm(
+            Collection<String> preferredValues,
+            String variable,
+            Collection<String> containerMapping,
+            String typeLanguage) {
+        return TermSelector.match(this, preferredValues, variable, containerMapping, typeLanguage);
+    }
 
     // ---
 
-    // TODO move to Frame.context()
-    @Deprecated
-    public static TreeIO extract(TreeIO document) throws JsonLdException {
+    public static Object unwrap(Object context) {
 
-        final var node = document.node();
-        final var adapter = document.adapter();
-
-        if (!adapter.isMap(node)) {
-            throw new JsonLdException(ErrorCode.INVALID_CONTEXT_ENTRY, "Document is not map but [" + node + "].");
-        }
-
-        final var context = adapter.property(Keywords.CONTEXT, node);
-
-        if (context != null) {
-            return new TreeIO(context, adapter);
-        }
-
-//        if (context != null
-//                && (adapter.isString(context)
-//                        || adapter.isCollection(context)
-//                        || adapter.isMap(context))
-//                && !adapter.isEmptyCollection(context)
-//                && !adapter.isEmptyMap(context)) {
-//            return new PolyNode(context, adapter);
-//        }
-
-        return new TreeIO(Map.of(), NativeAdapter.instance());
-
-    }
-
-    public static TreeIO unwrap(TreeIO context) {
-
-        Object node = context.node();
-        var adapter = context.adapter();
-
+        Object node = context;
         boolean changed = false;
 
-        if (adapter.isSingleElement(node)) {
-            node = adapter.singleElement(node);
-            changed = true;
-        }
+        if (node instanceof Collection<?> col) {
+            if (col.size() == 1) {
+                node = col instanceof SequencedCollection<?> seq
+                        ? seq.getFirst()
+                        : col.iterator().next();
+                changed = true;
 
-        if (adapter.isMap(node)) {
-            final var ctx = adapter.property(Keywords.CONTEXT, node);
-            if (ctx != null) {
-                node = ctx;
+            } else if (col.isEmpty()) {
+                node = Map.of();
                 changed = true;
             }
         }
 
-        if (node == null || adapter.isNull(node) || adapter.isEmpty(node)) {
-            node = Map.of();
-            adapter = NativeAdapter.instance();
-            changed = true;
+        if (node instanceof Map map) {
+
+            if (map.isEmpty()) {
+                node = Map.of();
+                changed = true;
+
+            } else {
+                final var ctx = map.get(Keywords.CONTEXT);
+                if (ctx != null) {
+                    node = ctx;
+                    changed = true;
+                }
+            }
         }
 
         return changed
-                ? new TreeIO(node, adapter)
+                ? node
                 : context;
     }
 
     public static Map<String, ?> inject(
             final Map<String, ?> node,
-            final TreeIO context) throws JsonLdException {
-
+            final Object context) throws JsonLdException {
         // 9.3.
-        if (!TreeIO.isEmptyOrNull(context)) {
-            final var compacted = new LinkedHashMap<String, Object>(node.size() + 1);
+        if (context != null
+                && (context instanceof String uri && !uri.isBlank()
+                        || context instanceof Map map && !map.isEmpty()
+                        || context instanceof Collection col && !col.isEmpty())) {
+            final var compacted = LinkedHashMap.<String, Object>newLinkedHashMap(node.size() + 1);
             compacted.put(Keywords.CONTEXT, context);
             compacted.putAll(node);
             return compacted;
-
         }
         return node;
     }
@@ -174,184 +161,71 @@ public interface Context {
 
         Document document = null;
 
+        final var loaderOptions = new DocumentLoader.Options(
+                false,
+                Terms.PROFILE_CONTEXT,
+                List.of(Terms.PROFILE_CONTEXT));
+
+        try {
+            document = loader.loadDocument(uri, loaderOptions);
+
+        } catch (LoaderException e) {
+            // 5.2.5.1.
+            throw new JsonLdException(ErrorCode.LOADING_REMOTE_CONTEXT_FAILED,
+                    "There was a problem encountered loading a remote context [" + uri + "]", e);
+        }
+
         if (document == null) {
-
-            final var loaderOptions = new DocumentLoader.Options(
-                    false,
-                    Terms.PROFILE_CONTEXT,
-                    List.of(Terms.PROFILE_CONTEXT));
-
-            try {
-
-                document = loader.loadDocument(uri, loaderOptions);
-
-                // 5.2.5.1.
-            } catch (JsonLdException e) {
-                throw new JsonLdException(ErrorCode.LOADING_REMOTE_CONTEXT_FAILED, "There was a problem encountered loading a remote context [" + uri + "]", e);
-            }
-
-            if (document == null) {
-                throw new JsonLdException(ErrorCode.INVALID_REMOTE_CONTEXT, "Imported context is null.");
-            }
+            throw new JsonLdException(ErrorCode.INVALID_REMOTE_CONTEXT, "Imported context is null.");
         }
 
         // 5.2.5.2.
-        if (!TreeIO.isMap(document.content())) {
-            throw new JsonLdException(ErrorCode.INVALID_REMOTE_CONTEXT, "Imported context is not valid JSON-LD context: " + document.content() + ".");
+        if (document.content() == null || !(document.content() instanceof Map)) {
+            throw new JsonLdException(ErrorCode.INVALID_REMOTE_CONTEXT,
+                    "Imported context is not valid JSON-LD context: " + document.content() + ".");
         }
 
         return document;
     }
 
-//    
-//    // 5.2.5.3.
-//    final var contextNode = imported.property(Keywords.CONTEXT);
+//  
+//  // 5.2.5.3.
+//  final var contextNode = imported.property(Keywords.CONTEXT);
 //
-//    if(contextNode==null)
-//    {
-//        throw new JsonLdError(JsonLdErrorCode.INVALID_REMOTE_CONTEXT, "Imported context does not contain @context key and is not valid JSON-LD context.");
-//    }
+//  if(contextNode==null)
+//  {
+//      throw new JsonLdError(JsonLdErrorCode.INVALID_REMOTE_CONTEXT, "Imported context does not contain @context key and is not valid JSON-LD context.");
+//  }
 //
-////        var newContext = new NativeMaterializer3().node(contextNode, imported.adapter());
+////      var newContext = new NativeMaterializer3().node(contextNode, imported.adapter());
 ////
-////        // remove @base from a remote context
-////        if (newContext instanceof Map map && map.containsKey(Keywords.BASE)) {
-////            @SuppressWarnings("unchecked")
-////            var hashMap = new HashMap<>(map);
-////            hashMap.remove(Keywords.BASE);
-////            newContext = hashMap;
-////        }
+////      // remove @base from a remote context
+////      if (newContext instanceof Map map && map.containsKey(Keywords.BASE)) {
+////          @SuppressWarnings("unchecked")
+////          var hashMap = new HashMap<>(map);
+////          hashMap.remove(Keywords.BASE);
+////          newContext = hashMap;
+////      }
 //
-//// 5.2.6
-//    try
-//    {
-//        ctx = ctx
-//                .newContext(loader)
-////                    .remoteContexts(new ArrayList<>(remoteContexts))
-////                    .validateScopedContext(validateScopedContext)
-//                .build(contextNode, imported.adapter(), document.getDocumentUrl());
-////            .build(newContext, NativeAdapter.instance(), document.getDocumentUrl());                
+////5.2.6
+//  try
+//  {
+//      ctx = ctx
+//              .newContext(loader)
+////                  .remoteContexts(new ArrayList<>(remoteContexts))
+////                  .validateScopedContext(validateScopedContext)
+//              .build(contextNode, imported.adapter(), document.getDocumentUrl());
+////          .build(newContext, NativeAdapter.instance(), document.getDocumentUrl());                
 ////
 ////
-//        return this;
+//      return this;
 //
-//    }catch(
-//    JsonLdError e)
-//    {
-//        throw new JsonLdError(JsonLdErrorCode.LOADING_REMOTE_CONTEXT_FAILED, e);
-//    }
+//  }catch(
+//  JsonLdError e)
+//  {
+//      throw new JsonLdError(JsonLdErrorCode.LOADING_REMOTE_CONTEXT_FAILED, e);
+//  }
     // FIXME
-//        return null;
+//      return null;
 //}
-
-    public static class Builder {
-
-        Context ctx;
-
-        DocumentLoader loader;
-        Execution runtime;
-
-        public Builder(Version version) {
-            this(null, null, version);
-        }
-
-        public Builder(URI base, Version version) {
-            this(base, base, version);
-        }
-
-        public Builder(URI baseUri, URI baseUrl, Version version) {
-            this.ctx = new ActiveContext(baseUri, baseUrl, version);
-        }
-
-        public Builder loader(DocumentLoader loader) {
-            this.loader = loader;
-            return this;
-        }
-
-        public Builder runtime(Execution runtime) {
-            this.runtime = runtime;
-            return this;
-        }
-
-        public Builder baseUri(URI base) {
-            ctx.setBaseUri(base);
-            return this;
-        }
-
-        public URI baseUri() {
-            return ctx.getBaseUri();
-        }
-
-        // TODO better
-        public Context build() throws JsonLdException {
-//            var ctx = new ActiveContext(baseUri, baseUrl, runtime);
-//            if (context != null) {
-//                ctx = ctx.newContext()
-//                        .create(context, adapter, baseUrl);
-//            }
-            return ctx;
-        }
-
-        public Builder update(TreeIO node, boolean acceptInline, URI baseUrl) throws JsonLdException {
-            return update(node.node(), node.adapter(), acceptInline, baseUrl);
-        }
-
-        public Builder update(Object node, TreeAdapter adapter, boolean acceptInline, URI baseUrl) throws JsonLdException {
-            // TODO merge if set
-//            this.context = node;
-//            this.adapter = adapter;
-//            this.baseUrl = baseUrl;
-            this.ctx = ctx.newContext(loader, runtime)
-                    .useInline(acceptInline)
-                    .build(node, adapter, baseUrl);
-            return this;
-        }
-
-//        private final ActiveContext updateContext(
-//                final ActiveContext activeContext,
-//                final Object expandedContext,
-//                final TreeAdapter adapter,
-//                final URI baseUrl)
-//                throws JsonLdException, IOException {
-//
-//            if (adapter.isCollection(expandedContext)) {
-//
-//                if (adapter.isSingleElement(expandedContext)) {
-//
-//                    var value = adapter.singleElement(expandedContext);
-//
-//                    if (adapter.isMap(value)) {
-//
-//                        var context = adapter.property(Keywords.CONTEXT, value);
-//
-//                        if (!adapter.isNull(context)) {
-//                            return activeContext
-//                                    .newContext(loader)
-//                                    .build(context, adapter, baseUrl);
-//                        }
-//                    }
-//                }
-//
-//                return activeContext.newContext(loader).build(expandedContext, adapter, baseUrl);
-//
-//            } else if (adapter.isMap(expandedContext)) {
-//
-//                var context = adapter.property(Keywords.CONTEXT, expandedContext);
-//
-//                if (!adapter.isNull(context)) {
-//                    return activeContext
-//                            .newContext(loader)
-//                            .build(context, adapter, baseUrl);
-//                }
-//            }
-//            return activeContext.newContext(loader).build(
-//                    List.of(NativeMaterializer.node(expandedContext, adapter)),
-//                    NativeAdapter.instance(),
-//                    baseUrl);
-//        }
-//
-    }
-
-    @Deprecated
-    void setBaseUri(URI base);
 }

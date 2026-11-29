@@ -1,5 +1,5 @@
 /*
- * Copyright 2020 the original author or authors.
+ * Copyright 2020-2026 the original author or authors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -16,6 +16,7 @@
 package com.apicatalog.jsonld.processor;
 
 import java.util.Collection;
+import java.util.Map;
 
 import com.apicatalog.jsonld.Document;
 import com.apicatalog.jsonld.JsonLdException;
@@ -24,8 +25,7 @@ import com.apicatalog.jsonld.flattening.NodeMap;
 import com.apicatalog.jsonld.flattening.NodeMapBuilder;
 import com.apicatalog.jsonld.runtime.Execution;
 import com.apicatalog.jsonld.tordf.JsonLdToQuads;
-import com.apicatalog.rdf.api.RdfQuadConsumer;
-import com.apicatalog.tree.io.TreeIO;
+import com.apicatalog.jsonld.tordf.JsonLdToQuads.QuadConsumer;
 
 /**
  *
@@ -48,22 +48,15 @@ public final class RdfEmitter {
      * 
      * @param document
      * @param consumer that accepts emitted RDF statements
+     * @param options
+     * @param runtime
      * @throws JsonLdException if the document transformation fails
      */
-    public void provide(
-            Document document, 
-            RdfQuadConsumer consumer,
-            final Options options,
-            final Execution runtime) throws JsonLdException {
-
-        RdfEmitter.toRdf(document, consumer, options, runtime);
-    }
-
-    public static final void toRdf(
-            final Document input, 
-            final RdfQuadConsumer consumer, 
-            final Options options,
-            final Execution runtime) throws JsonLdException {
+    public static void toRdf(
+            Document input,
+            QuadConsumer consumer,
+            Options options,
+            Execution runtime) throws JsonLdException {
         final Options expansionOptions = Options.copyOf(options);
 
         expansionOptions.mode(options.mode());
@@ -75,12 +68,12 @@ public final class RdfEmitter {
         toRdf(expanded, consumer, options, runtime);
     }
 
-    public static final void toRdf(
-            final TreeIO input,
-            final RdfQuadConsumer consumer,
-            final Options options,
-            final Execution runtime) throws JsonLdException {
-        
+    public static void toRdf(
+            Map<String, ?> input,
+            QuadConsumer consumer,
+            Options options,
+            Execution runtime) throws JsonLdException {
+
         final Options expansionOptions = Options.copyOf(options);
 
         expansionOptions.mode(options.mode());
@@ -97,18 +90,17 @@ public final class RdfEmitter {
         toRdf(expanded, consumer, options, runtime);
     }
 
-    public static final void toRdf(
-            final Collection<?> expanded,
-            final RdfQuadConsumer consumer,
-            final Options options,
-            final Execution runtime) throws JsonLdException {
-
+    public static void toRdf(
+            Collection<?> expanded,
+            QuadConsumer consumer,
+            Options options,
+            Execution runtime) throws JsonLdException {
         JsonLdToQuads
                 .with(new NodeMapBuilder(expanded, new NodeMap()).build())
-                .produceGeneralizedRdf(options.isProduceGeneralizedRdf())
-                .rdfJsonLiteralWriter(options.rdfJsonLiteralWriter())
+                .generalizedRdf(options.isProduceGeneralizedRdf())
                 .rdfDirection(options.rdfDirection())
                 .uriValidation(options.uriValidation())
-                .provide(consumer);
+                .jsonWriter(options.rdfJsonWriter())
+                .emit(consumer);
     }
 }

@@ -1,5 +1,5 @@
 /*
- * Copyright 2025 the original author or authors.
+ * Copyright 2020-2026 the original author or authors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -21,6 +21,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
+import java.io.PrintWriter;
 import java.io.StringWriter;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -33,37 +34,32 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 
-import com.apicatalog.jsonld.JakartaTestSuite;
+import com.apicatalog.jsonld.Comparison;
 import com.apicatalog.jsonld.JsonLd;
 import com.apicatalog.jsonld.JsonLdException;
 import com.apicatalog.jsonld.JsonLdException.ErrorCode;
 import com.apicatalog.jsonld.Options;
+import com.apicatalog.jsonld.TestComponents;
 import com.apicatalog.jsonld.loader.DocumentLoader;
 import com.apicatalog.jsonld.loader.StaticLoader;
 import com.apicatalog.jsonld.processor.Expander;
 import com.apicatalog.jsonld.runtime.Execution;
 import com.apicatalog.jsonld.test.JunitRunner;
-import com.apicatalog.tree.io.TreeIO;
-import com.apicatalog.tree.io.TreeIOException;
-import com.apicatalog.tree.io.jakarta.JakartaMaterializer;
-import com.apicatalog.tree.io.java.NativeAdapter;
 import com.apicatalog.web.media.MediaType;
-
-import jakarta.json.JsonWriter;
 
 class ExecutionTest {
 
-    static final DocumentLoader UTOPIA_LOADER = StaticLoader.newBuilder()
-            .parser(MediaType.JSON_LD, JakartaTestSuite.PARSER)
+    static final DocumentLoader UTOPIA_LOADER = StaticLoader.builder()
+            .reader(MediaType.JSON_LD, TestComponents::read)
             .classpath("https://www.w3.org/ns/credentials/v2", "/com/apicatalog/jsonld/loader/credentials-v2.jsonld")
             .classpath("https://w3id.org/vc-barcodes/v1", "/com/apicatalog/jsonld/loader/vc-barcodes-v1.jsonld")
             .classpath("https://w3id.org/utopia/v2", "/com/apicatalog/jsonld/loader/utopia-v2-context.jsonld")
             .build();
 
     @Test
-    void testExpandTimeout() throws JsonLdException, TreeIOException, IOException {
+    void testExpandTimeout() throws JsonLdException, IOException {
 
-        var document = read("/com/apicatalog/jsonld/test/vc-utopia.jsonld");
+        Map<String, ?> document = JunitRunner.read(getClass(), "/com/apicatalog/jsonld/test/vc-utopia.jsonld");
 
         var options = Options.with(UTOPIA_LOADER)
                 .timeout(Duration.ofNanos(0));
@@ -71,6 +67,7 @@ class ExecutionTest {
         var ex = assertThrows(JsonLdException.class, () -> JsonLd.expand(
                 document,
                 options));
+
         assertEquals(ErrorCode.PROCESSING_TIMEOUT_EXCEEDED, ex.code());
     }
 
@@ -86,46 +83,35 @@ class ExecutionTest {
 
     @ParameterizedTest
     @MethodSource("contextKeysCases")
-    void testContextKeyCollector(String input, String output) throws JsonLdException, TreeIOException, IOException {
+    void testContextKeyCollector(String input, String output) throws JsonLdException, IOException {
 
-        var document = read(input);
+        Map<String, ?> document = JunitRunner.read(getClass(), input);
 
         var options = Options.with(UTOPIA_LOADER);
 
-        var keys = new ArrayList<Collection<String>>();
+        final var keys = new ArrayList<Collection<String>>();
 
-        var runtime = Execution.of(options);
-        runtime.contextKeyCollector(keys::add);
+        var runtime = Execution.of(options).contextKeysCollector(keys::add);
 
         var expanded = Expander.expand(document, options, runtime);
 
         assertNotNull(expanded);
 
-//        System.out.println(keys
-//                .stream()
-//                .map(c -> c.stream().filter(Predicate.not(Keywords::contains)).sorted())
-//                .flatMap(Function.identity())
-//                .collect(Collectors.toCollection(LinkedHashSet::new)));
+        var result = Map.of("contextKeys", keys);
 
-        var expected = read(output);
+        var expected = JunitRunner.read(getClass(), output);
 
-        var match = TreeIO.deepEquals(Map.of("contextKeys", keys), NativeAdapter.instance(), expected.node(), expected.adapter());
+        var match = Comparison.equals(expected, result);
 
         if (!match) {
             var out = new StringWriter();
-
-            try (final JsonWriter jsonWriter = JunitRunner.JSON_WRITER_FACTORY.createWriter(out)) {
-                jsonWriter.write(new JakartaMaterializer().node(keys, NativeAdapter.instance()));
+            try (var writer = new PrintWriter(out)) {
+                JunitRunner.write(writer, "Expected", expected);
+                JunitRunner.write(writer, "Actual", result);
             }
             System.out.println(out);
         }
 
         assertTrue(match);
-    }
-
-    private final TreeIO read(final String name) throws JsonLdException, TreeIOException, IOException {
-        try (final var is = getClass().getResourceAsStream(name)) {
-            return JakartaTestSuite.PARSER.parse(is);
-        }
     }
 }

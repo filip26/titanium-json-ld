@@ -1,0 +1,5 @@
+{
+    "/bar-1/bar-2": "http://example/Foo",
+    "/foo/0/bar": "@id",
+    "/": "http://example/Bar"
+}

@@ -1,5 +1,5 @@
 /*
- * Copyright 2020 the original author or authors.
+ * Copyright 2020-2026 the original author or authors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -20,19 +20,15 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 
 import com.apicatalog.jsonld.JsonLdException;
 import com.apicatalog.jsonld.Options;
 import com.apicatalog.jsonld.context.Context;
+import com.apicatalog.jsonld.context.ContextBuilder;
 import com.apicatalog.jsonld.context.TermDefinition;
 import com.apicatalog.jsonld.lang.Keywords;
-import com.apicatalog.jsonld.lang.LdAdapter;
 import com.apicatalog.jsonld.runtime.Execution;
 import com.apicatalog.jsonld.runtime.Execution.EventType;
-import com.apicatalog.tree.io.NodeType;
-import com.apicatalog.tree.io.TreeAdapter;
-import com.apicatalog.tree.io.TreeIO;
 
 /**
  *
@@ -43,7 +39,7 @@ import com.apicatalog.tree.io.TreeIO;
  */
 public final class Expansion {
 
-    public record Params(
+    public static record Params(
             boolean frameExpansion,
             boolean fromMap,
             URI baseUrl,
@@ -73,72 +69,69 @@ public final class Expansion {
         }
     }
 
-    public static final Object expand(
+    public static Object expand(
             final Context activeContext,
             final Object node,
-            final TreeAdapter nodeAdapter,
             final String activeProperty,
             final String term,
             final String expandedTerm,
             final Params params) throws JsonLdException {
 
         // 1. If element is null, return null
-        if (nodeAdapter.isNull(node)) {
+        if (node == null) {
             return null;
         }
 
-        var nodeType = nodeAdapter.type(node);
-
         // 5. If element is an array,
-        if (nodeType == NodeType.COLLECTION) {
-            return array(activeContext, node, nodeAdapter, activeProperty, term, expandedTerm, params);
+        if (node instanceof Collection<?> col) {
+            return array(activeContext, col, activeProperty, term, expandedTerm, params);
         }
 
         // 3. If active property has a term definition in active context with a local
         // context, initialize property-scoped context to that local context.
-        var propertyContext = activeContext
-                .findTerm(activeProperty)
-                .map(TermDefinition::getLocalContext)
-                .orElse(null);
+        var propertyContext = activeContext.findTerm(activeProperty).orElse(null);
 
-        // Extension: CBOR-LD collector
-        if (params.runtime().collectsContextKeys()
+        // Extension: CBOR-LD context keys collector
+        if (params.runtime().hasContextKeysCollector()
                 && propertyContext != null
-                && propertyContext.isMap()) {
-            params.runtime().contextKeys(propertyContext
-                    .keyStream()
-                    .map(propertyContext.adapter()::asString)
-                    .toList());
+                && propertyContext.localContext() instanceof Map<?, ?> propertyContextMap) {
+            
+            @SuppressWarnings("unchecked")
+            final var object = (Map<String, ?>)propertyContextMap;
+            
+            params.runtime().acceptContextKeys(object.keySet());
         }
 
-        // 4. If element is a scalar
-        if (nodeType.isScalar()) {
-            final var scalar = scalar(activeContext,
-                    activeProperty,
+        if (node instanceof Map<?, ?> map) {
+            
+            @SuppressWarnings("unchecked")
+            final var object = (Map<String, ?>)map;
+            
+            return new ObjectExpansion(
                     propertyContext,
-                    node,
-                    nodeAdapter,
-                    params);
-
-            if (Keywords.SET.equals(expandedTerm)) {
-                params.runtime().fire(EventType.TERM_KEY, term);
-            }
-            return scalar;
+                    object,
+                    new Params(
+                            params.frameExpansion && !Keywords.DEFAULT.equals(activeProperty),
+                            params.fromMap,
+                            params.baseUrl,
+                            params.options,
+                            params.runtime))
+                    .term(term)
+                    .expand(activeContext, activeProperty);
         }
 
-        // 6. Otherwise element is a map
-        return new ObjectExpansion(
+        // Otherwise element is a scalar
+        final var scalar = scalar(
+                activeContext,
+                activeProperty,
                 propertyContext,
                 node,
-                nodeAdapter,
-                new Params(
-                        params.frameExpansion && !Keywords.DEFAULT.equals(activeProperty),
-                        params.fromMap,
-                        params.baseUrl,
-                        params.options,
-                        params.runtime))
-                .term(term)
-                .expand(activeContext, activeProperty);
+                params);
+
+        if (Keywords.SET.equals(expandedTerm)) {
+            params.runtime().fireEvent(EventType.TERM_KEY, term);
+        }
+        return scalar;
     }
 
     /**
@@ -171,12 +164,11 @@ public final class Expansion {
      * 
      * @throws JsonLdException if an error occurs during expansion
      */
-    static final Map<String, ?> scalar(
+    private static Map<String, ?> scalar(
             final Context context,
             final String property,
-            final TreeIO propertyContext,
+            final TermDefinition propertyContext,
             final Object node,
-            final TreeAdapter nodeAdapter,
             final Params params) throws JsonLdException {
 
         /*
@@ -184,7 +176,7 @@ public final class Expansion {
          * returning null.
          */
         if (property == null || Keywords.GRAPH.equals(property)) {
-            params.runtime().fire(EventType.DROPPED_NODE, property);
+            params.runtime().fireEvent(EventType.DROPPED_NODE, property);
             return null;
         }
 
@@ -194,16 +186,14 @@ public final class Expansion {
          * context as local context, and base URL from the term definition for active
          * property in active context.
          */
-        if (propertyContext != null) {
-            return ValueExpansion.expand(context
-                    .newContext(params.options().loader(), params.runtime())
-                    .build(propertyContext,
-                            context.findTerm(property)
-                                    .map(TermDefinition::getBaseUrl)
+        if (propertyContext != null && propertyContext.hasLocalContext()) {
+            return ValueExpansion.expand(
+                    ContextBuilder.create(params.options().loader(), params.runtime())
+                            .build(context, propertyContext.localContext(), context.findTerm(property)
+                                    .map(TermDefinition::baseUrl)
                                     .orElse(null)),
                     property,
                     node,
-                    nodeAdapter,
                     params);
         }
 
@@ -211,7 +201,7 @@ public final class Expansion {
          * 4.3. Return the result of the Value Expansion algorithm, passing the active
          * context, active property, and element as value.
          */
-        return ValueExpansion.expand(context, property, node, nodeAdapter, params);
+        return ValueExpansion.expand(context, property, node, params);
     }
 
     /**
@@ -246,38 +236,35 @@ public final class Expansion {
      * @throws JsonLdException if an error occurs during the recursive expansion of
      *                         an item
      */
-    static final Collection<?> array(final Context context,
-            final Object node,
-            final TreeAdapter nodeAdapter,
+    static Collection<?> array(
+            final Context context,
+            final Collection<?> node,
             final String property,
             final String term,
             final String expandedTerm,
             final Params params) throws JsonLdException {
 
-        if (nodeAdapter.isEmptyCollection(node)) {
+        if (node.isEmpty()) {
             return List.of();
         }
 
-        final var indexedSingleton = Keywords.INDEX.equals(expandedTerm)
-                && (nodeAdapter.type(node) != NodeType.COLLECTION
-                        || nodeAdapter.isSingleElement(node));
+        final var indexedSingleton = Keywords.INDEX.equals(expandedTerm) && node.size() == 1;
 
         if (!indexedSingleton) {
-            params.runtime().fire(EventType.BEGIN_LIST, term);
+            params.runtime().fireEvent(EventType.BEGIN_LIST, term);
         }
 
-        final var result = new ArrayList<Object>();
+        final var result = new ArrayList<>();
 
         var counter = 0;
 
         // 5.2.
-        for (final var item : nodeAdapter.asIterable(node)) {
+        for (final var item : node) {
 
             // 5.2.1
             var expanded = expand(
                     context,
                     item,
-                    nodeAdapter,
                     property,
                     indexedSingleton
                             ? term
@@ -288,17 +275,20 @@ public final class Expansion {
             // 5.2.2
             if (expanded instanceof Collection<?> list
                     && context.findTerm(property)
-                            .map(TermDefinition::getContainerMapping)
+                            .map(TermDefinition::containerMapping)
                             .filter(c -> c.contains(Keywords.LIST)).isPresent()) {
 
-                expanded = LdAdapter.toList(list);
+                expanded = Map.of(Keywords.LIST, list);
             }
 
             // 5.2.3
             if (expanded instanceof Collection<?> collection) {
-                collection.stream()
-                        .filter(Objects::nonNull)
-                        .forEach(result::add);
+
+                for (var el : collection) {
+                    if (el != null) {
+                        result.add(el);
+                    }
+                }
 
             } else if (expanded != null) {
                 // append non-null element
@@ -307,7 +297,7 @@ public final class Expansion {
         }
 
         if (!indexedSingleton) {
-            params.runtime().fire(EventType.END_LIST, term);
+            params.runtime().fireEvent(EventType.END_LIST, term);
         }
 
         // 5.3

@@ -1,5 +1,5 @@
 /*
- * Copyright 2020 the original author or authors.
+ * Copyright 2020-2026 the original author or authors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -16,7 +16,10 @@
 package com.apicatalog.jsonld.loader;
 
 import java.io.IOException;
+import java.io.InputStreamReader;
 import java.net.URI;
+import java.nio.charset.StandardCharsets;
+import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
@@ -24,11 +27,8 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 
 import com.apicatalog.jsonld.Document;
-import com.apicatalog.jsonld.JsonLdException;
-import com.apicatalog.jsonld.JsonLdException.ErrorCode;
-import com.apicatalog.tree.io.TreeIO;
-import com.apicatalog.tree.io.TreeIOException;
-import com.apicatalog.tree.io.TreeParser;
+import com.apicatalog.jsonld.Document.ContentReader;
+import com.apicatalog.jsonld.JsonLd;
 import com.apicatalog.web.media.MediaType;
 
 /**
@@ -42,7 +42,7 @@ import com.apicatalog.web.media.MediaType;
  * </p>
  *
  * <p>
- * Each URI is explicitly mapped to a {@link Document} or {@link TreeIO}. When
+ * Each URI is explicitly mapped to a {@link Document}. When
  * {@link #loadDocument(URI, Options)} is invoked, the loader first checks the
  * internal registry. If no entry exists, it can delegate to an optional
  * fallback {@link DocumentLoader}.
@@ -69,17 +69,17 @@ public final class StaticLoader implements DocumentLoader {
     }
 
     /** Creates a new empty builder. */
-    public static final Builder newBuilder() {
-        return newBuilder(Map.of());
+    public static Builder builder() {
+        return builder(Map.of());
     }
 
     /** Creates a builder initialized from an existing {@code StaticLoader}. */
-    public static final Builder copyOf(StaticLoader loader) {
+    public static Builder builder(StaticLoader loader) {
         return new Builder(loader.resources, loader.loader);
     }
 
     /** Creates a builder initialized with a predefined resource map. */
-    public static final Builder newBuilder(Map<URI, Document> resources) {
+    public static Builder builder(Map<URI, Document> resources) {
         return new Builder(Objects.requireNonNull(resources), null);
     }
 
@@ -90,12 +90,12 @@ public final class StaticLoader implements DocumentLoader {
      * @param url     the document URI
      * @param options loading options
      * @return the matching {@link Document}
-     * @throws JsonLdException      if no resource is registered for the URI and no
+     * @throws LoaderException      if no resource is registered for the URI and no
      *                              fallback loader is configured
      * @throws NullPointerException if {@code url} is {@code null}
      */
     @Override
-    public Document loadDocument(URI url, Options options) throws JsonLdException {
+    public Document loadDocument(URI url, Options options) throws LoaderException {
 
         var document = resources.getOrDefault(
                 Objects.requireNonNull(url, "The url must not be null."),
@@ -108,10 +108,7 @@ public final class StaticLoader implements DocumentLoader {
         if (loader != null) {
             return loader.loadDocument(url, options);
         }
-
-        throw new JsonLdException(
-                ErrorCode.LOADING_DOCUMENT_FAILED,
-                "URL [" + url + "] is not recogized and fallback loader is not set.");
+        return null;
     }
 
     /**
@@ -122,18 +119,18 @@ public final class StaticLoader implements DocumentLoader {
      * fallback {@link DocumentLoader} to handle unknown URIs.
      * </p>
      */
-    public static final class Builder {
+    public static class Builder {
 
         private final Map<URI, Document> resources;
         private DocumentLoader loader;
         private MediaType contentType;
-        private TreeParser parser;
+        private Document.ContentReader reader;
 
         Builder(Map<URI, Document> resources, DocumentLoader loader) {
             this.resources = new LinkedHashMap<>(resources);
             this.loader = loader;
             this.contentType = null;
-            this.parser = null;
+            this.reader = null;
         }
 
         /**
@@ -162,37 +159,62 @@ public final class StaticLoader implements DocumentLoader {
         /**
          * Registers a JSON-LD structure for the given URI (string form).
          *
-         * @param url         the document URI
-         * @param contentType
-         * @param node        the parsed JSON-LD node
+         * @param url  the document URI
+         * @param node the parsed JSON-LD node
          * @return this builder instance
          */
-        Builder node(String url, MediaType contentType, TreeIO node) {
-            return node(URI.create(url), contentType, node);
+        public Builder document(String url, Map<String, ?> node) {
+            return document(URI.create(url), node);
         }
 
         /**
          * Registers a JSON-LD structure for the given URI.
          *
-         * @param url         the document URI
-         * @param contentType
-         * @param node        the parsed JSON-LD node
+         * @param url  the document URI
+         * @param node the parsed JSON-LD node
          * @return this builder instance
          */
-        Builder node(URI url, MediaType contentType, TreeIO node) {
-            resources.put(url, Document.of(node, contentType, url));
+        public Builder document(URI url, Map<String, ?> node) {
+            resources.put(url, new Document(url, node, MediaType.JSON_LD, null, null));
             return this;
         }
 
-        public Builder parser(MediaType contentType, TreeParser parser) {
+        /**
+         * Registers a JSON-LD structure for the given URI (string form).
+         *
+         * @param url  the document URI
+         * @param node the parsed JSON-LD node
+         * @return this builder instance
+         */
+        public Builder document(String url, Collection<?> node) {
+            return document(URI.create(url), node);
+        }
+
+        /**
+         * Registers a JSON-LD structure for the given URI.
+         *
+         * @param url  the document URI
+         * @param node the parsed JSON-LD node
+         * @return this builder instance
+         */
+        public Builder document(URI url, Collection<?> node) {
+            resources.put(url, new Document(url, node, MediaType.JSON_LD, null, null));
+            return this;
+        }
+
+        public Builder reader(MediaType contentType, ContentReader reader) {
             this.contentType = contentType;
-            this.parser = parser;
+            this.reader = reader;
             return this;
         }
 
-        public Builder parser(TreeParser parser) {
-            this.parser = parser;
+        public Builder reader(ContentReader parser) {
+            this.reader = parser;
             return this;
+        }
+
+        public Builder classpath(String url, String resource) {
+            return classpath(url, resource, JsonLd.class);
         }
 
         /**
@@ -204,24 +226,34 @@ public final class StaticLoader implements DocumentLoader {
          *                 resource
          * @return
          */
-        public Builder classpath(String url, String resource) {
-            try (final var is = StaticLoader.class.getResourceAsStream(resource)) {
+        public Builder classpath(String url, String resource, Class<?> base) {
+            try (final var is = new InputStreamReader(base.getResourceAsStream(resource),
+                    StandardCharsets.UTF_8)) {
 
-                return node(
-                        url,
+                var uri = URI.create(url);
+
+                resources.put(uri, new Document(
+                        uri,
+                        reader.read(contentType, is),
                         contentType != null
                                 ? contentType
                                 : FileLoader.fromFileExtension(resource), // detect media type
-                        parser.parse(is));
+                        null, null));
 
-            } catch (IOException | TreeIOException e) {
-                LOGGER.log(Level.SEVERE, "An error [{0}] during loading static context [{1}]", new Object[] { e.getMessage(), resource });
+            } catch (IOException e) {
+                LOGGER.log(Level.SEVERE, "An error [{0}] during loading static context [{1}]",
+                        new Object[] { e.getMessage(), resource });
             }
             return this;
         }
 
         public Builder classpath(Map<String, String> resources) {
             resources.forEach(this::classpath);
+            return this;
+        }
+
+        public Builder classpath(Map<String, String> resources, Class<?> base) {
+            resources.forEach((uri, resource) -> classpath(uri, resource, base));
             return this;
         }
 

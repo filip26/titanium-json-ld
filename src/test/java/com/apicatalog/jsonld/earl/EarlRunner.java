@@ -1,0 +1,107 @@
+/*
+ * Copyright 2020-2026 the original author or authors.
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.apicatalog.jsonld.earl;
+
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+
+import java.io.IOException;
+import java.util.Objects;
+import java.util.Set;
+
+import com.apicatalog.jsonld.JsonLdException;
+import com.apicatalog.jsonld.Options;
+import com.apicatalog.jsonld.test.JunitRunner;
+import com.apicatalog.jsonld.test.TestCase;
+import com.apicatalog.jsonld.test.TestMethod;
+import com.apicatalog.rdf.model.RdfQuad;
+
+public class EarlRunner {
+
+    private final TestCase testCase;
+
+    public EarlRunner(TestCase testCase) {
+        this.testCase = testCase;
+    }
+
+    public boolean execute(TestMethod<?> method) {
+
+        assertNotNull(testCase.baseUri);
+        assertNotNull(testCase.input);
+
+        final Options options = testCase.options();
+
+        assertNotNull(options);
+        assertNotNull(options.loader());
+
+        try {
+
+            var result = method.invoke(options);
+
+            if (result == null || testCase.expectErrorCode != null) {
+                return false;
+            }
+
+            return JunitRunner.validateJsonLd(
+                    testCase,
+                    options,
+                    result,
+                    false);
+
+        } catch (IOException e) {
+            throw new IllegalStateException(e);
+
+        } catch (JsonLdException e) {
+            return Objects.equals(e.code(), testCase.expectErrorCode);
+
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+        return false;
+    }
+
+    public boolean executeToRdf(final TestMethod<Set<RdfQuad>> method) {
+
+        assertNotNull(testCase.baseUri);
+        assertNotNull(testCase.input);
+
+        final Options options = testCase.options();
+
+        assertNotNull(options);
+        assertNotNull(options.loader());
+
+        try {
+
+            var result = method.invoke(options);
+
+            if (result == null || testCase.expectErrorCode != null) {
+                return false;
+            }
+
+            return JunitRunner.validateQuads(testCase, options, result, false);
+
+        } catch (IOException e) {
+            throw new IllegalStateException(e);
+
+        } catch (JsonLdException e) {
+            return Objects.equals(e.code(), testCase.expectErrorCode);
+
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+        return false;
+    }
+
+}

@@ -1,5 +1,5 @@
 /*
- * Copyright 2020 the original author or authors.
+ * Copyright 2020-2026 the original author or authors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -20,48 +20,34 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 
 import java.io.IOException;
+import java.io.InputStreamReader;
 import java.io.PrintWriter;
 import java.io.StringWriter;
 import java.net.URI;
-import java.util.Map;
-import java.util.Objects;
+import java.nio.charset.StandardCharsets;
+import java.util.LinkedHashSet;
+import java.util.Set;
 
 import com.apicatalog.jsonld.Comparison;
-import com.apicatalog.jsonld.JakartaTestSuite;
 import com.apicatalog.jsonld.JsonLd;
 import com.apicatalog.jsonld.JsonLdException;
 import com.apicatalog.jsonld.Options;
+import com.apicatalog.jsonld.TestComponents;
 import com.apicatalog.jsonld.loader.DocumentLoader;
+import com.apicatalog.jsonld.loader.LoaderException;
 import com.apicatalog.jsonld.loader.ZipResourceLoader;
 import com.apicatalog.jsonld.test.TestCase.Type;
 import com.apicatalog.rdf.RdfComparison;
-import com.apicatalog.rdf.api.RdfConsumerException;
-import com.apicatalog.rdf.model.RdfQuadSet;
+import com.apicatalog.rdf.model.RdfQuad;
 import com.apicatalog.rdf.nquads.NQuadsReaderException;
 import com.apicatalog.rdf.nquads.NQuadsWriter;
-import com.apicatalog.rdf.primitive.flow.QuadAcceptor;
-import com.apicatalog.rdf.primitive.flow.QuadEmitter;
-import com.apicatalog.rdf.primitive.set.OrderedQuadSet;
-import com.apicatalog.tree.io.TreeAdapter;
-import com.apicatalog.tree.io.TreeIO;
-import com.apicatalog.tree.io.TreeIOException;
-import com.apicatalog.tree.io.jakarta.JakartaAdapter;
-import com.apicatalog.tree.io.jakarta.JakartaMaterializer;
-import com.apicatalog.tree.io.java.NativeAdapter;
-
-import jakarta.json.Json;
-import jakarta.json.JsonStructure;
-import jakarta.json.JsonValue;
-import jakarta.json.JsonWriter;
-import jakarta.json.JsonWriterFactory;
-import jakarta.json.stream.JsonGenerator;
+import com.apicatalog.rdf.provider.QuadEmitter;
+import com.apicatalog.rdf.provider.QuadSetProvider;
+import com.apicatalog.tree.io.Tree;
+import com.apicatalog.tree.io.jakcson.Jackson2Emitter;
+import com.apicatalog.web.media.MediaType;
 
 public class JunitRunner {
-
-    public static final JsonWriterFactory JSON_WRITER_FACTORY = Json.createWriterFactory(
-            Map.of(
-                    JsonGenerator.PRETTY_PRINTING,
-                    true));
 
     private final TestCase testCase;
 
@@ -72,32 +58,32 @@ public class JunitRunner {
     public boolean execute() {
 
         if (testCase.type.contains(Type.COMPACT_TEST)) {
-            return execute(options -> JsonLd.compact(
-                    testCase.input,
-                    testCase.context,
-                    options));
+            return execute(
+                    options -> JsonLd.compact(
+                            testCase.input,
+                            testCase.context,
+                            options));
         }
 
         if (testCase.type.contains(Type.EXPAND_TEST)) {
-            return execute(options -> JsonLd.expand(
-                    testCase.input,
-                    options));
+            return execute(
+                    options -> JsonLd.expand(
+                            testCase.input,
+                            options));
         }
 
         if (testCase.type.contains(Type.FLATTEN_TEST)) {
-            return execute(options -> JsonLd.flatten(
-                    testCase.input,
-                    testCase.context,
-                    options));
+            return execute(
+                    options -> JsonLd.flatten(
+                            testCase.input,
+                            testCase.context,
+                            options));
         }
 
         if (testCase.type.contains(Type.TO_RDF_TEST)) {
-            return execute(options -> {
-
-                final var set = new OrderedQuadSet();
-
-                JsonLd.toRdf(testCase.input, new QuadAcceptor(set), options);
-
+            return executeToRdf(options -> {
+                final var set = new LinkedHashSet<RdfQuad>();
+                JsonLd.toRdf(testCase.input, new QuadSetProvider(set)::quad, options);
                 return set;
             });
         }
@@ -105,13 +91,16 @@ public class JunitRunner {
         if (testCase.type.contains(Type.FROM_RDF_TEST)) {
             return execute(options -> {
 
-                final var toLd = JsonLd.fromRdf(options).jsonParser(JakartaTestSuite.PARSER);
+                final var toLd = JsonLd.fromRdf(options).jsonReader(TestComponents::read);
 
                 try {
 
-                    QuadEmitter.create(toLd).emit(readQuads(testCase.input));
+                    QuadEmitter.create(toLd::quad).emit(readQuads(testCase, testCase.input));
 
-                } catch (NQuadsReaderException e) {
+                } catch (Exception e) {
+                    if (toLd.error() != null) {
+                        throw toLd.error();
+                    }
                     fail(e);
                 }
 
@@ -126,56 +115,86 @@ public class JunitRunner {
         throw new IllegalStateException("An uknown test type to execute = " + testCase.type + ".");
     }
 
-    public boolean execute(final TestMethod method) {
+    public boolean execute(final TestMethod<?> method) {
 
         assertNotNull(testCase.baseUri);
         assertNotNull(testCase.input);
 
-        final Options options = testCase.getOptions();
+        final var options = testCase.options();
 
         assertNotNull(options);
         assertNotNull(options.loader());
 
-        Object result = null;
-
         try {
 
-            result = method.invoke(options);
+            var result = method.invoke(options);
 
             assertNotNull(result, "A result is expected but got null");
 
             if (testCase.expectErrorCode != null) {
-                if (result instanceof JsonStructure) {
-                    write(testCase, (JsonStructure) result, null, null);
+                if (result != null) {
+                    write(testCase, result, null, null);
                 }
                 fail("Expected error [" + testCase.expectErrorCode + "] but got " + result + "");
                 return false;
             }
 
-            if (result instanceof RdfQuadSet quads) {
-                return validateQuads(testCase, options, quads);
-            }
-
-            // TODO remove
-            if (result instanceof JsonStructure json) {
-                return validateJsonLd(testCase, options, json, JakartaAdapter.instance());
-            }
-//            if (result instanceof JsonNode json) {
-//                return validateJsonLd(testCase, options, json, Jackson2Adapter.instance());
-//            }
-
-            // System.out.println(" >>>> " + result);
-//            if (result instanceof Collection<?> collection) {
             return validateJsonLd(
                     testCase,
                     options,
                     result,
-                    NativeAdapter.instance());
-//            }
+                    true);
 
-//            fail("Unexpected result type [" + result.getClass() + "]");
+        } catch (IOException e) {
+            fail(e);
 
-//            return false;
+        } catch (JsonLdException e) {
+
+            if (testCase.expectErrorCode == e.code()
+                    || (JsonLdException.ErrorCode.LOADING_DOCUMENT_FAILED == e.code()
+                            && testCase.expectErrorCode != null
+                            && e.getCause() instanceof LoaderException le
+                            && testCase.expectErrorCode.name() == le.code().name())) {
+                return true;
+            }
+
+            write(testCase, null, null, e);
+
+            if (testCase.expectErrorCode != null) {
+                fail("Unexpected error " + e.code().name() + ", exptected " + testCase.expectErrorCode.name() + ".");
+
+            } else {
+                fail("Unexpected error " + e + ".");
+            }
+        }
+        return false;
+    }
+
+    public boolean executeToRdf(final TestMethod<Set<RdfQuad>> method) {
+
+        assertNotNull(testCase.baseUri);
+        assertNotNull(testCase.input);
+
+        final var options = testCase.options();
+
+        assertNotNull(options);
+        assertNotNull(options.loader());
+
+        try {
+
+            var result = method.invoke(options);
+
+            assertNotNull(result, "A result is expected but got null");
+
+            if (testCase.expectErrorCode != null) {
+                if (result != null) {
+                    write(testCase, result, null, null);
+                }
+                fail("Expected error [" + testCase.expectErrorCode + "] but got " + result + "");
+                return false;
+            }
+
+            return validateQuads(testCase, options, result, true);
 
         } catch (IOException e) {
             fail(e);
@@ -183,39 +202,32 @@ public class JunitRunner {
 
         } catch (JsonLdException e) {
 
-            if (Objects.equals(e.code(), testCase.expectErrorCode)) {
+            if (testCase.expectErrorCode == e.code()
+                    || (JsonLdException.ErrorCode.LOADING_DOCUMENT_FAILED == e.code()
+                            && testCase.expectErrorCode != null
+                            && e.getCause() instanceof LoaderException le
+                            && testCase.expectErrorCode.name() == le.code().name())) {
                 return true;
             }
 
             write(testCase, null, null, e);
 
             if (testCase.expectErrorCode != null) {
-                fail("Unexpected error " + e.code() + ", exptected " + testCase.expectErrorCode + ".");
+                fail("Unexpected error " + e.code().name() + ", exptected " + testCase.expectErrorCode.name() + ".");
+
             } else {
                 fail("Unexpected error " + e + ".");
             }
 
             return false;
-
-        } catch (RdfConsumerException e) {
-
-            if (e.getCause() instanceof JsonLdException) {
-                if (Objects.equals(((JsonLdException) e.getCause()).code(), testCase.expectErrorCode)) {
-                    return true;
-                }
-
-                write(testCase, null, null, ((JsonLdException) e.getCause()));
-                fail("Unexpected error: " + ((JsonLdException) e.getCause()) + ".");
-
-            }
-            return false;
-        } catch (NQuadsReaderException e) {
-            fail(e);
-            return false;
         }
     }
 
-    public static boolean validateJsonLd(final TestCase testCase, final Options options, final Object result, final TreeAdapter resultAdapter) {
+    public static boolean validateJsonLd(
+            final TestCase testCase,
+            final Options options,
+            final Object result,
+            final boolean fail) throws IOException {
 
         assertNotNull(testCase.expect, "Test case does not define expected output nor expected error code.");
 
@@ -225,15 +237,22 @@ public class JunitRunner {
             assertNotNull(expectedDocument);
 
             // compare expected with the result
-            return compareJson(testCase, result, resultAdapter, expectedDocument.content());
+            return compareJson(testCase, result, expectedDocument.content(), fail);
 
-        } catch (JsonLdException | TreeIOException e) {
-            fail(e.getMessage());
+        } catch (LoaderException e) {
+            if (fail) {
+                fail(e.getMessage());
+            }
         }
+
         return false;
     }
 
-    private boolean validateQuads(final TestCase testCase, final Options options, final RdfQuadSet result) throws NQuadsReaderException, RdfConsumerException {
+    public static boolean validateQuads(
+            final TestCase testCase,
+            final Options options,
+            final Set<RdfQuad> result,
+            final boolean fail) {
 
         // A PositiveSyntaxTest succeeds when no error is found when processing.
         if (testCase.expect == null && testCase.type.contains(Type.POSITIVE_SYNTAX_TEST)) {
@@ -244,39 +263,55 @@ public class JunitRunner {
 
         try {
             // compare expected with the result
-            return compareRdf(testCase,
+            return compareRdf(
+                    testCase,
                     result,
-                    readQuads(testCase.expect));
+                    readQuads(testCase, testCase.expect),
+                    fail);
 
-        } catch (JsonLdException | IOException e) {
-            fail(e.getMessage());
+        } catch (LoaderException | NQuadsReaderException | IOException e) {
+            if (fail) {
+                fail(e.getMessage());
+            }
         }
+
         return false;
     }
 
-    public static final boolean compareJson(final TestCase testCase, final Object result, final TreeAdapter resultAdapter, final TreeIO expected) throws TreeIOException {
+    public static final boolean compareJson(
+            final TestCase testCase,
+            final Object result,
+            final Object expected,
+            final boolean fail) throws IOException {
 
-        if (Comparison.equals(expected.node(), expected.adapter(), result, resultAdapter)) {
+        if (Comparison.equals(expected, result)) {
             return true;
         }
 
         write(testCase,
-                new JakartaMaterializer().node(result, resultAdapter),
-                new JakartaMaterializer().node(expected),
+                result,
+                expected,
                 null);
 
-        fail("Expected " + expected.node() + ", but was" + result);
+        if (fail) {
+            fail("Expected " + expected + ", but was" + result);
+        }
         return false;
     }
 
-    public static void write(final TestCase testCase, final JsonValue result, final JsonValue expected, JsonLdException error) {
-        final StringWriter stringWriter = new StringWriter();
+    public static void write(
+            TestCase testCase,
+            Object result,
+            Object expected,
+            JsonLdException error) {
+
+        final var stringWriter = new StringWriter();
 
         try (final var writer = new PrintWriter(stringWriter)) {
             writer.println("Test " + testCase.id + ": " + testCase.name);
 
             if (expected != null) {
-                write(writer, JSON_WRITER_FACTORY, "Expected", expected);
+                write(writer, "Expected", expected);
                 writer.println();
 
             } else if (testCase.expectErrorCode != null) {
@@ -284,7 +319,7 @@ public class JunitRunner {
             }
 
             if (result != null) {
-                write(writer, JSON_WRITER_FACTORY, "Actual", result);
+                write(writer, "Actual", result);
                 writer.println();
             }
             if (error != null) {
@@ -296,63 +331,75 @@ public class JunitRunner {
         System.out.println(stringWriter.toString());
     }
 
-    public static final void write(final PrintWriter writer, final JsonWriterFactory writerFactory, final String name, final JsonValue result) {
+    public static final void write(
+            PrintWriter writer,
+//            JsonFactory generator,
+            String name,
+            Object result) {
 
         writer.println(name + ":");
 
         final StringWriter out = new StringWriter();
 
-        try (final JsonWriter jsonWriter = writerFactory.createWriter(out)) {
-            jsonWriter.write(result);
+        try (var jsonWriter = new Jackson2Emitter(
+                TestComponents.JSON_FACTORY
+                        .createGenerator(out)
+                        .useDefaultPrettyPrinter())) {
+            Tree.write(result, jsonWriter);
+
+        } catch (IOException e) {
+            fail(e);
         }
 
         writer.write(out.toString());
         writer.println();
     }
-    
-    public static final boolean compareRdf(final TestCase testCase, final RdfQuadSet result, final RdfQuadSet expected) {
 
-        try {
-            boolean match = RdfComparison.equals(expected, result);
+    public static final boolean compareRdf(
+            final TestCase testCase,
+            final Set<RdfQuad> result,
+            final Set<RdfQuad> expected,
+            final boolean fail) throws IOException {
 
-            if (!match) {
+        boolean match = RdfComparison.equals(expected, result);
 
-                final var stringWriter = new StringWriter();
+        if (!match) {
 
-                try (final var writer = new PrintWriter(stringWriter)) {
+            final var stringWriter = new StringWriter();
 
-                    final var emitter = QuadEmitter.create(new NQuadsWriter(writer));
+            try (final var writer = new PrintWriter(stringWriter)) {
 
-                    writer.println("Test " + testCase.id + ": " + testCase.name);
-                    writer.println("Expected:");
-                    emitter.emit(expected);
+                final var emitter = QuadEmitter.create(new NQuadsWriter(writer));
 
-                    writer.println();
-                    writer.println("Actual:");
-                    emitter.emit(result);
+                writer.println("Test " + testCase.id + ": " + testCase.name);
+                writer.println("Expected:");
+                emitter.emit(expected);
 
-                    writer.println();
-                }
-                System.out.print(stringWriter.toString());
+                writer.println();
+                writer.println("Actual:");
+                emitter.emit(result);
+
+                writer.println();
             }
-
-            assertTrue(match, "The result does not match expected output.");
-
-            return match;
-
-        } catch (RdfConsumerException e) {
-            fail(e.getMessage());
+            System.out.print(stringWriter.toString());
         }
-        return false;
+
+        if (fail) {
+            assertTrue(match, "The result does not match expected output.");
+        }
+
+        return match;
     }
 
-    RdfQuadSet readQuads(URI uri) throws NQuadsReaderException, RdfConsumerException, JsonLdException, IOException {
-        RdfQuadSet set = null;
+    static Set<RdfQuad> readQuads(TestCase testCase, URI uri)
+            throws NQuadsReaderException, LoaderException, IOException {
+
+        Set<RdfQuad> set = Set.of();
 
         final var rebased = testCase.rebase(uri);
 
         if ("classpath".equals(rebased.getScheme())) {
-            try (var is = getClass().getResourceAsStream(rebased.getPath())) {
+            try (var is = testCase.getClass().getResourceAsStream(rebased.getPath())) {
                 set = testCase.readQuads(is);
             }
 
@@ -363,4 +410,12 @@ public class JunitRunner {
         assertNotNull(set);
         return set;
     }
+
+    @SuppressWarnings("unchecked")
+    public static final <T> T read(Class<?> base, final String name) throws JsonLdException, IOException {
+        try (final var reader = new InputStreamReader(base.getResourceAsStream(name), StandardCharsets.UTF_8)) {
+            return (T) TestComponents.read(MediaType.JSON, reader);
+        }
+    }
+
 }
