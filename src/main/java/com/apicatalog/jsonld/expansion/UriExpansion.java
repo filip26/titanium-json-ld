@@ -255,22 +255,20 @@ public final class UriExpansion {
          * value as term, and defined. This will ensure that a term definition is
          * created for value in active context during Context Processing
          */
-        if (localContext != null && localContext.get(value) instanceof String localValue) {
+        if (localContext != null && localContext.get(value) instanceof String localValue &&
+                (!defined.containsKey(localValue) || Boolean.FALSE.equals(defined.get(localValue)))) {
 
-            if (!defined.containsKey(localValue) || Boolean.FALSE.equals(defined.get(localValue))) {
+            if (!(context instanceof ActiveContext activeContext)) {
+                throw new IllegalStateException();
+            }
 
-                if (!(context instanceof ActiveContext activeContext)) {
-                    throw new IllegalStateException();
-                }
+            TermDefinitionBuilder
+                    .create(activeContext, localContext, defined, loader, runtime)
+                    .addTerm(value);
 
-                TermDefinitionBuilder
-                        .create(activeContext, localContext, defined, loader, runtime)
-                        .addTerm(value);
-
-                // Extension: CBOR-LD context keys collector
-                if (runtime.hasContextKeysCollector()) {
-                    runtime.acceptContextKeys(activeContext.terms().keySet());
-                }
+            // Extension: CBOR-LD context keys collector
+            if (runtime.hasContextKeysCollector()) {
+                runtime.acceptContextKeys(activeContext.terms().keySet());
             }
         }
     }
