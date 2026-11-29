@@ -1173,6 +1173,9 @@ final class ObjectExpansion1314 {
                 if (isCollection) {
                     params.runtime().fireEvent(EventType.BEGIN_LIST, nestedKey);
                 }
+                
+                @SuppressWarnings("unchecked")
+                final var nestedObject = (Map<String, ?>)nestedMap;
 
                 // 14.2.2
                 ObjectExpansion1314
@@ -1183,7 +1186,7 @@ final class ObjectExpansion1314 {
                         .nest(new LinkedHashMap<>())
                         .recurse(
                                 activeContext,
-                                (Map<String, ?>) nestedMap,
+                                nestedObject,
                                 nestedKey,
                                 isCollection
                                         ? Integer.toString(counter++)

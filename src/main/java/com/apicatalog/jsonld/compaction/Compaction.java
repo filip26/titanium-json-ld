@@ -435,16 +435,13 @@ public final class Compaction {
 
                     // 12.7.2.3.
                     JsonLdAdapter.setOrAdd(
-                            (Map<String, Object>) result.computeIfAbsent(nestTerm,
-                                    k -> new LinkedHashMap<String, Object>()),
+                            getOrCreateMap(result, nestTerm),
                             itemActiveProperty,
                             List.of());
-
                 } else {
                     // 12.7.3.
                     JsonLdAdapter.setOrAdd(result, itemActiveProperty, List.of());
                 }
-
             }
 
             // 12.8.
@@ -480,7 +477,7 @@ public final class Compaction {
                     }
 
                     // 12.8.2.3.
-                    nestResult = (Map<String, Object>) result.computeIfAbsent(nestTerm, k -> new LinkedHashMap<>());
+                    nestResult = getOrCreateMap(result, nestTerm);
                     nestResultKey = nestTerm;
 
                     // 12.8.3.
@@ -579,8 +576,7 @@ public final class Compaction {
 
                         // 12.8.8.1.3.
                         JsonLdAdapter.setOrAdd(
-                                (Map<String, Object>) nestResult.computeIfAbsent(itemActiveProperty,
-                                        k -> new LinkedHashMap<String, Object>()),
+                                getOrCreateMap(nestResult, itemActiveProperty),
                                 mapKey,
                                 compactedItem,
                                 asArray);
@@ -597,8 +593,7 @@ public final class Compaction {
 
                         // 12.8.8.2.3.
                         JsonLdAdapter.setOrAdd(
-                                (Map<String, Object>) nestResult
-                                        .computeIfAbsent(itemActiveProperty, k -> new LinkedHashMap<String, Object>()),
+                                getOrCreateMap(nestResult, itemActiveProperty),
                                 mapKey,
                                 compactedItem,
                                 asArray);
@@ -846,8 +841,7 @@ public final class Compaction {
 
                     // 12.8.9.10.
                     JsonLdAdapter.setOrAdd(
-                            (Map<String, Object>) nestResult.computeIfAbsent(itemActiveProperty,
-                                    k -> new LinkedHashMap<String, Object>()),
+                            getOrCreateMap(nestResult, itemActiveProperty),
                             mapKey,
                             compactedItem,
                             asArray);
@@ -876,5 +870,11 @@ public final class Compaction {
         final var compactedMap = new LinkedHashMap<Object, Object>(container);
         compactedMap.put(key, value);
         return compactedMap;
+    }
+
+    @SuppressWarnings("unchecked")
+    private Map<String, Object> getOrCreateMap(Map<String, Object> result, String key) {
+        return (Map<String, Object>) result.computeIfAbsent(key,
+                k -> new LinkedHashMap<String, Object>());
     }
 }

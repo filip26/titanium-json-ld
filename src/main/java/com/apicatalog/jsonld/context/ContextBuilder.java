@@ -202,7 +202,10 @@ public final class ContextBuilder {
 
             // Extension: CBOR-LD context keys collector
             if (collectTerms != null) {
-                collectTerms.accept((Collection<String>) itemContextMap.keySet());
+                @SuppressWarnings("unchecked")
+                final var object = (Map<String, ?>)itemContextMap;
+
+                collectTerms.accept(object.keySet());
             }
 
             // 5.4. Otherwise, it's a context definition
@@ -299,7 +302,10 @@ public final class ContextBuilder {
                     if (importedContext instanceof Map<?, ?> contextMap) {
 
                         if (!contextMap.containsKey(Keywords.IMPORT)) {
-                            importedContextMap = (Map<String, ?>) contextMap;
+                            @SuppressWarnings("unchecked")
+                            final var object = (Map<String, ?>) contextMap;
+
+                            importedContextMap = object;
 
                         } else {
                             throw new JsonLdException(ErrorCode.INVALID_CONTEXT_ENTRY);

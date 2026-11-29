@@ -93,11 +93,7 @@ class ExecutionTest {
 
         var runtime = Execution.of(options).contextKeysCollector(keys::add);
 
-        if (!(document instanceof Map map)) {
-            throw new IllegalArgumentException();
-        }
-
-        var expanded = Expander.expand(map, options, runtime);
+        var expanded = Expander.expand(document, options, runtime);
 
         assertNotNull(expanded);
 

@@ -94,14 +94,22 @@ public final class Expansion {
         // Extension: CBOR-LD context keys collector
         if (params.runtime().hasContextKeysCollector()
                 && propertyContext != null
-                && propertyContext.localContext() instanceof Map propertyContextMap) {
-            params.runtime().acceptContextKeys(propertyContextMap.keySet());
+                && propertyContext.localContext() instanceof Map<?, ?> propertyContextMap) {
+            
+            @SuppressWarnings("unchecked")
+            final var object = (Map<String, ?>)propertyContextMap;
+            
+            params.runtime().acceptContextKeys(object.keySet());
         }
 
         if (node instanceof Map<?, ?> map) {
+            
+            @SuppressWarnings("unchecked")
+            final var object = (Map<String, ?>)map;
+            
             return new ObjectExpansion(
                     propertyContext,
-                    (Map<String, ?>) map,
+                    object,
                     new Params(
                             params.frameExpansion && !Keywords.DEFAULT.equals(activeProperty),
                             params.fromMap,
