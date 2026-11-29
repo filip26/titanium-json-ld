@@ -1,5 +1,5 @@
 /*
- * Copyright 2020 the original author or authors.
+ * Copyright 2020-2026 the original author or authors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -26,15 +26,18 @@ import com.apicatalog.jsonld.Options;
 /**
  * A runtime execution events fired during a transformation processing.
  * 
- * @since 1.4.0
+ * @since 2.0.0
  */
-public class Execution {
+public final class Execution {
 
     public enum EventType {
         BEGIN_MAP,
         END_MAP,
         BEGIN_LIST,
         END_LIST,
+
+        NEXT_ELEMENT, // TODO
+
         TYPE_KEY,
         TERM_KEY,
 
@@ -43,81 +46,76 @@ public class Execution {
     }
 
     @FunctionalInterface
-    public interface EventProcessor {
-        void onEvent(EventType type, String key, String value) throws JsonLdException;
+    public interface EventConsumer {
+        void term(EventType type, String term, Object value) throws JsonLdException;
     }
 
-    private final Collection<EventProcessor> listeners;
-    private Consumer<Collection<String>> onContextKey;
+    private Collection<EventConsumer> keyValueConsumer;
+    private Consumer<Collection<String>> contextKeysCollector;
 
-    protected Execution(
-            Collection<EventProcessor> listeners,
-            Consumer<Collection<String>> contextKeyCollector) {
-        this.listeners = listeners;
-        this.onContextKey = contextKeyCollector;
+    private Execution(
+            Collection<EventConsumer> keyValueConsumer,
+            Consumer<Collection<String>> contextKeysCollector) {
+        this.keyValueConsumer = keyValueConsumer;
+        this.contextKeysCollector = contextKeysCollector;
     }
 
     public static Execution of(Options options) {
-        return of(options, new EventProcessor[0]);
-    }
-
-    public static Execution of(Options options, EventProcessor... listeners) {
 
         if (options.timeout() != null
                 || options.droppedNodes() != null
                 || options.undefinedTerms() != null) {
 
-            final var consumers = new ArrayList<EventProcessor>(listeners.length + 2);
+            final var consumers = new ArrayList<EventConsumer>();
+
             if (options.timeout() != null) {
-                consumers.add(TimeLimiter.of(options.timeout())::onEvent);
+                consumers.add(TimeLimiter.of(options.timeout())::term);
             }
             if (options.droppedNodes() != null || options.undefinedTerms() != null) {
                 consumers.add(new PolicyEnforcer(
                         options.undefinedTerms(),
-                        options.droppedNodes())::onEvent);
-            }
-            if (listeners.length > 0) {
-                consumers.addAll(List.of(listeners));
+                        options.droppedNodes())::term);
             }
             return new Execution(consumers, null);
         }
 
-        if (listeners == null || listeners.length == 0) {
-            return new Execution(List.of(), null);
+        return new Execution(List.of(), null);
+    }
+
+    public Execution addEventConsumer(EventConsumer consumer) {
+        if (keyValueConsumer.isEmpty()) {
+            keyValueConsumer = new ArrayList<>();
         }
-
-        return new Execution(List.of(listeners), null);
-    }
-
-    public void fire(EventType type, String key) throws JsonLdException {
-        for (final var consumer : listeners) {
-            consumer.onEvent(type, key, null);
-        }
-    }
-
-    public void fire(EventType type, String key, String uri) throws JsonLdException {
-        for (final var consumer : listeners) {
-            consumer.onEvent(type, key, uri);
-        }
-    }
-
-    /**
-     * Event fired when a new context key is encountered.
-     * 
-     * @param keys
-     */
-    public void contextKeys(Collection<String> keys) {
-        if (onContextKey != null) {
-            onContextKey.accept(keys);
-        }
-    }
-
-    public boolean collectsContextKeys() {
-        return onContextKey != null;
-    }
-
-    public Execution contextKeyCollector(Consumer<Collection<String>> consumer) {
-        this.onContextKey = consumer;
+        keyValueConsumer.add(consumer);
         return this;
+    }
+
+    public Execution contextKeysCollector(Consumer<Collection<String>> consumer) {
+        this.contextKeysCollector = consumer;
+        return this;
+    }
+
+    public void fireEvent(EventType type, String key) throws JsonLdException {
+        for (final var consumer : keyValueConsumer) {
+            consumer.term(type, key, null);
+        }
+    }
+
+    public void fireEvent(EventType type, String key, Object uri) throws JsonLdException {
+        for (final var consumer : keyValueConsumer) {
+            consumer.term(type, key, uri);
+        }
+    }
+
+    public void acceptContextKeys(Collection<String> values) {
+        contextKeysCollector.accept(values);
+    }
+
+    public boolean hasContextKeysCollector() {
+        return contextKeysCollector != null;
+    }
+
+    public boolean hasEventConsumer() {
+        return !keyValueConsumer.isEmpty();
     }
 }

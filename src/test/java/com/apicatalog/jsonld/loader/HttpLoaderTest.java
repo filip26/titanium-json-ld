@@ -1,5 +1,5 @@
 /*
- * Copyright 2020 the original author or authors.
+ * Copyright 2020-2026 the original author or authors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -30,9 +30,8 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
-import com.apicatalog.jsonld.JakartaTestSuite;
 import com.apicatalog.jsonld.JsonLdException;
-import com.apicatalog.jsonld.JsonLdException.ErrorCode;
+import com.apicatalog.jsonld.TestComponents;
 import com.apicatalog.jsonld.test.MockServer;
 import com.apicatalog.jsonld.test.TestManifest;
 
@@ -57,11 +56,11 @@ class HttpLoaderTest {
     }
 
     @Test
-    void testMissingContentType() throws URISyntaxException, JsonLdException, IOException {
+    void testMissingContentType() throws URISyntaxException, LoaderException, IOException {
 
         server.when("/no-ct", 200, List.of(), readBytes("/com/apicatalog/jsonld/loader/document.json"));
 
-        var remote = JakartaTestSuite.HTTP_LOADER.loadDocument(
+        var remote = TestComponents.HTTP_LOADER.loadDocument(
                 URI.create(server.baseUrl() + "/no-ct"),
                 DocumentLoader.defaultOptions());
 
@@ -69,7 +68,7 @@ class HttpLoaderTest {
     }
 
     @Test
-    void testPlainTextContentType() throws URISyntaxException, JsonLdException, IOException {
+    void testPlainTextContentType() throws URISyntaxException, IOException {
 
         server.when(
                 "/text.plain",
@@ -77,17 +76,17 @@ class HttpLoaderTest {
                 List.of(Map.entry("Content-Type", "text/plain")),
                 readBytes("/com/apicatalog/jsonld/loader/document.json"));
 
-        var ex = assertThrowsExactly(JsonLdException.class,
-                () -> JakartaTestSuite.HTTP_LOADER
+        var ex = assertThrowsExactly(LoaderException.class,
+                () -> TestComponents.HTTP_LOADER
                         .loadDocument(
                                 URI.create(server.baseUrl() + "/text.plain"),
                                 DocumentLoader.defaultOptions()));
 
-        assertEquals(ErrorCode.LOADING_DOCUMENT_FAILED, ex.code());
+        assertEquals(LoaderException.ErrorCode.UNSUPPORTED_CONTENT_TYPE, ex.code());
     }
 
     @Test
-    void testAcceptAnyContentType() throws URISyntaxException, JsonLdException, IOException {
+    void testAcceptAnyContentType() throws URISyntaxException, IOException, LoaderException {
 
         server.when(
                 "/text.plain",
@@ -95,25 +94,25 @@ class HttpLoaderTest {
                 List.of(Map.entry("Content-Type", "text/plain")),
                 readBytes("/com/apicatalog/jsonld/loader/document.json"));
 
-        var remote = JakartaTestSuite.HTTP_LOADER
+        var remote = TestComponents.HTTP_LOADER
                 .accept(contentType -> true)
                 .loadDocument(
                         URI.create(server.baseUrl() + "/text.plain"),
                         DocumentLoader.defaultOptions());
 
         // reset shared instance state
-        JakartaTestSuite.HTTP_LOADER.accept(HttpLoader.DEFAULT_JSON_LD_CONTENT);
+        TestComponents.HTTP_LOADER.accept(HttpLoader.JSON_LD_CONTENT);
 
         assertNotNull(remote);
     }
 
     @Test
-    void testTimeout() throws URISyntaxException, JsonLdException, IOException {
+    void testTimeout() {
 
         server.listen(Duration.ofSeconds(5));
 
-        var ex = assertThrowsExactly(JsonLdException.class,
-                () -> JakartaTestSuite.HTTP_LOADER
+        var ex = assertThrowsExactly(LoaderException.class,
+                () -> TestComponents.HTTP_LOADER
                         .timeout(Duration.ofMillis(200))
                         .loadDocument(
                                 URI.create(server.baseUrl() + "/text.plain"),
@@ -122,12 +121,12 @@ class HttpLoaderTest {
         server.hangup();
 
         // reset shared instance state
-        JakartaTestSuite.HTTP_LOADER.timeout(Duration.ofSeconds(5));
+        TestComponents.HTTP_LOADER.timeout(Duration.ofSeconds(5));
 
-        assertEquals(ErrorCode.LOADING_DOCUMENT_TIMEOUT, ex.code());
+        assertEquals(LoaderException.ErrorCode.TIMEOUT, ex.code());
     }
 
-    private final byte[] readBytes(final String name) throws JsonLdException, IOException {
+    private final byte[] readBytes(final String name) throws IOException {
         try (final var is = getClass().getResourceAsStream(name)) {
             return is.readAllBytes();
         }

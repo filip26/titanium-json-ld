@@ -58,7 +58,7 @@ class FramingReferenceArrayPerformanceTest {
 
         long startTime = System.currentTimeMillis();
 
-        var framed = JsonLd.frame(data.document(), data.frame(), Options.newOptions());
+        var framed = JsonLd.frame(data.document(), data.frame(), Options.create());
 
         long endTime = System.currentTimeMillis();
 

@@ -1,5 +1,5 @@
 /*
- * Copyright 2020 the original author or authors.
+ * Copyright 2020-2026 the original author or authors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -16,17 +16,17 @@
 package com.apicatalog.jsonld;
 
 import java.net.URI;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.Collection;
+import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
+import java.util.function.Function;
 
 import com.apicatalog.jsonld.JsonLd.Version;
-import com.apicatalog.jsonld.lang.Embed;
-import com.apicatalog.jsonld.loader.CacheLoader.Cache;
+import com.apicatalog.jsonld.framing.Frame.Embed;
 import com.apicatalog.jsonld.loader.DocumentLoader;
-import com.apicatalog.jsonld.tordf.JsonLdToQuads;
-import com.apicatalog.jsonld.tordf.JsonLdToQuads.RdfJsonLiteralWriter;
-import com.apicatalog.tree.io.TreeIO;
-import com.apicatalog.tree.io.java.NativeAdapter;
 import com.apicatalog.web.uri.UriValidationPolicy;
 
 /**
@@ -42,14 +42,14 @@ import com.apicatalog.web.uri.UriValidationPolicy;
  * </p>
  *
  * <pre>{@code
- * Options options = Options.newOptions()
+ * Options options = Options.create()
  *         .base(URI.create("https://example.com/"))
  *         .compactArrays(true)
  *         .ordered(false);
  * }</pre>
  *
  * <p>
- * Use {@link #newOptions()} to create a new options instance with default
+ * Use {@link #create()} to create a new options instance with default
  * settings, {@link #with(DocumentLoader)} to initialize with a custom document
  * loader, or {@link #copyOf(Options)} to obtain a copy of an existing options
  * object.
@@ -67,7 +67,9 @@ public final class Options {
         /** Use internationalization datatype representation. */
         I18N_DATATYPE,
         /** Use compound literal representation. */
-        COMPOUND_LITERAL
+        COMPOUND_LITERAL,
+        /** RDF 1.2 {@code rdf:dirLangString} type */
+        DIR_LANG_STRING,
     }
 
     /**
@@ -75,7 +77,7 @@ public final class Options {
      * undefined terms.
      */
     public enum ProcessingPolicy {
-        /** Ignore the condition (default behavior). */
+        /** Ignore the condition. */
         Ignore,
         /** Stop processing and throw an error. */
         Fail,
@@ -98,8 +100,8 @@ public final class Options {
     private DocumentLoader loader;
 
     /**
-     * The base IRI to use when expanding or compacting the document. If set, this
-     * overrides the input document's IRI.
+     * The base URI to use when expanding or compacting the document. If set, this
+     * overrides the input document's URI.
      */
     private URI base;
 
@@ -111,7 +113,7 @@ public final class Options {
     private boolean compactArrays;
 
     /**
-     * Determines if IRIs are compacted relative to the base option or document
+     * Determines if URIs are compacted relative to the base option or document
      * location when compacting.
      */
     private boolean compactToRelative;
@@ -120,7 +122,7 @@ public final class Options {
      * A context that is used to initialize the active context when expanding a
      * document.
      */
-    private TreeIO expandContext;
+    private Object expandContext;
 
     private boolean extractAllScripts;
 
@@ -136,7 +138,7 @@ public final class Options {
 
     private boolean useRdfType;
 
-    private RdfJsonLiteralWriter rdfJsonLiteralWriter;
+    private Function<Object, String> rdfJsonLiteralWriter;
 
     // Framing https://www.w3.org/TR/json-ld11-framing/#jsonldoptions
 
@@ -151,7 +153,7 @@ public final class Options {
     private boolean requiredAll;
 
     // Extension: JSON-LD-STAR (Experimental) https://json-ld.github.io/json-ld-star
-    private boolean rdfStar;
+    private boolean rdfstar;
 
     // custom
 
@@ -161,12 +163,6 @@ public final class Options {
     // allows inline contexts
     private boolean useInlineContexts;
 
-    // context cache
-//    private Cache<String, JsonValue> contextCache;
-
-    // document cache
-    private Cache<String, Document> documentCache;
-
     private UriValidationPolicy uriValidation;
 
     private Duration timeout;
@@ -174,6 +170,7 @@ public final class Options {
     // a policy on how proceed with undefined terms during expansion
     private ProcessingPolicy undefinedTerms;
 
+    // a policy on how proceed with dropped nodes during to RDF transformation
     private ProcessingPolicy droppedNodes;
 
     private Options() {
@@ -190,7 +187,7 @@ public final class Options {
         this.rdfDirection = null;
         this.useNativeTypes = false;
         this.useRdfType = false;
-        this.rdfJsonLiteralWriter = JsonLdToQuads.JCS;
+        this.rdfJsonLiteralWriter = null;
 
         // framing defaults
         this.embed = Embed.ONCE;
@@ -200,13 +197,11 @@ public final class Options {
         this.requiredAll = false;
 
         // Extension: JSON-LD-STAR (Experimental)
-        this.rdfStar = DEFAULT_RDF_STAR;
+        this.rdfstar = DEFAULT_RDF_STAR;
 
         // custom
         this.useNumericId = DEFAULT_NUMERIC_ID;
         this.useInlineContexts = DEFAULT_INLINE_CONTEXTS;
-//        this.contextCache = new LruCache<>(256);
-        this.documentCache = null;
         this.uriValidation = DEFAULT_URI_VALIDATION;
         this.timeout = null;
         this.undefinedTerms = ProcessingPolicy.Ignore;
@@ -236,13 +231,11 @@ public final class Options {
         this.requiredAll = options.requiredAll;
 
         // Extension: JSON-LD-STAR (Experimental)
-        this.rdfStar = options.rdfStar;
+        this.rdfstar = options.rdfstar;
 
         // custom
         this.useNumericId = options.useNumericId;
         this.useInlineContexts = options.useInlineContexts;
-//        this.contextCache = options.contextCache;
-        this.documentCache = options.documentCache;
         this.uriValidation = options.uriValidation;
         this.timeout = options.timeout;
         this.undefinedTerms = options.undefinedTerms;
@@ -254,7 +247,7 @@ public final class Options {
      *
      * @return a new options object
      */
-    public static final Options newOptions() {
+    public static final Options create() {
         return new Options();
     }
 
@@ -280,9 +273,9 @@ public final class Options {
     }
 
     /**
-     * The base IRI to use when expanding or
+     * The base URI to use when expanding or
      * <a href="https://www.w3.org/TR/json-ld11-api/#dfn-compact">compacting</a> the
-     * document. If set, this overrides the input document's IRI.
+     * document. If set, this overrides the input document's URI.
      *
      * @return the base URI or <code>null</code>
      */
@@ -304,11 +297,11 @@ public final class Options {
     }
 
     /**
-     * Determines if IRIs are compacted relative to the {@link #base()} option or
+     * Determines if URIs are compacted relative to the {@link #base()} option or
      * document location when
      * <a href="https://www.w3.org/TR/json-ld11-api/#dfn-compact">compacting</a>.
      *
-     * @return <code>true</code> if IRI relativization is enabled
+     * @return <code>true</code> if URI relativization is enabled
      */
     public boolean isCompactToRelative() {
         return compactToRelative;
@@ -363,7 +356,7 @@ public final class Options {
 
     /**
      * Indicates if the processor is configured to convert the data into generalized
-     * RDF, which permits subjects or objects that are not strict IRIs or Literals.
+     * RDF, which permits subjects or objects that are not strict URIs or Literals.
      *
      * @return <code>true</code> if generalized RDF is enabled.
      */
@@ -403,12 +396,12 @@ public final class Options {
     }
 
     /**
-     * Returns the {@link RdfJsonLiteralWriter} used when converting {@code @json}
-     * type <strong>to RDF</strong> to serialize JSON as {@code rdf:JSON}.
+     * Returns the writer used when converting {@code @json} type <strong>to
+     * RDF</strong> to serialize JSON as {@code rdf:JSON}.
      *
-     * @return the configured {@link RdfJsonLiteralWriter}, never {@code null}.
+     * @return the configured writer, might be {@code null}.
      */
-    public RdfJsonLiteralWriter rdfJsonLiteralWriter() {
+    public Function<Object, String> rdfJsonWriter() {
         return rdfJsonLiteralWriter;
     }
 
@@ -416,16 +409,17 @@ public final class Options {
      * Returns the expand context used to initialize the active context when
      * expanding a document.
      *
-     * @return the expand context, or {@code null} if none is set.
+     * @return {@link Map} or {@link Collection} representing the expand context, or
+     *         {@code null} if none is set.
      */
-    public TreeIO expandContext() {
+    public Object expandContext() {
         return expandContext;
     }
 
     /**
-     * Sets the base IRI to use when expanding or compacting a document.
+     * Sets the base URI to use when expanding or compacting a document.
      *
-     * @param base the base IRI as a {@link URI}, or {@code null} to clear it
+     * @param base the base URI as a {@link URI}, or {@code null} to clear it
      * @return this {@link Options} instance, for method chaining
      */
     public Options base(URI base) {
@@ -434,14 +428,14 @@ public final class Options {
     }
 
     /**
-     * Sets the base IRI to use when expanding or compacting a document.
+     * Sets the base URI to use when expanding or compacting a document.
      *
      * <p>
      * This is a convenience method equivalent to {@link #base(URI)}, using
      * {@link URI#create(String)} to construct the URI.
      * </p>
      *
-     * @param base the base IRI as a string
+     * @param base the base URI as a string
      * @return this {@link Options} instance, for method chaining
      * @throws IllegalArgumentException if the given string violates {@link URI}
      *                                  syntax rules
@@ -459,25 +453,25 @@ public final class Options {
      * If {@code false}, all arrays are preserved.
      * </p>
      *
-     * @param compactArrays {@code true} to enable array compaction; {@code false}
-     *                      otherwise
+     * @param enable {@code true} to enable array compaction; {@code false}
+     *               otherwise
      * @return this {@link Options} instance, for method chaining
      */
-    public Options compactArrays(boolean compactArrays) {
-        this.compactArrays = compactArrays;
+    public Options compactArrays(boolean enable) {
+        this.compactArrays = enable;
         return this;
     }
 
     /**
-     * Sets whether IRIs are compacted relative to the base IRI or document location
+     * Sets whether URIs are compacted relative to the base URI or document location
      * during compaction.
      *
-     * @param compactToRelative {@code true} to enable relative compaction;
-     *                          {@code false} to disable it
+     * @param enable {@code true} to enable relative compaction; {@code false} to
+     *               disable it
      * @return this {@link Options} instance, for method chaining
      */
-    public Options compactToRelative(boolean compactToRelative) {
-        this.compactToRelative = compactToRelative;
+    public Options compactToRelative(boolean enable) {
+        this.compactToRelative = enable;
         return this;
     }
 
@@ -497,12 +491,12 @@ public final class Options {
      * Enables or disables extraction of all JSON-LD script elements from HTML
      * input.
      *
-     * @param extractAllScripts {@code true} to extract all JSON-LD script elements;
-     *                          {@code false} otherwise
+     * @param enable {@code true} to extract all JSON-LD script elements;
+     *               {@code false} otherwise
      * @return this {@link Options} instance, for method chaining
      */
-    public Options extractAllScripts(boolean extractAllScripts) {
-        this.extractAllScripts = extractAllScripts;
+    public Options extractAllScripts(boolean enable) {
+        this.extractAllScripts = enable;
         return this;
     }
 
@@ -532,7 +526,7 @@ public final class Options {
 
     /**
      * Sets whether the processor produces generalized RDF, which allows subjects or
-     * objects that are not IRIs or literals (for example, blank nodes as
+     * objects that are not URIs or literals (for example, blank nodes as
      * predicates).
      * 
      * <p>
@@ -540,11 +534,11 @@ public final class Options {
      * specification.
      * </p>
      *
-     * @param produceGeneralizedRdf {@code true} to enable generalized RDF
+     * @param enable {@code true} to enable generalized RDF
      * @return this {@link Options} instance, for method chaining
      */
-    public Options generalizedRdf(boolean produceGeneralizedRdf) {
-        this.generalizedRdf = produceGeneralizedRdf;
+    public Options generalizedRdf(boolean enable) {
+        this.generalizedRdf = enable;
         return this;
     }
 
@@ -552,11 +546,11 @@ public final class Options {
      * Sets the RDF direction handling strategy used when converting to or from RDF
      * literals that include language direction information.
      *
-     * @param rdfDirection the RDF direction strategy to apply
+     * @param direction the RDF direction strategy to apply
      * @return this {@link Options} instance, for method chaining
      */
-    public Options rdfDirection(RdfDirection rdfDirection) {
-        this.rdfDirection = rdfDirection;
+    public Options rdfDirection(RdfDirection direction) {
+        this.rdfDirection = direction;
         return this;
     }
 
@@ -566,12 +560,11 @@ public final class Options {
      * JSON-LD</strong>, instead of using typed string values (e.g.,
      * {@code "xsd:boolean"} or {@code "xsd:integer"}).
      *
-     * @param useNativeTypes whether to use native JSON types when converting from
-     *                       RDF
+     * @param enable whether to use native JSON types when converting from RDF
      * @return this {@link Options} instance, for method chaining
      */
-    public Options useNativeTypes(boolean useNativeTypes) {
-        this.useNativeTypes = useNativeTypes;
+    public Options useNativeTypes(boolean enable) {
+        this.useNativeTypes = enable;
         return this;
     }
 
@@ -580,24 +573,44 @@ public final class Options {
      * {@code @type} instead of generating {@code rdf:type} statements when
      * converting <strong>from RDF to JSON-LD</strong>.
      *
-     * @param useRdfType whether to use {@code rdf:type} instead of {@code @type}
-     *                   when converting from RDF
+     * @param enable whether to use {@code rdf:type} instead of {@code @type} when
+     *               converting from RDF
      * @return this {@link Options} instance, for method chaining
      */
-    public Options useRdfType(boolean useRdfType) {
-        this.useRdfType = useRdfType;
+    public Options useRdfType(boolean enable) {
+        this.useRdfType = enable;
         return this;
     }
 
     /**
-     * Sets the {@link RdfJsonLiteralWriter} used for serializing {@code @json} type
-     * when converting to {@code rdf:JSON}.
+     * Sets the function used to serialize {@code @json} values as {@code rdf:JSON}
+     * literals.
+     * <p>
+     * The JSON-LD specification requires JSON Canonicalization Scheme (JCS)
+     * serialization for {@code rdf:JSON} literals.
      *
-     * @param jsonWriter the JSON literal writer implementation
+     * @param writer the JSON literal writer, never {@code null}
      * @return this {@link Options} instance, for method chaining
      */
-    public Options rdfJsonLiteralWriter(RdfJsonLiteralWriter jsonWriter) {
-        this.rdfJsonLiteralWriter = jsonWriter;
+    public Options rdfJsonWriter(Function<Object, String> writer) {
+        this.rdfJsonLiteralWriter = Objects.requireNonNull(writer);
+        return this;
+    }
+
+    /**
+     * Sets the function used to canonicalize {@code @json} values before
+     * serializing them as {@code rdf:JSON} literals.
+     * <p>
+     * The JSON-LD specification uses JSON Canonicalization Scheme (JCS) for this
+     * purpose.
+     *
+     * @param canonicalization the JSON canonicalization function, never
+     *                         {@code null}
+     * @return this {@link Options} instance, for method chaining
+     */
+    public Options rdfJsonCanonizer(Function<Object, byte[]> c14n) {
+        Objects.requireNonNull(c14n);
+        this.rdfJsonLiteralWriter = json -> new String(c14n.apply(json), StandardCharsets.UTF_8);
         return this;
     }
 
@@ -618,7 +631,7 @@ public final class Options {
             this.expandContext = null;
             return this;
         }
-        this.expandContext = new TreeIO(Set.of(uri), NativeAdapter.instance());
+        this.expandContext = Set.of(uri);
         return this;
     }
 
@@ -643,24 +656,44 @@ public final class Options {
     }
 
     /**
-     * Sets the expand context using a {@link TreeIO} node.
+     * Sets the expand context.
      *
      * <p>
      * If {@code null} is provided, the expand context is cleared.
      * </p>
      *
-     * @param node the tree node representing the context, or {@code null} to clear
-     *             it
+     * @param context {@link Map} or {@link Collection} representing the context, or
+     *                {@code null} to clear it
      * @return this {@link Options} instance, for method chaining
      */
-    public Options expandContext(TreeIO node) {
-
-        if (node == null) {
+    public Options expandContext(Object context) {
+        if (context == null) {
             this.expandContext = null;
             return this;
         }
 
-        this.expandContext = node;
+        this.expandContext = context;
+        return this;
+    }
+
+    /**
+     * Sets the expand context.
+     *
+     * <p>
+     * If {@code null} is provided, the expand context is cleared.
+     * </p>
+     *
+     * @param context {@link Collection} representing the context, or {@code null}
+     *                to clear it
+     * @return this {@link Options} instance, for method chaining
+     */
+    public Options expandContext(Collection<?> context) {
+        if (context == null) {
+            this.expandContext = null;
+            return this;
+        }
+
+        this.expandContext = context;
         return this;
     }
 
@@ -699,11 +732,11 @@ public final class Options {
     /**
      * Sets whether framing should include only explicitly defined properties.
      *
-     * @param explicit {@code true} to include only explicitly defined properties
+     * @param enable {@code true} to include only explicitly defined properties
      * @return this {@link Options} instance, for method chaining
      */
-    public Options explicit(boolean explicit) {
-        this.explicit = explicit;
+    public Options explicitOnly(boolean enable) {
+        this.explicit = enable;
         return this;
     }
 
@@ -719,11 +752,11 @@ public final class Options {
     /**
      * Sets whether framing should omit default values from the output.
      *
-     * @param omitDefault {@code true} to omit default values
+     * @param enable {@code true} to omit default values
      * @return this {@link Options} instance, for method chaining
      */
-    public Options omitDefault(boolean omitDefault) {
-        this.omitDefault = omitDefault;
+    public Options omitDefault(boolean enable) {
+        this.omitDefault = enable;
         return this;
     }
 
@@ -742,12 +775,12 @@ public final class Options {
      * Sets whether framing output should omit the top-level graph container when
      * only a single node exists.
      *
-     * @param omitGraph {@code true} to omit the graph; {@code false} to include it;
-     *                  or {@code null} to use the default behavior
+     * @param enable {@code true} to omit the graph; {@code false} to include it; or
+     *               {@code null} to use the default behavior
      * @return this {@link Options} instance, for method chaining
      */
-    public Options omitGraph(Boolean omitGraph) {
-        this.omitGraph = omitGraph;
+    public Options omitGraph(Boolean enable) {
+        this.omitGraph = enable;
         return this;
     }
 
@@ -771,11 +804,11 @@ public final class Options {
      * Sets whether framing requires all properties listed in the frame to appear in
      * the matched nodes.
      *
-     * @param requiredAll {@code true} if all properties must be present
+     * @param enable {@code true} if all properties must be present
      * @return this {@link Options} instance, for method chaining
      */
-    public Options requiredAll(boolean requiredAll) {
-        this.requiredAll = requiredAll;
+    public Options requiredAll(boolean enable) {
+        this.requiredAll = enable;
         return this;
     }
 
@@ -783,6 +816,7 @@ public final class Options {
      * Experimental: Enables/Disables numeric @id support.
      *
      * @param enable numeric @id support
+     * @return this {@link Options} instance, for method chaining
      */
     public Options useNumericId(boolean enable) {
         this.useNumericId = enable;
@@ -798,53 +832,26 @@ public final class Options {
         return useNumericId;
     }
 
-//    public Cache<String, JsonValue> getContextCache() {
-//        return contextCache;
-//    }
-//
-//    public void setContextCache(Cache<String, JsonValue> contextCache) {
-//        this.contextCache = contextCache;
-//    }
-//
-
-    /**
-     * Returns the cache used for storing retrieved remote documents.
-     *
-     * @return the document cache, or {@code null} if none is configured
-     */
-    public Cache<String, Document> getDocumentCache() {
-        return documentCache;
-    }
-
-    /**
-     * Sets the cache used to store retrieved remote documents.
-     *
-     * @param documentCache the cache to use, or {@code null} to disable caching
-     * @return this {@link Options} instance, for method chaining
-     */
-    public Options setDocumentCache(Cache<String, Document> documentCache) {
-        this.documentCache = documentCache;
-        return this;
-    }
-
     /**
      * Indicates whether the JSON-LD-star is enabled.
      *
      * @return {@code true} if JSON-LD-star is enabled; otherwise {@code false}.
      */
     public boolean isRdfStar() {
-        return rdfStar;
+        return rdfstar;
     }
 
     /**
-     * Experimental: Enables JSON-LD-STAR extension. Only expansion is supported.
-     * Disabled by default.
+     * Experimental: Enables or disables JSON-LD-star support. Only expansion is
+     * supported. Disabled by default.
      *
-     * @see <a href="https://json-ld.github.io/json-ld-star">JSON-LD-STAR Draft</a>
-     *
+     * @param enable {@code true} to enable JSON-LD-star; {@code false} to disable
+     *               it
+     * @return this {@link Options} instance, for method chaining
+     * @see <a href="https://json-ld.github.io/json-ld-star">JSON-LD-star Draft</a>
      */
-    public Options rdfStar(boolean rdfStar) {
-        this.rdfStar = rdfStar;
+    public Options rdfStar(boolean enable) {
+        this.rdfstar = enable;
         return this;
     }
 
@@ -872,37 +879,40 @@ public final class Options {
      * depending on the specified validation rules.
      * </p>
      * 
-     * @param uriValidation the desired URI validation policy
+     * @param policy the desired URI validation policy
+     * @return this {@link Options} instance, for method chaining
      * 
      * @since 1.5.0
      */
-    public Options uriValidation(UriValidationPolicy uriValidation) {
-        this.uriValidation = uriValidation;
+    public Options uriValidation(UriValidationPolicy policy) {
+        this.uriValidation = policy;
         return this;
     }
 
     /**
-     * A processing timeout. An exception is thrown when a processing time exceeds
-     * the duration, if set. There is no currency that processing gets terminated
-     * immediately, but eventually.
-     * 
-     * Please note, the timeout does not affect time consumed by
-     * {@link DocumentLoader}.
-     * 
-     * @return a duration after which a processing is prematurely terminated.
+     * Returns a processing timeout duration. Processing throws an exception if
+     * execution time exceeds this duration, if set. Termination is not guaranteed
+     * to be immediate.
+     *
+     * <p>
+     * The timeout does not include time spent in {@link DocumentLoader}.
+     *
+     * @return the timeout duration, or {@code null} if no timeout is set
      */
     public Duration timeout() {
         return timeout;
     }
 
     /**
-     * Set a pressing timeout. A processing is eventually terminated after the
-     * specified duration. Set <code>null</code> for no timeout.
-     * 
-     * Please note, the timeout does not affect time consumed by
-     * {@link DocumentLoader}.
-     * 
-     * @param timeout to limit processing time
+     * Sets a processing timeout duration. Processing is terminated after the
+     * specified duration, or never if {@code null}.
+     *
+     * <p>
+     * The timeout does not include time spent in {@link DocumentLoader}.
+     *
+     * @param timeout the duration to limit processing time, or {@code null} for no
+     *                timeout
+     * @return this {@link Options} instance, for method chaining
      */
     public Options timeout(Duration timeout) {
         this.timeout = timeout;
@@ -911,6 +921,7 @@ public final class Options {
 
     /**
      * A processing policy on how proceed with an undefined term during expansion.
+     * {@link ProcessingPolicy#Ignore} by default.
      * 
      * @return the processing policy, never <code>null</code>
      */
@@ -920,31 +931,63 @@ public final class Options {
 
     /**
      * Set processing policy on how proceed with an undefined term during expansion.
-     * Ignore by default.
+     * {@link ProcessingPolicy#Ignore} by default.
      * 
-     * @param undefinedTerms the processing policy, never <code>null</code>
-     * 
+     * @param policy the processing policy, never <code>null</code>
+     * @return this {@link Options} instance, for method chaining
      */
-    public Options undefinedTerms(ProcessingPolicy undefinedTerms) {
-        this.undefinedTerms = undefinedTerms;
+    public Options undefinedTerms(ProcessingPolicy policy) {
+        this.undefinedTerms = policy;
         return this;
     }
 
+    /**
+     * Returns whether inline contexts are allowed during processing. Enabled
+     * ({@code true}) by default.
+     *
+     * @return {@code true} if inline contexts are allowed; {@code false} otherwise
+     * @since 2.0.0
+     */
     public boolean useInlineContexts() {
         return useInlineContexts;
     }
 
-    public Options useInlineContexts(boolean useInlineContext) {
-        this.useInlineContexts = useInlineContext;
+    /**
+     * Enables or disables inline contexts during processing. Enabled ({@code true})
+     * by default.
+     *
+     * @param enable {@code true} to allow inline contexts; {@code false} to
+     *               disallow them
+     * @return this {@link Options} instance, for method chaining
+     * @since 2.0.0
+     */
+    public Options useInlineContexts(boolean enable) {
+        this.useInlineContexts = enable;
         return this;
     }
 
+    /**
+     * A processing policy on how proceed with dropped free floating nodes during
+     * expansion. {@link ProcessingPolicy#Ignore} by default.
+     * 
+     * @return the actual policy for dropped free floating nodes
+     * 
+     * @since 2.0.0
+     */
     public ProcessingPolicy droppedNodes() {
         return droppedNodes;
     }
 
-    public Options droppedNodes(ProcessingPolicy droppedNodes) {
-        this.droppedNodes = droppedNodes;
+    /**
+     * Sets the processing policy for dropped free-floating or malformed nodes
+     * during expansion. Defaults to {@link ProcessingPolicy#Ignore}.
+     *
+     * @param policy the processing policy to apply when nodes are dropped
+     * @return this {@link Options} instance, for method chaining
+     * @since 2.0.0
+     */
+    public Options droppedNodes(ProcessingPolicy policy) {
+        this.droppedNodes = policy;
         return this;
     }
 }

@@ -1,5 +1,5 @@
 /*
- * Copyright 2025 the original author or authors.
+ * Copyright 2020-2026 the original author or authors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -21,8 +21,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.util.Collection;
+import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import org.junit.jupiter.api.Test;
 
@@ -30,27 +33,63 @@ import com.apicatalog.jsonld.Comparison;
 import com.apicatalog.jsonld.JsonLd;
 import com.apicatalog.jsonld.JsonLdException;
 import com.apicatalog.jsonld.Options;
+import com.apicatalog.jsonld.loader.DocumentLoader;
+import com.apicatalog.jsonld.loader.StaticLoader;
 import com.apicatalog.rdf.RdfComparison;
-import com.apicatalog.rdf.api.RdfConsumerException;
-import com.apicatalog.rdf.model.RdfQuadSet;
+import com.apicatalog.rdf.model.RdfQuad;
 import com.apicatalog.rdf.nquads.NQuadsReader;
 import com.apicatalog.rdf.nquads.NQuadsReaderException;
-import com.apicatalog.rdf.primitive.flow.QuadAcceptor;
-import com.apicatalog.rdf.primitive.set.OrderedQuadSet;
-import com.apicatalog.tree.io.java.NativeAdapter;
+import com.apicatalog.rdf.provider.QuadSetProvider;
 
 class NativeInputTest {
+
+    static DocumentLoader UUID_LOADER = StaticLoader.builder()
+            .document(
+                    "urn:uuid:133e236f-e96a-400b-a009-6f8e08618b99",
+                    Map.of(
+                            "@context", Map.of(
+                                    "name", "http://xmlns.com/foaf/0.1/name",
+                                    "project", Map.of(
+                                            "@id", "http://xmlns.com/foaf/0.1/project",
+                                            "@type", "@id"),
+                                    "Person", "http://xmlns.com/foaf/0.1/Person",
+                                    "modified", Map.of(
+                                            "@id", "https://schema.org/dateModified",
+                                            "@type", "http://www.w3.org/2001/XMLSchema#dateTime"))))
+            .build();
+
+    static Map<String, String> JSON_LD = Map.of(
+            "@context", "urn:uuid:133e236f-e96a-400b-a009-6f8e08618b99",
+            "@type", "Person",
+            "name", "Filip Kolařík",
+            "project", "https://github.com/filip26/titanium-json-ld",
+            "modified", "2025-11-25T01:02:03Z");
+
+    @Test
+    void testUUIDContextToRdf() throws JsonLdException, IOException, NQuadsReaderException {
+
+        final var set = new LinkedHashSet<RdfQuad>();
+
+        JsonLd.toRdf(JSON_LD,
+                new QuadSetProvider(set)::quad,
+                Options.with(UUID_LOADER));
+
+        final var expected = readNQuads("/com/apicatalog/jsonld/test/pl-0-quads.nq");
+        assertNotNull(expected);
+
+        var match = RdfComparison.equals(set, expected);
+        assertTrue(match);
+    }
 
     @Test
     void testExpand() throws JsonLdException, IOException {
 
-        final var result = JsonLd.expand(PL_2_COMPACTED, Options.newOptions());
+        final var result = JsonLd.expand(PL_2_COMPACTED, Options.create());
         assertNotNull(result);
 
         var match = Comparison.equals(
                 result,
-                PL_2_EXPANDED,
-                NativeAdapter.instance());
+                PL_2_EXPANDED);
 
         assertTrue(match);
     }
@@ -58,13 +97,12 @@ class NativeInputTest {
     @Test
     void testCompact() throws JsonLdException, IOException {
 
-        final var result = JsonLd.compact(PL_2_EXPANDED, PL_2_CONTEXT, Options.newOptions());
+        final var result = JsonLd.compact(PL_2_EXPANDED, PL_2_CONTEXT, Options.create());
         assertNotNull(result);
 
         var match = Comparison.equals(
                 result,
-                PL_2_COMPACTED,
-                NativeAdapter.instance());
+                PL_2_COMPACTED);
 
         assertTrue(match);
     }
@@ -75,14 +113,13 @@ class NativeInputTest {
         final var result = JsonLd.flatten(
                 PL_2_COMPACTED,
                 PL_2_CONTEXT,
-                Options.newOptions());
+                Options.create());
 
         assertNotNull(result);
 
         var match = Comparison.equals(
                 result,
-                PL_2_FLATTENED,
-                NativeAdapter.instance());
+                PL_2_FLATTENED);
 
         assertTrue(match);
     }
@@ -90,23 +127,25 @@ class NativeInputTest {
     @Test
     void testFrame() throws JsonLdException, IOException {
 
-        final var result = JsonLd.frame(PL_2_COMPACTED, PL_2_FRAME, Options.newOptions());
+        final var result = JsonLd.frame(PL_2_COMPACTED, PL_2_FRAME, Options.create());
         assertNotNull(result);
 
         var match = Comparison.equals(
                 result,
-                PL_2_COMPACTED,
-                NativeAdapter.instance());
+                PL_2_COMPACTED);
 
         assertTrue(match);
     }
 
     @Test
-    void testToRdf() throws JsonLdException, IOException, NQuadsReaderException, RdfConsumerException {
+    void testToRdf() throws JsonLdException, IOException, NQuadsReaderException {
 
-        final var set = new OrderedQuadSet();
+        final var set = new LinkedHashSet<RdfQuad>();
 
-        JsonLd.toRdf(PL_2_COMPACTED, new QuadAcceptor(set), Options.newOptions());
+        JsonLd.toRdf(
+                PL_2_COMPACTED,
+                new QuadSetProvider(set)::quad,
+                Options.create());
 
         final var expected = readNQuads("/com/apicatalog/jsonld/test/pl-2-quads.nq");
         assertNotNull(expected);
@@ -161,10 +200,12 @@ class NativeInputTest {
                             "@type", "xsd:dateTime")),
             "ical:location", "New Orleans Arena, New Orleans, Louisiana, USA");
 
-    public static RdfQuadSet readNQuads(String name) throws NQuadsReaderException, RdfConsumerException, JsonLdException, IOException {
-        try (final var is = NativeInputTest.class.getResourceAsStream(name)) {
-            final var content = new OrderedQuadSet();
-            new NQuadsReader(new InputStreamReader(is)).provide(new QuadAcceptor(content));
+    public static Set<RdfQuad> readNQuads(String name)
+            throws NQuadsReaderException, JsonLdException, IOException {
+        try (final var reader = new NQuadsReader(
+                new InputStreamReader(NativeInputTest.class.getResourceAsStream(name)))) {
+            final var content = new HashSet<RdfQuad>();
+            reader.read(new QuadSetProvider(content)::quad);
             return content;
         }
     }

@@ -1,5 +1,5 @@
 /*
- * Copyright 2020 the original author or authors.
+ * Copyright 2020-2026 the original author or authors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -22,9 +22,8 @@ import java.util.List;
 import java.util.Map;
 
 import com.apicatalog.jsonld.JsonLdException;
+import com.apicatalog.jsonld.lang.JsonLdAdapter;
 import com.apicatalog.jsonld.lang.Keywords;
-import com.apicatalog.jsonld.lang.LdAdapter;
-import com.apicatalog.tree.io.java.NativeAdapter;
 
 public final class FrameMatcher {
 
@@ -124,7 +123,7 @@ public final class FrameMatcher {
             final var propertyValue = frame.get(property);
 
             final var propertyFrame = propertyValue instanceof Collection array && !array.isEmpty()
-                    ? Frame.of(array)
+                    ? Frame.create(array)
                     : null;
 
             final var nodeValues = nodeValue instanceof Collection<?> array
@@ -181,19 +180,19 @@ public final class FrameMatcher {
 
                     if (!nodeValues.isEmpty()
                             && nodeValues.iterator().next() instanceof Map nodeValueMap
-                            && LdAdapter.isList(nodeValueMap)) {
+                            && JsonLdAdapter.isList(nodeValueMap)) {
 
                         final var first = (Map<?, ?>) nodeValues.iterator().next();
 
                         final var nodeListValue = first.get(Keywords.LIST);
 
                         if (((Collection<?>) listValue).iterator().next() instanceof Map map
-                                && LdAdapter.isValueNode(map)) {
+                                && JsonLdAdapter.isValueNode(map)) {
 
-                            final Frame frame = Frame.of(listValue);
+                            final Frame frame = Frame.create(listValue);
                             boolean match = false;
 
-                            for (final var value : NativeAdapter.asCollection(nodeListValue)) {
+                            for (final var value : JsonLdAdapter.asCollection(nodeListValue)) {
 
                                 match = frame.matchValue(value);
                                 if (match) {
@@ -209,13 +208,13 @@ public final class FrameMatcher {
                                 return true;
                             }
 
-                        } else if (LdAdapter.isNode(((Collection<?>) listValue).iterator().next())
-                                || LdAdapter.isReference(((Collection<?>) listValue).iterator().next())) {
+                        } else if (JsonLdAdapter.isNode(((Collection<?>) listValue).iterator().next())
+                                || JsonLdAdapter.isReference(((Collection<?>) listValue).iterator().next())) {
 
-                            final Frame frame = Frame.of(listValue);
+                            final var frame = Frame.create(listValue);
                             boolean match = false;
 
-                            for (final var value : NativeAdapter.asCollection(nodeListValue)) {
+                            for (final var value : JsonLdAdapter.asCollection(nodeListValue)) {
 
                                 match = frame.matchNode(state, value, requireAll);
 

@@ -1,5 +1,5 @@
 /*
- * Copyright 2020 the original author or authors.
+ * Copyright 2020-2026 the original author or authors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -27,10 +27,9 @@ import java.util.function.Predicate;
 
 import com.apicatalog.jsonld.JsonLdException;
 import com.apicatalog.jsonld.JsonLdException.ErrorCode;
-import com.apicatalog.jsonld.lang.BlankNode;
+import com.apicatalog.jsonld.lang.JsonLdAdapter;
 import com.apicatalog.jsonld.lang.Keywords;
-import com.apicatalog.jsonld.lang.LdAdapter;
-import com.apicatalog.tree.io.java.NativeAdapter;
+import com.apicatalog.web.uri.BlankNode;
 
 public final class NodeMapBuilder {
 
@@ -204,7 +203,7 @@ public final class NodeMapBuilder {
             }
         }
         // 6.
-        else if (LdAdapter.isNode(element, NativeAdapter.instance())) {
+        else if (JsonLdAdapter.isNode(element)) {
 
             String id = null;
 

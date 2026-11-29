@@ -29,7 +29,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 
 import com.apicatalog.jsonld.JsonLd;
-import com.apicatalog.jsonld.JsonLdException;
 import com.apicatalog.jsonld.Options;
 
 @EnabledIfSystemProperty(named = "titanium.perf.large", matches = "true")
@@ -49,7 +48,7 @@ class FramingLargeReferenceArrayTimeoutTest {
                 TIMEOUT,
                 () -> {
                     final long startedAt = System.nanoTime();
-                    final var framed = JsonLd.frame(document, frame, Options.newOptions());
+                    final var framed = JsonLd.frame(document, frame, Options.create());
                     elapsedMillis.set((System.nanoTime() - startedAt) / 1_000_000L);
                     assertNotNull(framed);
                 });

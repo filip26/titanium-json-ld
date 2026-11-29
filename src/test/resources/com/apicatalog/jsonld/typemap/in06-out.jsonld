@@ -1,0 +1,17 @@
+{
+  "/included/0" : "http://example.org/vocab#people",
+  "/included/0/links/self" : "@id",
+  "/included/1" : "http://example.org/vocab#comments",
+  "/included/1/links/self" : "@id",
+  "/included/1/relationships/author/data" : "http://example.org/vocab#people",
+  "/included/2" : "http://example.org/vocab#comments",
+  "/included/2/links/self" : "@id",
+  "/included/2/relationships/author/data" : "http://example.org/vocab#people",
+  "/data/0" : "http://example.org/vocab#articles",
+  "/data/0/links/self" : "@id",
+  "/data/0/relationships/author/data" : "http://example.org/vocab#people",
+  "/data/0/relationships/author/links/related" : "@id",
+  "/data/0/relationships/author/links/self" : "@id",
+  "/data/0/relationships/comments/links/related" : "@id",
+  "/data/0/relationships/comments/links/self" : "@id"
+}

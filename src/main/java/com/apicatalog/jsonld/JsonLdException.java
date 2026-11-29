@@ -1,5 +1,5 @@
 /*
- * Copyright 2020 the original author or authors.
+ * Copyright 2020-2026 the original author or authors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -27,12 +27,9 @@ import java.util.Optional;
  */
 public final class JsonLdException extends Exception {
 
-    private static final long serialVersionUID = -7548366490116267200L;
+    private static final long serialVersionUID = 6891343596565067450L;
 
     private final ErrorCode code;
-    
-    // a node that caused the exception, if any
-    //TODO private final TreeIO value;
 
     /**
      * Creates a new {@code JsonLdException} with the specified error code.
@@ -40,7 +37,7 @@ public final class JsonLdException extends Exception {
      * @param code the error code (must not be {@code null})
      */
     public JsonLdException(ErrorCode code) {
-        super(Objects.requireNonNull(code, "code must not be null").description());
+        super(Objects.requireNonNull(code, "The error code must not be null").description());
         this.code = code;
     }
 
@@ -53,7 +50,7 @@ public final class JsonLdException extends Exception {
      */
     public JsonLdException(ErrorCode code, String message) {
         super(message);
-        this.code = Objects.requireNonNull(code, "code must not be null");
+        this.code = Objects.requireNonNull(code, "The error code must not be null");
     }
 
     /**
@@ -64,7 +61,7 @@ public final class JsonLdException extends Exception {
      * @param cause the cause of the exception
      */
     public JsonLdException(ErrorCode code, Throwable cause) {
-        super(Objects.requireNonNull(code, "code must not be null").description(), cause);
+        super(Objects.requireNonNull(code, "The error code must not be null").description(), cause);
         this.code = code;
     }
 
@@ -78,7 +75,7 @@ public final class JsonLdException extends Exception {
      */
     public JsonLdException(ErrorCode code, String message, Throwable cause) {
         super(message, cause);
-        this.code = Objects.requireNonNull(code, "code must not be null");
+        this.code = Objects.requireNonNull(code, "The error code must not be null");
     }
 
     /**
@@ -125,9 +122,9 @@ public final class JsonLdException extends Exception {
         CONTEXT_OVERFLOW("Maximum number of @context URLs exceeded"),
 
         /**
-         * A cycle in IRI mappings has been detected.
+         * A cycle in URI mappings has been detected.
          */
-        CYCLIC_IRI_MAPPING("A cycle in IRI mappings has been detected"),
+        CYCLIC_IRI_MAPPING("A cycle in URI mappings has been detected"),
 
         /**
          * An <code>@id</code> entry was encountered whose value was not a string.
@@ -188,10 +185,10 @@ public final class JsonLdException extends Exception {
         INVALID_BASE_DIRECTION("The value of @direction is not \"ltr\", \"rtl\", or null and thus invalid"),
 
         /**
-         * An invalid base IRI has been detected, i.e., it is neither an IRI nor
+         * An invalid base URI has been detected, i.e., it is neither an URI nor
          * <code>null</code>.
          */
-        INVALID_BASE_IRI("An invalid base IRI has been detected"),
+        INVALID_BASE_IRI("An invalid base URI has been detected"),
 
         /**
          * An <code>@container</code> entry was encountered whose value was not one of
@@ -199,7 +196,8 @@ public final class JsonLdException extends Exception {
          * <code>@language</code>, <code>@index</code>, <code>@id</code>,
          * <code>@graph</code>, or <code>@type</code>.
          */
-        INVALID_CONTAINER_MAPPING("An @container entry was encountered whose value was not one of the following strings: @list, @set, @language, @index, @id, @graph, or @type"),
+        INVALID_CONTAINER_MAPPING(
+                "An @container entry was encountered whose value was not one of the following strings: @list, @set, @language, @index, @id, @graph, or @type"),
 
         /**
          * An entry in a context is invalid due to processing mode incompatibility.
@@ -219,9 +217,9 @@ public final class JsonLdException extends Exception {
         INVALID_DEFAULT_LANGUAGE("The value of the default language is not a string or null and thus invalid"),
 
         /**
-         * A local context contains a term that has an invalid or missing IRI mapping.
+         * A local context contains a term that has an invalid or missing URI mapping.
          */
-        INVALID_IRI_MAPPING("A local context contains a term that has an invalid or missing IRI mapping"),
+        INVALID_IRI_MAPPING("A local context contains a term that has an invalid or missing URI mapping"),
 
         /**
          * An invalid JSON literal was detected.
@@ -237,13 +235,15 @@ public final class JsonLdException extends Exception {
          * An invalid value in a language map has been detected. It MUST be a string or
          * an array of strings.
          */
-        INVALID_LANGUAGE_MAP_VALUE("An invalid value in a language map has been detected. It MUST be a string or an array of strings"),
+        INVALID_LANGUAGE_MAP_VALUE(
+                "An invalid value in a language map has been detected. It MUST be a string or an array of strings"),
 
         /**
          * An <code>@language</code> entry in a term definition was encountered whose
          * value was neither a string nor null and thus invalid.
          */
-        INVALID_LANGUAGE_MAPPING("An @language entry in a term definition was encountered whose value was neither a string nor null and thus invalid"),
+        INVALID_LANGUAGE_MAPPING(
+                "An @language entry in a term definition was encountered whose value was neither a string nor null and thus invalid"),
 
         /**
          * A language-tagged string with an invalid language value was detected.
@@ -275,13 +275,15 @@ public final class JsonLdException extends Exception {
          * An invalid reverse property map has been detected. No keywords apart from
          * <code>@context</code> are allowed in reverse property maps.
          */
-        INVALID_REVERSE_PROPERTY_VALUE("An invalid reverse property map has been detected. No keywords apart from @context are allowed in reverse property maps"),
+        INVALID_REVERSE_PROPERTY_VALUE(
+                "An invalid reverse property map has been detected. No keywords apart from @context are allowed in reverse property maps"),
 
         /**
          * An invalid value for a reverse property has been detected. The value of an
          * inverse property must be a node object.
          */
-        INVALID_REVERSE_PROPERTY("An invalid value for a reverse property has been detected. The value of an inverse property must be a node object"),
+        INVALID_REVERSE_PROPERTY(
+                "An invalid value for a reverse property has been detected. The value of an inverse property must be a node object"),
 
         /**
          * The local context defined within a term definition is invalid.
@@ -292,7 +294,8 @@ public final class JsonLdException extends Exception {
          * A script element in HTML input which is the target of a fragment identifier
          * does not have an appropriate type attribute.
          */
-        INVALID_SCRIPT_ELEMENT("A script element in HTML input which is the target of a fragment identifier does not have an appropriate type attribute"),
+        INVALID_SCRIPT_ELEMENT(
+                "A script element in HTML input which is the target of a fragment identifier does not have an appropriate type attribute"),
 
         /**
          * A set object or list object with disallowed entries has been detected.
@@ -306,9 +309,10 @@ public final class JsonLdException extends Exception {
 
         /**
          * An <code>@type</code> entry in a term definition was encountered whose value
-         * could not be expanded to an IRI.
+         * could not be expanded to an URI.
          */
-        INVALID_TYPE_MAPPING("An @type entry in a term definition was encountered whose value could not be expanded to an IRI"),
+        INVALID_TYPE_MAPPING(
+                "An @type entry in a term definition was encountered whose value could not be expanded to an URI"),
 
         /**
          * An invalid value for an <code>@type</code> entry has been detected, i.e., the
@@ -325,7 +329,7 @@ public final class JsonLdException extends Exception {
          * An invalid value for the <code>@value</code> entry of a value object has been
          * detected, i.e., it is neither a scalar nor <code>null</code>.
          */
-        INVALID_VALUE_OBJECT_VALUE("An invalid value for the @value< entry of a value object has been detected"),
+        INVALID_VALUE_OBJECT_VALUE("An invalid value for the @value entry of a value object has been detected"),
 
         /**
          * A value object with disallowed entries has been detected.
@@ -333,17 +337,18 @@ public final class JsonLdException extends Exception {
         INVALID_VALUE_OBJECT("A value object with disallowed entries has been detected"),
 
         /**
-         * An invalid vocabulary mapping has been detected, i.e., it is neither an IRI
+         * An invalid vocabulary mapping has been detected, i.e., it is neither an URI
          * nor <code>null</code>.
          */
         INVALID_VOCAB_MAPPING("An invalid vocabulary mapping has been detected"),
 
         /**
-         * When compacting an IRI would result in an IRI which could be confused with a
-         * compact IRI (because its IRI scheme matches a term definition and it has no
-         * IRI authority).
+         * When compacting an URI would result in an URI which could be confused with a
+         * compact URI (because its URI scheme matches a term definition and it has no
+         * URI authority).
          */
-        IRI_CONFUSED_WITH_PREFIX("When compacting an IRI would result in an IRI which could be confused with a compact IRI"),
+        IRI_CONFUSED_WITH_PREFIX(
+                "When compacting an URI would result in an URI which could be confused with a compact URI"),
 
         /**
          * A keyword redefinition has been detected.
@@ -364,13 +369,15 @@ public final class JsonLdException extends Exception {
          * Multiple HTTP Link Headers [RFC8288] using the
          * http://www.w3.org/ns/json-ld#context link relation have been detected.
          */
-        MULTIPLE_CONTEXT_LINK_HEADERS("Multiple HTTP Link Headers [RFC8288] using the http://www.w3.org/ns/json-ld#context link relation have been detected"),
+        MULTIPLE_CONTEXT_LINK_HEADERS(
+                "Multiple HTTP Link Headers [RFC8288] using the http://www.w3.org/ns/json-ld#context link relation have been detected"),
 
         /**
          * An attempt was made to change the processing mode which is incompatible with
          * the previous specified version.
          */
-        PROCESSING_MODE_CONFLICT("An attempt was made to change the processing mode which is incompatible with the previous specified version"),
+        PROCESSING_MODE_CONFLICT(
+                "An attempt was made to change the processing mode which is incompatible with the previous specified version"),
 
         /**
          * An attempt was made to redefine a protected term.
@@ -414,22 +421,46 @@ public final class JsonLdException extends Exception {
         INVALID_ANNOTATION("An invalid annotation has been detected"),
 
         // Custom
+
+        /**
+         * A response has not been received within a specified time period.
+         */
         LOADING_DOCUMENT_TIMEOUT("A response has not been received within a specified time period"),
 
+        /**
+         * Processing has exceeded a defined timeout.
+         */
         PROCESSING_TIMEOUT_EXCEEDED("A processing has exceeded a defined timeout"),
 
         /**
-         * An undefined term has been detected during expansion
+         * An undefined term has been detected during expansion.
          */
         UNDEFINED_TERM("An undefined term has been found. Set policy to ignore to pass"),
 
-        DROPPED_NODE(""),
-        
+        /**
+         * A node was dropped during processing.
+         */
+        DROPPED_NODE("A node has been dropped during processing"),
+
+        /**
+         * An inline context was encountered where inline contexts are disallowed.
+         */
         INLINE_CONTEXT_IS_NOT_ALLOWED("Inline contexts are not allowed"),
 
+        /**
+         * An unspecified processing error occurred.
+         */
         UNSPECIFIED("An unspecified processing error"),
 
-        MISSING_DOCUMENT_LOADER("A document loader is not present")
+        /**
+         * No document loader is configured or available.
+         */
+        MISSING_DOCUMENT_LOADER("A document loader is not present"),
+
+        /**
+         * An invalid RDF statement or quad was encountered.
+         */
+        INVALID_STATEMENT("An invalid statement has been encountered")
 
         ;
 

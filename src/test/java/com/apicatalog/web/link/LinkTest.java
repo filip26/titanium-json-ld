@@ -1,5 +1,5 @@
 /*
- * Copyright 2020 the original author or authors.
+ * Copyright 2020-2026 the original author or authors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -38,19 +38,19 @@ class LinkTest {
 
     @Test
     void testNullNull() {
-        assertThrows(NullPointerException.class, () -> Link.of(null, null));
+        assertThrows(NullPointerException.class, () -> Link.from(null, null));
     }
 
     @Test
     void testEmptyNull() {
-        Collection<Link> result = Link.of("", null);
+        Collection<Link> result = Link.from("", null);
         assertNotNull(result);
         assertTrue(result.isEmpty());
     }
 
     @Test
     void test1() {
-        Collection<Link> result = Link.of("<http://example.com/TheBook/chapter2>; rel=\"previous\"\t; title=\"previous chapter\"");
+        Collection<Link> result = Link.from("<http://example.com/TheBook/chapter2>; rel=\"previous\"\t; title=\"previous chapter\"");
         assertNotNull(result);
         assertEquals(1, result.size());
 
@@ -69,7 +69,7 @@ class LinkTest {
 
     @Test
     void test2() {
-        Collection<Link> result = Link.of("</>; rel=\"http://example.net/foo\"");
+        Collection<Link> result = Link.from("</>; rel=\"http://example.net/foo\"");
         assertNotNull(result);
         assertEquals(1, result.size());
 
@@ -86,7 +86,7 @@ class LinkTest {
 
     @Test
     void test3() {
-        Collection<Link> result = Link.of("</terms> ;rel=\"copyright\"; anchor=\"#foo\"");
+        Collection<Link> result = Link.from("</terms> ;rel=\"copyright\"; anchor=\"#foo\"");
         assertNotNull(result);
         assertEquals(1, result.size());
 
@@ -103,7 +103,7 @@ class LinkTest {
 
     @Test
     void test4() {
-        Collection<Link> result = Link.of("    <http://example.org/> ; rel =  \" start     http://example.net/relation/other\" ");
+        Collection<Link> result = Link.from("    <http://example.org/> ; rel =  \" start     http://example.net/relation/other\" ");
         assertNotNull(result);
         assertEquals(1, result.size());
 
@@ -121,7 +121,7 @@ class LinkTest {
 
     @Test
     void test5() {
-        Collection<Link> result = Link.of("<https://example.org/>;rel=\"st\\\\art\",<https://example.org/index>;rel=\"i\\αn\\tdex\"");
+        Collection<Link> result = Link.from("<https://example.org/>;rel=\"st\\\\art\",<https://example.org/index>;rel=\"i\\αn\\tdex\"");
         assertNotNull(result);
         assertEquals(2, result.size());
 
@@ -152,7 +152,7 @@ class LinkTest {
 
     @Test
     void test6() {
-        Collection<Link> result = Link.of("<>;rel=123 ");
+        Collection<Link> result = Link.from("<>;rel=123 ");
         assertNotNull(result);
         assertEquals(1, result.size());
 
@@ -169,7 +169,7 @@ class LinkTest {
 
     @Test
     void test7() {
-        Collection<Link> result = Link.of("<>;x=1x10,</>");
+        Collection<Link> result = Link.from("<>;x=1x10,</>");
         assertNotNull(result);
         assertEquals(2, result.size());
 
@@ -199,7 +199,7 @@ class LinkTest {
 
     @Test
     void test8() {
-        Collection<Link> result = Link.of("<x>;x\t=ab;");
+        Collection<Link> result = Link.from("<x>;x\t=ab;");
         assertNotNull(result);
         assertEquals(1, result.size());
 
@@ -224,7 +224,7 @@ class LinkTest {
 
     @Test
     void test9() {
-        Collection<Link> result = Link.of("</>;type=\"text/html\"");
+        Collection<Link> result = Link.from("</>;type=\"text/html\"");
         assertNotNull(result);
         assertEquals(1, result.size());
 
@@ -241,7 +241,7 @@ class LinkTest {
 
     @Test
     void test10() {
-        Collection<Link> result = Link.of("</x>;", URI.create("https://a/b/c"));
+        Collection<Link> result = Link.from("</x>;", URI.create("https://a/b/c"));
         assertNotNull(result);
         assertEquals(1, result.size());
 
@@ -258,7 +258,7 @@ class LinkTest {
 
     @Test
     void test11() {
-        Collection<Link> result = Link.of("<x>;abc,", URI.create("https://a/b/c"));
+        Collection<Link> result = Link.from("<x>;abc,", URI.create("https://a/b/c"));
         assertNotNull(result);
         assertEquals(1, result.size());
 
@@ -275,7 +275,7 @@ class LinkTest {
 
     @Test
     void test12() {
-        Collection<Link> result = Link.of("<x>;anchor=\"/anchor\"", URI.create("//a/b/c"));
+        Collection<Link> result = Link.from("<x>;anchor=\"/anchor\"", URI.create("//a/b/c"));
         assertNotNull(result);
         assertEquals(1, result.size());
 
@@ -292,7 +292,7 @@ class LinkTest {
 
     @Test
     void test13() {
-        Collection<Link> result = Link.of(" \t<#abc>  ;   x  =\t 123 \t;  x   ;y   , \t\t ");
+        Collection<Link> result = Link.from(" \t<#abc>  ;   x  =\t 123 \t;  x   ;y   , \t\t ");
         assertNotNull(result);
         assertEquals(1, result.size());
 
@@ -314,7 +314,7 @@ class LinkTest {
 
     @Test
     void test14() {
-        Collection<Link> result = Link.of("<>;1=2");
+        Collection<Link> result = Link.from("<>;1=2");
         assertNotNull(result);
         assertEquals(1, result.size());
 
@@ -331,7 +331,7 @@ class LinkTest {
 
     @Test
     void test15() {
-        Collection<Link> result = Link.of("<>;1=23");
+        Collection<Link> result = Link.from("<>;1=23");
         assertNotNull(result);
         assertEquals(1, result.size());
 
@@ -348,21 +348,21 @@ class LinkTest {
 
     @Test
     void testI1() {
-        Collection<Link> result = Link.of("<https://example.org/");
+        Collection<Link> result = Link.from("<https://example.org/");
         assertNotNull(result);
         assertEquals(0, result.size());
     }
 
     @Test
     void testI2() {
-        Collection<Link> result = Link.of("https://example.org/");
+        Collection<Link> result = Link.from("https://example.org/");
         assertNotNull(result);
         assertEquals(0, result.size());
     }
 
     @Test
     void testI3() {
-        Collection<Link> result = Link.of("<https://example.org/> #");
+        Collection<Link> result = Link.from("<https://example.org/> #");
         assertNotNull(result);
         assertEquals(1, result.size());
 
@@ -379,7 +379,7 @@ class LinkTest {
 
     @Test
     void testI4() {
-        Collection<Link> result = Link.of("<https://example.org/>   ; x;y");
+        Collection<Link> result = Link.from("<https://example.org/>   ; x;y");
         assertNotNull(result);
         assertEquals(1, result.size());
 
@@ -411,7 +411,7 @@ class LinkTest {
 
     @Test
     void testI5() {
-        Collection<Link> result = Link.of("<>;type=\"text\"");
+        Collection<Link> result = Link.from("<>;type=\"text\"");
         assertNotNull(result);
         assertEquals(1, result.size());
 

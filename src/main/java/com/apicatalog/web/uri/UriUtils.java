@@ -1,5 +1,5 @@
 /*
- * Copyright 2020 the original author or authors.
+ * Copyright 2020-2026 the original author or authors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -25,14 +25,14 @@ public final class UriUtils {
     private UriUtils() {
     }
 
-    public static final boolean isURI(final String value) {
+    public static boolean isURI(final String value) {
         return value != null
                 && !value.isBlank()
                 && !Keywords.matchForm(value.strip())
                 && create(value.strip()) != null;
     }
 
-    public static final URI create(final String uri) {
+    public static URI create(final String uri) {
 
         var uriValue = Objects.requireNonNull(
                 uri, "The paramenter 'uri' cannot be null").strip();
@@ -66,47 +66,45 @@ public final class UriUtils {
      * @param uri to check
      * @return <code>true</code> if the provided URI ends with delimiter
      */
-    public static final boolean endsWithGenDelim(final String uri) {
+    public static boolean endsWithGenDelim(final String uri) {
         return uri.endsWith(":") || uri.endsWith("/") || uri.endsWith("?") || uri.endsWith("#") || uri.endsWith("[")
                 || uri.endsWith("]") || uri.endsWith("@");
     }
 
-    public static final boolean isNotURI(final String uri) {
+    public static boolean isNotURI(final String uri) {
         return uri == null
                 || uri.isBlank()
                 || Keywords.matchForm(uri.strip())
                 || create(uri.strip()) == null;
     }
 
-    public static final boolean isNotAbsoluteUri(final String uri, UriValidationPolicy policy) {
+    public static boolean isNotAbsoluteUri(final String uri, UriValidationPolicy policy) {
         return !isAbsoluteUri(uri, policy);
     }
 
-    public static final boolean isAbsoluteUri(final String uri, final UriValidationPolicy policy) {
-        switch (policy) {
-        case None:
-            return true;
-        case SchemeOnly:
-            return startsWithScheme(uri);
-        case Full:
-            if (uri == null
-                    || uri.length() < 3 // minimal form s(1):ssp(1)
-            ) {
-                return false;
-            } else {
-                try {
-                    return URI.create(uri).isAbsolute();
-                } catch (IllegalArgumentException e) {
-                    return false;
-                }
+    public static boolean isAbsoluteUri(final String uri, final UriValidationPolicy policy) {
+        return switch (policy) {
+        case None -> true;
+
+        case SchemeOnly -> startsWithScheme(uri);
+
+        case Full -> {
+            if (uri == null || uri.length() < 3) { // minimal form s(1):ssp(1)
+                yield false;
             }
-        default:
-            return false;
+            try {
+                yield URI.create(uri).isAbsolute();
+            } catch (IllegalArgumentException e) {
+                yield false;
+            }
         }
+
+        default -> false;
+        };
 
     }
 
-    private static final boolean startsWithScheme(final String uri) {
+    private static boolean startsWithScheme(final String uri) {
 
         if (uri == null
                 || uri.length() < 2 // a scheme must have at least one letter followed by ':'
@@ -130,28 +128,29 @@ public final class UriUtils {
         return false;
     }
 
-    protected static final String recompose(final String scheme, final String authority, final String path, final String query, final String fragment) {
+    static String recompose(
+            final String scheme, 
+            final String authority, 
+            final String path, 
+            final String query, 
+            final String fragment) {
 
-        final StringBuilder builder = new StringBuilder();
+        final var builder = new StringBuilder();
 
         if (scheme != null) {
-            builder.append(scheme);
-            builder.append(":");
+            builder.append(scheme).append(":");
         }
         if (authority != null) {
-            builder.append("//");
-            builder.append(authority);
+            builder.append("//").append(authority);
         }
         if (path != null) {
             builder.append(path);
         }
         if (query != null) {
-            builder.append('?');
-            builder.append(query);
+            builder.append('?').append(query);
         }
         if (fragment != null) {
-            builder.append('#');
-            builder.append(fragment);
+            builder.append('#').append(fragment);
         }
         return builder.toString();
     }

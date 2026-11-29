@@ -1,5 +1,5 @@
 /*
- * Copyright 2020 the original author or authors.
+ * Copyright 2020-2026 the original author or authors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -16,6 +16,7 @@
 package com.apicatalog.jsonld.framing;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -24,10 +25,9 @@ import java.util.Map;
 import java.util.Set;
 
 import com.apicatalog.jsonld.JsonLdException;
-import com.apicatalog.jsonld.lang.Embed;
+import com.apicatalog.jsonld.framing.Frame.Embed;
+import com.apicatalog.jsonld.lang.JsonLdAdapter;
 import com.apicatalog.jsonld.lang.Keywords;
-import com.apicatalog.jsonld.lang.LdAdapter;
-import com.apicatalog.tree.io.java.NativeAdapter;
 
 /**
  *
@@ -158,7 +158,7 @@ public final class Framing {
                     final var graph = frame.get(Keywords.GRAPH);
 
                     if (graph instanceof Map || graph instanceof Collection) {
-                        subframe = Frame.of(graph);
+                        subframe = Frame.create(graph);
 
                     } else {
                         subframe = Frame.EMPTY;
@@ -196,7 +196,7 @@ public final class Framing {
                 Framing.with(
                         includedState,
                         subjects,
-                        Frame.of(frame.get(Keywords.INCLUDED)),
+                        Frame.create(frame.get(Keywords.INCLUDED)),
                         output,
                         Keywords.INCLUDED)
                         .ordered(ordered)
@@ -215,7 +215,6 @@ public final class Framing {
                 final var property = properties.next();
 
                 final var objects = state.getGraphMap().get(state.getGraphName(), id, property);
-                final var values = NativeAdapter.asCollection(objects);
 
                 // 4.7.1.
                 if (Keywords.contains(property)) {
@@ -229,7 +228,7 @@ public final class Framing {
                 }
 
                 // 4.7.3.
-                for (final var item : values) {
+                for (final var item : JsonLdAdapter.asCollection(objects)) {
 
                     var subframe = frame.get(property);
 
@@ -240,7 +239,7 @@ public final class Framing {
                     }
 
                     // 4.7.3.1.
-                    if (item instanceof Map itemMap && LdAdapter.isList(itemMap)) {
+                    if (item instanceof Map itemMap && JsonLdAdapter.isList(itemMap)) {
 
                         Object listFrameValue = null;
 
@@ -259,14 +258,14 @@ public final class Framing {
                                     Keywords.REQUIRE_ALL, isRequireAll);
                         }
 
-                        final Frame listFrame = Frame.of(listFrameValue);
+                        final Frame listFrame = Frame.create(listFrameValue);
 
                         final var list = new ArrayList<Object>();
 
-                        for (final var listItem : NativeAdapter.asCollection(itemMap.get(Keywords.LIST))) {
+                        for (final var listItem : JsonLdAdapter.asCollection(itemMap.get(Keywords.LIST))) {
 
                             // 4.7.3.1.1.
-                            if (LdAdapter.isReference(listItem)) {
+                            if (JsonLdAdapter.isReference(listItem)) {
 
                                 FramingState listState = new FramingState(state);
                                 listState.setEmbedded(true);
@@ -297,9 +296,9 @@ public final class Framing {
                             }
                         }
 
-                        LdAdapter.setOrAdd(output, property, Map.of(Keywords.LIST, list));
+                        JsonLdAdapter.setOrAdd(output, property, Map.of(Keywords.LIST, list));
 
-                    } else if (LdAdapter.isReference(item)) {
+                    } else if (JsonLdAdapter.isReference(item)) {
 
                         FramingState clonedState = new FramingState(state);
                         clonedState.setEmbedded(true);
@@ -309,21 +308,21 @@ public final class Framing {
 
                         Framing.with(
                                 clonedState,
-                                List.of(idMap),
-                                Frame.of(subframe),
+                                Arrays.asList(idMap),
+                                Frame.create(subframe),
                                 output,
                                 property)
                                 .ordered(ordered)
                                 .frame();
 
-                    } else if (item instanceof Map itemMap && LdAdapter.isValueNode(itemMap)) {
+                    } else if (item instanceof Map itemMap && JsonLdAdapter.isValueNode(itemMap)) {
 
-                        if (Frame.of(subframe).matchValue(item)) {
-                            LdAdapter.setOrAdd(output, property, item);
+                        if (Frame.create(subframe).matchValue(item)) {
+                            JsonLdAdapter.setOrAdd(output, property, item);
                         }
 
                     } else {
-                        LdAdapter.setOrAdd(output, property, item);
+                        JsonLdAdapter.setOrAdd(output, property, item);
                     }
                 }
             }
@@ -358,7 +357,7 @@ public final class Framing {
                     defaultValue = Keywords.NULL;
                 }
 
-                LdAdapter.setOrAdd(output, property, Map.of(Keywords.PRESERVE, defaultValue));
+                JsonLdAdapter.setOrAdd(output, property, Map.of(Keywords.PRESERVE, defaultValue));
             }
 
             // 4.7.5. - reverse properties
@@ -374,7 +373,7 @@ public final class Framing {
 
                     for (final var reverseEntry : reverseEntries) {
 
-                        final Frame subframe = Frame.of(reverseEntry.getValue());
+                        final Frame subframe = Frame.create(map.get(reverseEntry.getValue()));
 
                         final Set<String> subjectProperties = state.getReversePropertySubjects(state.getGraphName(), (String) reverseEntry.getKey(), id);
 
@@ -402,7 +401,7 @@ public final class Framing {
                                 output.put(Keywords.REVERSE, reverse);
                             }
 
-                            LdAdapter.setOrAdd(
+                            JsonLdAdapter.setOrAdd(
                                     reverse,
                                     (String) reverseEntry.getKey(),
                                     reverseResult.values());
@@ -424,6 +423,6 @@ public final class Framing {
             result.put(Integer.toHexString(result.size()), value);
             return;
         }
-        LdAdapter.setOrAdd(result, property, value);
+        JsonLdAdapter.setOrAdd(result, property, value);
     }
 }

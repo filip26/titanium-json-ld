@@ -1,5 +1,5 @@
 /*
- * Copyright 2025 the original author or authors.
+ * Copyright 2020-2026 the original author or authors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -23,12 +23,7 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 import com.apicatalog.jsonld.Document;
-import com.apicatalog.jsonld.JsonLdException;
 import com.apicatalog.jsonld.loader.DocumentLoader.Options;
-import com.apicatalog.tree.io.TreeIO;
-import com.apicatalog.tree.io.jakarta.JakartaAdapter;
-
-import jakarta.json.JsonValue;
 
 public class LRUDocumentCacheTest {
 
@@ -52,15 +47,15 @@ public class LRUDocumentCacheTest {
         public Document loadDocument(URI url, Options options) {
             requests.add(new Request(url, options));
             // Return empty document.
-            return Document.of(new TreeIO(JsonValue.EMPTY_JSON_ARRAY, JakartaAdapter.instance()));
+            return new Document(null, List.of(), null, null, null);
         }
 
     }
 
     @Test
-    void testLoadDocument() throws JsonLdException {
+    void testLoadDocument() throws LoaderException {
         RecordRequestLoader loader = new RecordRequestLoader();
-        CacheLoader cachedLoader = new CacheLoader(loader, 2);
+        CacheLoader cachedLoader = CacheLoader.create(loader, 2);
 
         Options options = Options.DEFAULT;
         cachedLoader.loadDocument(URI.create("http://localhost/1"), options);
@@ -77,9 +72,9 @@ public class LRUDocumentCacheTest {
     }
 
     @Test
-    void testCacheSize() throws JsonLdException {
+    void testCacheSize() throws LoaderException {
         RecordRequestLoader loader = new RecordRequestLoader();
-        CacheLoader cachedLoader = new CacheLoader(loader, 2);
+        CacheLoader cachedLoader = CacheLoader.create(loader, 2);
 
         Options options = Options.DEFAULT;
         cachedLoader.loadDocument(URI.create("http://localhost/1"), options);
@@ -101,9 +96,9 @@ public class LRUDocumentCacheTest {
     }
 
     @Test
-    void testLoadDocumentsWithDifferentOptions() throws JsonLdException {
+    void testLoadDocumentsWithDifferentOptions() throws LoaderException {
         RecordRequestLoader loader = new RecordRequestLoader();
-        CacheLoader cachedLoader = new CacheLoader(loader, 2);
+        CacheLoader cachedLoader = CacheLoader.create(loader, 2);
 
         // Using options with same inside should lead to cache hit.
         Options options = Options.DEFAULT;
@@ -119,9 +114,9 @@ public class LRUDocumentCacheTest {
     }
 
     @Test
-    void testCachingEqualOptions() throws JsonLdException {
+    void testCachingEqualOptions() throws LoaderException {
         RecordRequestLoader loader = new RecordRequestLoader();
-        CacheLoader cachedLoader = new CacheLoader(loader, 2);
+        CacheLoader cachedLoader = CacheLoader.create(loader, 2);
         
         Options options = new Options(true, "profile", List.of("first", "second"));
         cachedLoader.loadDocument(URI.create("http://localhost/1"), options);
@@ -136,9 +131,9 @@ public class LRUDocumentCacheTest {
     }
 
     @Test
-    void testCachingProfilesOrderMatter() throws JsonLdException {
+    void testCachingProfilesOrderMatter() throws LoaderException {
         RecordRequestLoader loader = new RecordRequestLoader();
-        CacheLoader cachedLoader = new CacheLoader(loader, 2);
+        CacheLoader cachedLoader = CacheLoader.create(loader, 2);
         Options options = null;
 
         options = new Options(true, "profile", List.of("first", "second"));

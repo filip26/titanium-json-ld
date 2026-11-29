@@ -1,5 +1,5 @@
 /*
- * Copyright 2020 the original author or authors.
+ * Copyright 2020-2026 the original author or authors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -30,19 +30,16 @@ import com.apicatalog.jsonld.Document;
 import com.apicatalog.jsonld.JsonLd.Version;
 import com.apicatalog.jsonld.JsonLdException;
 import com.apicatalog.jsonld.JsonLdException.ErrorCode;
+import com.apicatalog.jsonld.context.Context.Direction;
 import com.apicatalog.jsonld.expansion.UriExpansion;
-import com.apicatalog.jsonld.lang.BlankNode;
-import com.apicatalog.jsonld.lang.Direction;
+import com.apicatalog.jsonld.lang.JsonLdAdapter;
 import com.apicatalog.jsonld.lang.Keywords;
 import com.apicatalog.jsonld.lang.Terms;
 import com.apicatalog.jsonld.loader.DocumentLoader;
+import com.apicatalog.jsonld.loader.LoaderException;
 import com.apicatalog.jsonld.runtime.Execution;
-import com.apicatalog.tree.io.TreeAdapter;
-import com.apicatalog.tree.io.TreeIO;
-import com.apicatalog.tree.io.TreeIOException;
-import com.apicatalog.tree.io.java.NativeAdapter;
-import com.apicatalog.tree.io.java.NativeMaterializer;
 import com.apicatalog.web.lang.LanguageTag;
+import com.apicatalog.web.uri.BlankNode;
 import com.apicatalog.web.uri.UriResolver;
 import com.apicatalog.web.uri.UriUtils;
 
@@ -54,12 +51,11 @@ import com.apicatalog.web.uri.UriUtils;
  */
 public final class ContextBuilder {
 
-    private static final int MAX_REMOTE_CONTEXTS = 256;
+    private static final int DEFAULT_MAX_REMOTE_CONTEXTS = 256;
 
     private static final Logger LOGGER = Logger.getLogger(ContextBuilder.class.getName());
 
     // mandatory
-    private final ActiveContext activeContext;
     private final DocumentLoader loader;
     private final Execution runtime;
 
@@ -74,14 +70,14 @@ public final class ContextBuilder {
 
     private boolean acceptInlineContext;
 
-    private Consumer<Collection<String>> collectKeys;
+    private Consumer<Collection<String>> collectTerms;
+
+    private int maxRemoteContexts;
 
     // runtime
     private ActiveContext result;
 
-    private ContextBuilder(final ActiveContext activeContext, final DocumentLoader loader, final Execution runtime) {
-
-        this.activeContext = activeContext;
+    private ContextBuilder(final DocumentLoader loader, final Execution runtime) {
         this.loader = loader;
         this.runtime = runtime;
 
@@ -91,68 +87,82 @@ public final class ContextBuilder {
         this.propagate = true;
         this.validateScopedContext = true;
         this.acceptInlineContext = true;
-        this.collectKeys = null;
+        this.collectTerms = null;
+        this.maxRemoteContexts = DEFAULT_MAX_REMOTE_CONTEXTS;
 
         // runtime
         this.result = null;
     }
 
-    public static final ContextBuilder with(
-            final ActiveContext activeContext,
-            final DocumentLoader loader,
-            final Execution runtime) {
-        return new ContextBuilder(activeContext, loader, runtime);
+    public static ContextBuilder create(DocumentLoader loader, Execution runtime) {
+        return new ContextBuilder(loader, runtime);
     }
 
-    public ActiveContext build(
-            final TreeIO context,
-            final URI baseUrl) throws JsonLdException {
-        return build(context.node(), context.adapter(), baseUrl);
-    }
-
-    public ActiveContext build(
-            final Object contextValue,
-            final TreeAdapter adapter,
-            final URI baseUrl) throws JsonLdException {
-
-        // 1. Initialize result to the result of cloning active context, with inverse
+    public ContextBuilder init(Version version, URI baseUri, URI baseUrl) throws JsonLdException {
+        // 1. Initialize result to the result of cloning context, with inverse
         // context set to null.
-        result = new ActiveContext(activeContext);
-        result.setInverseContext(null);
-        // TODO better
-//        result.setVersion(activeContext.runtime().version());
+        result = new ActiveContext(version, baseUri, baseUrl);
+        result.resetInverseContext();
+        return this;
+    }
+
+    public ContextBuilder addContext(Object contextValue, URI baseUrl) throws JsonLdException {
+        if (result == null) {
+            throw new IllegalStateException("init method must be called prior this method ..."); // TODO
+        }
+        build(result, contextValue, baseUrl);
+        return this;
+    }
+
+    public Context build() {
+        if (result == null) {
+            throw new IllegalStateException("init method must be called prior this method ..."); // TODO
+        }
+        return result;
+    }
+
+    public Context build(
+            final Context context,
+            final Object contextValue,
+            final URI baseUrl) throws JsonLdException {
+
+        // 1. Initialize result to the result of cloning context, with inverse
+        // context set to null.
+        result = ActiveContext.from(context);
+        result.resetInverseContext();
 
         // 2. If local context is an object containing the member @propagate,
         // its value MUST be boolean true or false, set propagate to that value.
-        if (adapter.isMap(contextValue)) {
+        if (contextValue instanceof Map contextMap) {
 
             if (!acceptInlineContext) {
                 throw new JsonLdException(ErrorCode.INLINE_CONTEXT_IS_NOT_ALLOWED);
             }
 
-            var propagateValue = adapter.property(Keywords.PROPAGATE, contextValue);
+            var propagateValue = contextMap.get(Keywords.PROPAGATE);
 
-            if (!adapter.isNull(propagateValue)) {
+            if (propagateValue != null) {
 
-                if (!adapter.isBoolean(propagateValue)) {
+                if (propagateValue instanceof Boolean propagageBool) {
+                    propagate = propagageBool;
+
+                } else {
                     throw new JsonLdException(ErrorCode.INVALID_KEYWORD_PROPAGATE_VALUE);
                 }
-
-                propagate = adapter.isTrue(propagateValue);
             }
         }
 
         // 3. If propagate is false, and result does not have a previous context, set
         // previous context in result to active context.
-        if (!propagate && result.getPreviousContext() == null) {
-            result.setPreviousContext(activeContext);
+        if (!propagate && result.previousContext() == null) {
+            result.previousContext = context;
         }
 
         // 5. For each item context in local context:
-        for (var itemContext : adapter.asIterable(contextValue)) {
+        for (var itemContext : JsonLdAdapter.asCollection(contextValue)) {
 
             // 5.1. If context is null:
-            if (adapter.isNull(itemContext)) {
+            if (itemContext == null) {
 
                 // 5.1.1. If override protected is false and active context contains any
                 // protected term definitions, an invalid context nullification has been
@@ -162,26 +172,20 @@ public final class ContextBuilder {
                 }
 
                 // 5.1.2. Initialize result as a newly-initialized active context, setting both
-                // base IRI and original base URL to the value of original base URL in active
+                // base URI and original base URL to the value of original base URL in active
                 // context, and, if propagate is false, previous context in result to the
                 // previous value of result.
                 result = propagate
-                        ? new ActiveContext(activeContext.getBaseUrl(),
-                                activeContext.getBaseUrl(),
-                                activeContext.version())
-
-                        : new ActiveContext(activeContext.getBaseUrl(),
-                                activeContext.getBaseUrl(),
-                                result.getPreviousContext(),
-                                activeContext.version());
+                        ? new ActiveContext(result.version(), baseUrl, baseUrl)
+                        : new ActiveContext(result.version(), baseUrl, baseUrl, result.previousContext());
 
                 // 5.1.3. Continue with the next context
                 continue;
             }
 
             // 5.2. if context is a string,
-            if (adapter.isString(itemContext)) {
-                fetch(adapter.stringValue(itemContext), baseUrl);
+            if (itemContext instanceof String contextUri) {
+                fetch(contextUri, baseUrl);
                 continue;
             }
 
@@ -191,27 +195,32 @@ public final class ContextBuilder {
 
             // 5.3. If context is not a map, an invalid local context error has been
             // detected and processing is aborted.
-            if (!adapter.isMap(itemContext)) {
-                throw new JsonLdException(ErrorCode.INVALID_LOCAL_CONTEXT, "A context must be a map, context=" + itemContext);
+            if (!(itemContext instanceof Map<?, ?> itemContextMap)) {
+                throw new JsonLdException(ErrorCode.INVALID_LOCAL_CONTEXT,
+                        "A context must be map, string, or null; context=" + itemContext);
             }
 
-            if (collectKeys != null) {
-                collectKeys.accept(adapter.keyStream(itemContext).map(adapter::asString).toList());
+            // Extension: CBOR-LD context keys collector
+            if (collectTerms != null) {
+                @SuppressWarnings("unchecked")
+                final var object = (Map<String, ?>)itemContextMap;
+
+                collectTerms.accept(object.keySet());
             }
 
             // 5.4. Otherwise, it's a context definition
-            var versionNode = adapter.property(Keywords.VERSION, itemContext);
+            var versionNode = itemContextMap.get(Keywords.VERSION);
 
             // 5.5. If context has an @version
             if (versionNode != null) {
 
                 String versionString = null;
 
-                if (adapter.isString(versionNode)) {
-                    versionString = adapter.stringValue(versionNode);
+                if (versionNode instanceof String versionNodeString) {
+                    versionString = versionNodeString;
 
-                } else if (adapter.isNumber(versionNode)) {
-                    versionString = adapter.asString(versionNode);
+                } else if (versionNode instanceof Number versionNodeNumber) {
+                    versionString = versionNodeNumber.toString();
                 }
 
                 // 5.5.1. If the associated value is not 1.1, an invalid @version value has been
@@ -221,39 +230,44 @@ public final class ContextBuilder {
                 }
 
                 // 5.5.2.
-                if (activeContext.isV10()) {
+                if (result.isV10()) {
                     throw new JsonLdException(ErrorCode.PROCESSING_MODE_CONFLICT);
                 }
 
-                result.setVersion(Version.V1_1);
+                result.version = Version.V1_1;
             }
 
             // 5.6. If context has an @import
-            var contextImport = adapter.property(Keywords.IMPORT, itemContext);
+            var contextImport = itemContextMap.get(Keywords.IMPORT);
 
-            var contextDefinition = itemContext;
-            var contextAdapter = adapter;
+            @SuppressWarnings("unchecked")
+            Map<String, ?> contextDefinition = (Map<String, ?>) itemContextMap;
 
             if (contextImport != null) {
 
                 // 5.6.1.
-                if (activeContext.isV10()) {
+                if (result.isV10()) {
                     throw new JsonLdException(ErrorCode.INVALID_CONTEXT_ENTRY);
                 }
 
-                // 5.6.2.
-                if (!adapter.isString(contextImport)) {
-                    throw new JsonLdException(ErrorCode.INVALID_KEYWORD_IMPORT_VALUE, "Invalid context @import value [" + contextImport + "].");
-                }
-
                 // 5.6.3.
-                final var contextImportUri = UriResolver.resolveAsUri(
-                        baseUrl,
-                        adapter.stringValue(contextImport));
+                final URI contextImportUri;
+
+                if (contextImport instanceof String contextImportString) {
+                    contextImportUri = UriResolver.resolveAsUri(
+                            baseUrl,
+                            contextImportString);
+
+                } else {
+                    // 5.6.2.
+                    throw new JsonLdException(ErrorCode.INVALID_KEYWORD_IMPORT_VALUE,
+                            "Invalid context @import value [" + contextImport + "].");
+                }
 
                 // 5.6.4.
                 if (loader == null) {
-                    throw new JsonLdException(ErrorCode.MISSING_DOCUMENT_LOADER, "Remote context cannot be loaded, a loader is not present, uri = " + contextImportUri);
+                    throw new JsonLdException(ErrorCode.MISSING_DOCUMENT_LOADER,
+                            "Remote context cannot be loaded, a loader is not present, uri = " + contextImportUri);
                 }
 
                 final var loaderOptions = new DocumentLoader.Options(
@@ -261,93 +275,69 @@ public final class ContextBuilder {
                         Terms.PROFILE_CONTEXT,
                         List.of(Terms.PROFILE_CONTEXT));
 
-                TreeIO importedContent = null;
+                Object importedContent = null;
 
                 try {
 
-                    final Document importedDocument = loader.loadDocument(contextImportUri, loaderOptions);
+                    final var importedDocument = loader.loadDocument(contextImportUri, loaderOptions);
 
                     if (importedDocument == null) {
-                        throw new JsonLdException(ErrorCode.INVALID_REMOTE_CONTEXT, "Imported context is null, uri = " + contextImportUri);
+                        throw new JsonLdException(ErrorCode.INVALID_REMOTE_CONTEXT,
+                                "Imported context is null, uri = " + contextImportUri);
                     }
 
-//                    if (importedDocument instanceof JsonDocument jsonDocument) {
-//                    if (importedDocument.content() instanceof PolyNode adaptedContent) {
                     importedContent = importedDocument.content();
-//                    } else {
-//                        throw new JsonLdError(JsonLdErrorCode.INVALID_REMOTE_CONTEXT, "Invalid context " + contextImportUri + " to import.");
-//                    }
-//                    importedStructure = importedDocument
-//                            .getJsonContent()
-//                            .orElseThrow(() -> new JsonLdError(JsonLdErrorCode.INVALID_KEYWORD_IMPORT_VALUE));
 
+                } catch (LoaderException e) {
                     // 5.6.5
-                } catch (JsonLdException e) {
                     throw new JsonLdException(ErrorCode.INVALID_KEYWORD_IMPORT_VALUE, e);
                 }
 
-                var importedNode = importedContent.node();
-                var importAdapter = importedContent.adapter();
+                final Map<String, ?> importedContextMap;
 
-                // 5.6.6
-                if (!importAdapter.isMap(importedNode)) {
+                if (importedContent instanceof Map<?, ?> nodeMap) {
+
+                    var importedContext = nodeMap.get(Keywords.CONTEXT);
+
+                    if (importedContext instanceof Map<?, ?> contextMap) {
+
+                        if (!contextMap.containsKey(Keywords.IMPORT)) {
+                            @SuppressWarnings("unchecked")
+                            final var object = (Map<String, ?>) contextMap;
+
+                            importedContextMap = object;
+
+                        } else {
+                            throw new JsonLdException(ErrorCode.INVALID_CONTEXT_ENTRY);
+                        }
+
+                    } else {
+                        throw new JsonLdException(ErrorCode.INVALID_REMOTE_CONTEXT);
+                    }
+
+                } else {
+                    // 5.6.6
                     throw new JsonLdException(ErrorCode.INVALID_REMOTE_CONTEXT);
-                }
-
-                var importedContext = importAdapter.property(Keywords.CONTEXT, importedNode);
-
-                if (importedContext == null
-                        || !importAdapter.isMap(importedContext)) {
-                    throw new JsonLdException(ErrorCode.INVALID_REMOTE_CONTEXT);
-                }
-
-                // 5.6.7
-                if (importAdapter.keys(importedContext).contains(Keywords.IMPORT)) {
-                    throw new JsonLdException(ErrorCode.INVALID_CONTEXT_ENTRY);
                 }
 
                 // 5.6.8
-                final Map<Object, Object> merged;
+                final var merged = new LinkedHashMap<String, Object>(importedContextMap);
+                merged.putAll(contextDefinition);
 
-                try {
-
-                    if (importAdapter.isCompatibleWith(NativeAdapter.instance())
-                            && importedContext instanceof Map<?, ?> map) {
-                        merged = new LinkedHashMap<>(map);
-
-                    } else {
-                        merged = new LinkedHashMap<>((Map<?, ?>) NativeMaterializer.node(importedContext, importAdapter));
-                    }
-
-                    if (importAdapter.isCompatibleWith(NativeAdapter.instance())
-                            && contextDefinition instanceof Map<?, ?> map) {
-                        merged.putAll(map);
-
-                    } else {
-                        merged.putAll((Map<?, ?>) NativeMaterializer.node(contextDefinition, adapter));
-                    }
-
-                } catch (TreeIOException e) {
-                    throw new JsonLdException(ErrorCode.UNSPECIFIED, e);
-                }
-
-                contextAdapter = NativeAdapter.instance();
                 contextDefinition = merged;
             }
 
             // 5.7. If context has an @base entry and remote contexts is empty,
             // i.e., the currently being processed context is not a remote context:
-            var baseValue = contextAdapter.property(Keywords.BASE, contextDefinition);
+            if (contextDefinition.containsKey(Keywords.BASE) /* && remoteContexts.isEmpty() */) {
 
-            if (baseValue != null /* && remoteContexts.isEmpty() */) {
+                var baseValue = contextDefinition.get(Keywords.BASE);
 
                 // 5.7.2.
-                if (contextAdapter.isNull(baseValue)) {
-                    result.setBaseUri(null);
+                if (baseValue == null) {
+                    result.baseUri = null;
 
-                } else if (contextAdapter.isString(baseValue)) {
-
-                    final var valueString = contextAdapter.stringValue(baseValue);
+                } else if (baseValue instanceof String valueString) {
 
                     final var valueUri = valueString != null && !valueString.isBlank()
                             ? UriUtils.create(valueString)
@@ -357,11 +347,11 @@ public final class ContextBuilder {
 
                         // 5.7.3
                         if (valueUri.isAbsolute()) {
-                            result.setBaseUri(valueUri);
+                            result.baseUri = valueUri;
 
                             // 5.7.4
-                        } else if (result.getBaseUri() != null) {
-                            result.setBaseUri(UriResolver.resolveAsUri(result.getBaseUri(), valueUri));
+                        } else if (result.baseUri() != null) {
+                            result.baseUri = UriResolver.resolveAsUri(result.baseUri(), valueUri);
 
                         } else {
                             LOGGER.log(Level.FINE,
@@ -369,34 +359,32 @@ public final class ContextBuilder {
                                     new Object[] { valueString, contextValue, baseUrl });
 
                             throw new JsonLdException(ErrorCode.INVALID_BASE_IRI,
-                                    "A relative base IRI cannot be resolved, @base=" + valueString +
-                                            ". Use Options.setBase() method to set an absolute IRI.");
+                                    "A relative base URI cannot be resolved, @base=" + valueString +
+                                            ". Use Options.setBase() method to set an absolute URI.");
                         }
 
                     } else if (valueString != null && !valueString.isBlank()) {
                         throw new JsonLdException(ErrorCode.INVALID_BASE_IRI,
-                                "An invalid base IRI has been detected, @base=" + valueString);
+                                "An invalid base URI has been detected, @base=" + valueString);
                     }
 
                 } else {
                     throw new JsonLdException(ErrorCode.INVALID_BASE_IRI,
-                            "An invalid base IRI has been detected, @base=" + baseValue);
+                            "An invalid base URI has been detected, @base=" + baseValue);
                 }
             }
 
             // 5.8.
-            var vocabValue = contextAdapter.property(Keywords.VOCAB, contextDefinition);
+            if (contextDefinition.containsKey(Keywords.VOCAB)) {
 
-            if (vocabValue != null) {
+                var vocabValue = contextDefinition.get(Keywords.VOCAB);
 
                 // 5.8.2.
-                if (contextAdapter.isNull(vocabValue)) {
-                    result.setVocabularyMapping(null);
+                if (vocabValue == null) {
+                    result.vocabularyMapping = null;
 
                     // 5.8.3
-                } else if (contextAdapter.isString(vocabValue)) {
-
-                    final var valueString = contextAdapter.stringValue(vocabValue);
+                } else if (vocabValue instanceof String valueString) {
 
                     if (valueString == null
                             || valueString.isBlank()
@@ -409,68 +397,71 @@ public final class ContextBuilder {
                                 .expand(valueString);
 
                         if (BlankNode.hasPrefix(valueString) || UriUtils.isURI(vocabularyMapping)) {
-                            result.setVocabularyMapping(vocabularyMapping);
+                            result.vocabularyMapping = vocabularyMapping;
 
                         } else {
-                            throw new JsonLdException(ErrorCode.INVALID_VOCAB_MAPPING, "An invalid vocabulary mapping has been detected, @vocab=" + vocabularyMapping);
+                            throw new JsonLdException(ErrorCode.INVALID_VOCAB_MAPPING,
+                                    "An invalid vocabulary mapping has been detected, @vocab=" + vocabularyMapping);
                         }
 
                     } else {
-                        throw new JsonLdException(ErrorCode.INVALID_VOCAB_MAPPING, "An invalid vocabulary mapping has been detected, @vocab=" + valueString);
+                        throw new JsonLdException(ErrorCode.INVALID_VOCAB_MAPPING,
+                                "An invalid vocabulary mapping has been detected, @vocab=" + valueString);
                     }
 
                 } else {
-                    throw new JsonLdException(ErrorCode.INVALID_VOCAB_MAPPING, "A vocabulary mapping is not string value, @vocab=" + vocabValue);
+                    throw new JsonLdException(ErrorCode.INVALID_VOCAB_MAPPING,
+                            "A vocabulary mapping is not string value, @vocab=" + vocabValue);
                 }
             }
 
             // 5.9.
-            var langValue = contextAdapter.property(Keywords.LANGUAGE, contextDefinition);
+            if (contextDefinition.containsKey(Keywords.LANGUAGE)) {
 
-            if (langValue != null) {
+                var langValue = contextDefinition.get(Keywords.LANGUAGE);
 
                 // 5.9.2.
-                if (contextAdapter.isNull(langValue)) {
-                    result.setDefaultLanguage(null);
+                if (langValue == null) {
+                    result.defaultLanguage = null;
 
                     // 5.9.3
-                } else if (contextAdapter.isString(langValue)) {
+                } else if (langValue instanceof String langString) {
 
-                    result.setDefaultLanguage(contextAdapter.stringValue(langValue));
+                    result.defaultLanguage = langString;
 
-                    if (!LanguageTag.isWellFormed(result.getDefaultLanguage())) {
-                        LOGGER.log(Level.WARNING, "Language tag [{0}] is not well formed.", result.getDefaultLanguage());
+                    if (!LanguageTag.isWellFormed(result.defaultLanguage())) {
+                        LOGGER.log(Level.WARNING, "Language tag [{0}] is not well formed.",
+                                result.defaultLanguage());
                     }
 
                 } else {
-                    throw new JsonLdException(ErrorCode.INVALID_DEFAULT_LANGUAGE, "Language tag is not string value, @language=" + langValue);
+                    throw new JsonLdException(ErrorCode.INVALID_DEFAULT_LANGUAGE,
+                            "Language tag is not string value, @language=" + langValue);
                 }
             }
 
             // 5.10.
-            final var dirValue = contextAdapter.property(Keywords.DIRECTION, contextDefinition);
+            if (contextDefinition.containsKey(Keywords.DIRECTION)) {
 
-            if (dirValue != null) {
+                final var dirValue = contextDefinition.get(Keywords.DIRECTION);
 
                 // 5.10.1.
-                if (activeContext.isV10()) {
+                if (result.isV10()) {
                     throw new JsonLdException(ErrorCode.INVALID_CONTEXT_ENTRY);
                 }
 
                 // 5.10.3.
-                if (contextAdapter.isNull(dirValue)) {
-                    result.setDefaultBaseDirection(Direction.NULL);
+                if (dirValue == null) {
+                    result.defaultDirection = Direction.NULL;
 
                     // 5.10.4.
-                } else if (contextAdapter.isString(dirValue)) {
-
-                    final String direction = contextAdapter.stringValue(dirValue);
+                } else if (dirValue instanceof String direction) {
 
                     if ("ltr".equalsIgnoreCase(direction)) {
-                        result.setDefaultBaseDirection(Direction.LTR);
+                        result.defaultDirection = Direction.LTR;
 
                     } else if ("rtl".equalsIgnoreCase(direction)) {
-                        result.setDefaultBaseDirection(Direction.RTL);
+                        result.defaultDirection = Direction.RTL;
 
                     } else {
                         throw new JsonLdException(ErrorCode.INVALID_BASE_DIRECTION);
@@ -482,27 +473,33 @@ public final class ContextBuilder {
             }
 
             // 5.11.
-            var propagateValue = contextAdapter.property(Keywords.PROPAGATE, contextDefinition);
+            if (contextDefinition.containsKey(Keywords.PROPAGATE)) {
 
-            if (propagateValue != null) {
+                var propagateValue = contextDefinition.get(Keywords.PROPAGATE);
+
                 // 5.11.1.
-                if (activeContext.isV10()) {
+                if (result.isV10()) {
                     throw new JsonLdException(ErrorCode.INVALID_CONTEXT_ENTRY);
                 }
                 // 5.11.2.
-                if (!contextAdapter.isBoolean(propagateValue)) {
+                if (!(propagateValue instanceof Boolean)) {
                     throw new JsonLdException(
                             ErrorCode.INVALID_KEYWORD_PROPAGATE_VALUE,
                             "Expected boolean but got %s".formatted(propagateValue));
                 }
             }
 
-            final var termBuilder = TermDefinitionBuilder.with(result, contextDefinition, contextAdapter, new HashMap<>(), loader, runtime)
+            final var termBuilder = TermDefinitionBuilder
+                    .create(result,
+                            contextDefinition,
+                            new HashMap<>(),
+                            loader,
+                            runtime)
                     .baseUrl(baseUrl)
                     .overrideProtectedFlag(overrideProtected);
 
             // 5.13
-            for (var keyValue : contextAdapter.keys(contextDefinition)) {
+            for (var keyValue : contextDefinition.keySet()) {
 
                 if (keyValue instanceof String key
                         && Keywords.noneMatch((String) key,
@@ -510,12 +507,13 @@ public final class ContextBuilder {
                                 Keywords.PROPAGATE, Keywords.PROTECTED, Keywords.VERSION, Keywords.VOCAB)) {
 
                     termBuilder
-                            .protectedFlag(contextAdapter.isTrue(contextAdapter.property(Keywords.PROTECTED, contextDefinition)))
-                            .remoteContexts(new ArrayList<>(remoteContexts))
-                            .create(key);
+                            .protectedFlag(Boolean.TRUE.equals(contextDefinition.get(Keywords.PROTECTED)))
+                            .remoteContexts(remoteContexts)
+                            .addTerm(key);
                 }
             }
         }
+
         // 6.
         return result;
     }
@@ -545,8 +543,13 @@ public final class ContextBuilder {
         return this;
     }
 
-    public ContextBuilder collectKeys(Consumer<Collection<String>> collectKeys) {
-        this.collectKeys = collectKeys;
+    public ContextBuilder collectTerms(Consumer<Collection<String>> collectTerms) {
+        this.collectTerms = collectTerms;
+        return this;
+    }
+
+    public ContextBuilder maxRemoteContexts(int maxRemoteContexts) {
+        this.maxRemoteContexts = maxRemoteContexts;
         return this;
     }
 
@@ -572,7 +575,7 @@ public final class ContextBuilder {
                     "Context URI is not URI [" + uri + "].");
         }
 
-        final String contextKey = contextUri.toString();
+        final var contextKey = contextUri.toString();
 
         // 5.2.2
         if (!validateScopedContext && remoteContexts.contains(contextKey)) {
@@ -580,9 +583,9 @@ public final class ContextBuilder {
         }
 
         // 5.2.3
-        if (remoteContexts.size() > MAX_REMOTE_CONTEXTS) {
+        if (remoteContexts.size() > maxRemoteContexts) {
             throw new JsonLdException(ErrorCode.CONTEXT_OVERFLOW,
-                    "Too many contexts, limit=" + MAX_REMOTE_CONTEXTS);
+                    "Too many contexts; limit=" + maxRemoteContexts);
         }
 
         remoteContexts.add(contextKey);
@@ -603,8 +606,9 @@ public final class ContextBuilder {
 
         // 5.2.5.
         if (loader == null) {
-            throw new JsonLdException(ErrorCode.MISSING_DOCUMENT_LOADER,
-                    "Document loader is not present, uri=" + contextUri);
+            throw new JsonLdException(
+                    ErrorCode.MISSING_DOCUMENT_LOADER,
+                    "Document loader is not present; cannot fetch %s".formatted(contextUri));
         }
 
         Document remoteDocument = null;
@@ -617,99 +621,58 @@ public final class ContextBuilder {
 //        }
 
         if (remoteDocument == null) {
-
-            final var loaderOptions = new DocumentLoader.Options(
-                    false,
-                    Terms.PROFILE_CONTEXT,
-                    List.of(Terms.PROFILE_CONTEXT));
-
-            try {
-
-                remoteDocument = loader.loadDocument(contextUri, loaderOptions);
-
-                // 5.2.5.1.
-            } catch (JsonLdException e) {
-                throw new JsonLdException(ErrorCode.LOADING_REMOTE_CONTEXT_FAILED,
-                        "There was a problem encountered loading a remote context, uri=" + contextUri, e);
-            }
-
-            if (remoteDocument == null) {
-                throw new JsonLdException(ErrorCode.INVALID_REMOTE_CONTEXT,
-                        "Imported context is null.");
-            }
+            remoteDocument = Context.load(contextUri, loader);
         }
 
-        final TreeIO importedContent = remoteDocument.content();
+        @SuppressWarnings("rawtypes")
+        final var importedContextMap = (Map) remoteDocument.content();
 
-//        if (remoteImport.content() instanceof PolyNode adaptedNode) {
-//            importedNode = adaptedNode;
+//        if (importedContent == null) {
+//            throw new JsonLdException(ErrorCode.INVALID_REMOTE_CONTEXT,
+//                    "Remote context cannot be retrieved, uri=" + contextUri);
+//        }
 //
-////        } else {
-//        if (importedNode ==)
-//            throw new JsonLdError(JsonLdErrorCode.INVALID_REMOTE_CONTEXT, "Imported context is null.");
+//        // 5.2.5.2.
+//        if (!(importedContent instanceof Map<?, ?> importedContextMap)) {
+//            throw new JsonLdException(ErrorCode.INVALID_REMOTE_CONTEXT,
+//                    "An invalid remote context, uri=" + contextUri + ", context=" + importedContent);
 //        }
 
-        // 5.2.5.2.
-        if (!TreeIO.isMap(importedContent)) {
-            throw new JsonLdException(ErrorCode.INVALID_REMOTE_CONTEXT,
-                    "An invalid imported JSON-LD, uri=" + contextUri + ", @context=" + importedContent.node());
-        }
-
         // 5.2.5.3.
-        final var importedContext = importedContent.property(Keywords.CONTEXT);
+        final var importedContext = importedContextMap.get(Keywords.CONTEXT);
 
         if (importedContext == null) {
             throw new JsonLdException(ErrorCode.INVALID_REMOTE_CONTEXT,
-                    "Imported context does not contain @context key and is not valid JSON-LD context.");
+                    "The remote context does not contain @context key, uri=" + contextUri);
         }
 
         var newContext = importedContext;
-        var newContextAdapter = importedContent.adapter();
 
-        if (newContextAdapter.isMap(newContext)
-                && newContextAdapter.keys(newContext).contains(Keywords.BASE)) {
-
-            try {
-                newContext = NativeMaterializer.node(importedContext, importedContent.adapter());
-                newContextAdapter = NativeAdapter.instance();
-
-                // remove @base from a remote context
-                if (newContext instanceof Map map && map.containsKey(Keywords.BASE)) {
-                    @SuppressWarnings("unchecked")
-                    var hashMap = new LinkedHashMap<>(map);
-                    hashMap.remove(Keywords.BASE);
-                    newContext = hashMap;
-                }
-            } catch (TreeIOException e) {
-                throw new JsonLdException(ErrorCode.UNSPECIFIED, e);
-            }
+        // remove @base from a remote context
+        if (newContext instanceof Map<?, ?> newContextMap && newContextMap.containsKey(Keywords.BASE)) {
+            var hashMap = new LinkedHashMap<>(newContextMap);
+            hashMap.remove(Keywords.BASE);
+            newContext = hashMap;
         }
-
-        // FIXME
-//        if (activeContext.runtime().getDocumentCache() != null) {
-//            activeContext.runtime().getDocumentCache().put(contextKey, remoteImport);
-//        }
-
-//        if (collectKey != null) {
-//            collectKey.accept(newContextAdapter.keyStream(newContext).map(newContextAdapter::asString).toList());
-//        }
 
         // 5.2.6
         try {
-            result = result
-                    .newContext(loader, runtime)
-                    .remoteContexts(new ArrayList<>(remoteContexts))
+            result = (ActiveContext) ContextBuilder.create(loader, runtime)
+                    .remoteContexts(remoteContexts)
                     .validateScopedContext(validateScopedContext)
-                    .collectKeys(collectKeys)
-                    .build(newContext, newContextAdapter, remoteDocument.url());
-
-//FIXME
-//            if (result.runtime().getContextCache() != null && !validateScopedContext) {
-//                result.runtime().getContextCache().put(contextKey, importedContext);
-//            }
+                    .collectTerms(collectTerms)
+                    .build(result, newContext, remoteDocument.url());
 
         } catch (JsonLdException e) {
             throw new JsonLdException(ErrorCode.LOADING_REMOTE_CONTEXT_FAILED, e);
         }
+    }
+
+    public URI baseUri() {
+        return result.baseUri;
+    }
+
+    public void baseUri(URI uri) {
+        this.result.baseUri = uri;
     }
 }

@@ -1,5 +1,5 @@
 /*
- * Copyright 2020 the original author or authors.
+ * Copyright 2020-2026 the original author or authors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -23,10 +23,10 @@ import java.util.Map;
 import com.apicatalog.jsonld.JsonLdException;
 import com.apicatalog.jsonld.Options;
 import com.apicatalog.jsonld.context.Context;
+import com.apicatalog.jsonld.context.Context.Direction;
 import com.apicatalog.jsonld.context.TermDefinition;
-import com.apicatalog.jsonld.lang.Direction;
+import com.apicatalog.jsonld.lang.JsonLdAdapter;
 import com.apicatalog.jsonld.lang.Keywords;
-import com.apicatalog.tree.io.java.NativeAdapter;
 
 /**
  *
@@ -39,95 +39,77 @@ public final class ValueCompaction {
     public static Object compact(
             final Context context,
             final Map<String, ?> value,
-            final String activeProperty,
+            final String property,
             final Options options) throws JsonLdException {
 
         // 1.
         Object result = value;
 
-        // 2.
-        if (context.getInverseContext() == null) {
-            context.createInverseContext();
-        }
+//        // 2.
+//        if (context.inverseContext() == null) {
+//            context.createInverseContext();
+//        }
 
-        final var activePropertyDefinition = context.findTerm(activeProperty);
+        final var propertyDefinition = context.findTerm(property);
 
         // 4. - 5.
         String language = null;
         Direction direction = null;
 
-        if (activePropertyDefinition.isPresent()) {
-            language = activePropertyDefinition.get().getLanguageMapping();
-            direction = activePropertyDefinition.get().getDirectionMapping();
+        if (propertyDefinition.isPresent()) {
+            language = propertyDefinition.get().languageMapping();
+            direction = propertyDefinition.get().directionMapping();
         }
 
         if (language == null) {
-            language = context.getDefaultLanguage();
+            language = context.defaultLanguage();
         }
 
         if (direction == null) {
-            direction = context.getDefaultBaseDirection();
+            direction = context.defaultDirection();
         }
 
+        final var typeMapping = propertyDefinition.map(TermDefinition::typeMapping).orElse(null);
+
         // 6.
-        if (value.containsKey(Keywords.ID) &&
-                ((value.size() == 1)
+        if (value.containsKey(Keywords.ID)
+                && ((value.size() == 1)
                         || (value.size() == 2 && value.containsKey(Keywords.INDEX)))) {
 
             // 6.1.
-            if (activePropertyDefinition
-                    .map(TermDefinition::getTypeMapping)
-                    .filter(Keywords.ID::equals)
-                    .isPresent()) {
-
+            if (Keywords.ID.equals(typeMapping)) {
                 result = UriCompaction.compact(context, (String) value.get(Keywords.ID), options);
 
-                // 6.2.
-            } else if (activePropertyDefinition
-                    .map(TermDefinition::getTypeMapping)
-                    .filter(Keywords.VOCAB::equals)
-                    .isPresent()) {
-
+            } else
+            // 6.2.
+            if (Keywords.VOCAB.equals(typeMapping)) {
                 result = UriCompaction.withVocab(context, (String) value.get(Keywords.ID), options);
             }
-            // 7.
-        } else if ((value.get(Keywords.TYPE) instanceof String type
-                && activePropertyDefinition
-                        .map(TermDefinition::getTypeMapping)
-                        .filter(type::equals).isPresent())
-                ||
-                (value.get(Keywords.TYPE) instanceof Collection<?> types
-                        && activePropertyDefinition
-                                .map(TermDefinition::getTypeMapping)
-                                .filter(types::contains)
-                                .isPresent())) {
 
+        } else
+        // 7.
+        if ((value.get(Keywords.TYPE) instanceof String type && type.equals(typeMapping))
+                || (value.get(Keywords.TYPE) instanceof Collection<?> types
+                        && typeMapping != null
+                        && types.contains(typeMapping))) {
             result = value.get(Keywords.VALUE);
 
-            // 8.
-        } else if (activePropertyDefinition
-                .map(TermDefinition::getTypeMapping)
-                .filter(Keywords.NONE::equals)
-                .isPresent()
+        } else
+        // 8.
+        if (Keywords.NONE.equals(typeMapping)
                 || (value.get(Keywords.TYPE) instanceof String type
-                        && (activePropertyDefinition
-                                .map(TermDefinition::getTypeMapping)
-                                .map(d -> !type.equals(d))
-                                .orElse(true)))
+                        && (typeMapping == null || !type.equals(typeMapping)))
                 || (value.get(Keywords.TYPE) instanceof Collection<?> types
-                        && (activePropertyDefinition
-                                .map(TermDefinition::getTypeMapping)
-                                .map(d -> !types.contains(d))
-                                .orElse(true)))) {
+                        && (typeMapping == null || !types.contains(typeMapping)))) {
 
             // 8.1.
-            final var types = new ArrayList<String>();
-
             final var resultTypes = value.get(Keywords.TYPE);
 
             if (resultTypes != null) {
 
-                for (final var type : NativeAdapter.asCollection(resultTypes)) {
+                final var types = new ArrayList<String>();
+
+                for (final var type : JsonLdAdapter.asCollection(resultTypes)) {
                     types.add(UriCompaction.withVocab(context, (String) type, options));
                 }
 
@@ -136,29 +118,31 @@ public final class ValueCompaction {
                 result = resultMap;
             }
 
-            // 9.
-        } else if (!(value.get(Keywords.VALUE) instanceof String)) {
+        } else
+        // 9.
+        if (!(value.get(Keywords.VALUE) instanceof String)) {
 
             if (!value.containsKey(Keywords.INDEX)
-                    || activePropertyDefinition.filter(td -> td.hasContainerMapping(Keywords.INDEX)).isPresent()) {
+                    || propertyDefinition.filter(td -> td.hasContainerMapping(Keywords.INDEX)).isPresent()) {
                 result = value.get(Keywords.VALUE);
             }
 
-            // 10.
-        } else if ((((value.get(Keywords.LANGUAGE) instanceof String langString
+        } else
+        // 10.
+        if ((((value.get(Keywords.LANGUAGE) instanceof String langString
                 && language != null
-                && (language.equalsIgnoreCase(langString)))
+                && language.equalsIgnoreCase(langString))
                 || ((language == null || Keywords.NULL.equals(language))
-                        && ((!(value.get(Keywords.LANGUAGE) instanceof String langString)
-                                || Keywords.NULL.equals(langString)))))
+                        && (!(value.get(Keywords.LANGUAGE) instanceof String langString)
+                                || Keywords.NULL.equals(langString))))
                 && ((direction != null && direction != Direction.NULL
                         && value.get(Keywords.DIRECTION) instanceof String dirString
                         && direction == Direction.valueOf(dirString.toUpperCase()))
                         || ((direction == null || direction == Direction.NULL)
-                                && ((!(value.get(Keywords.DIRECTION) instanceof String dirString)
-                                        || Direction.NULL == Direction.valueOf(dirString.toUpperCase()))))))
+                                && (!(value.get(Keywords.DIRECTION) instanceof String dirString)
+                                        || Direction.NULL == Direction.valueOf(dirString.toUpperCase())))))
                 && (!value.containsKey(Keywords.INDEX)
-                        || activePropertyDefinition.filter(d -> d.hasContainerMapping(Keywords.INDEX)).isPresent())) {
+                        || propertyDefinition.filter(d -> d.hasContainerMapping(Keywords.INDEX)).isPresent())) {
 
             result = value.get(Keywords.VALUE);
         }

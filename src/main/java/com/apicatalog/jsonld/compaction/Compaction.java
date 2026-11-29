@@ -1,5 +1,5 @@
 /*
- * Copyright 2020 the original author or authors.
+ * Copyright 2020-2026 the original author or authors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -29,12 +29,12 @@ import com.apicatalog.jsonld.JsonLdException;
 import com.apicatalog.jsonld.JsonLdException.ErrorCode;
 import com.apicatalog.jsonld.Options;
 import com.apicatalog.jsonld.context.Context;
+import com.apicatalog.jsonld.context.ContextBuilder;
 import com.apicatalog.jsonld.context.TermDefinition;
 import com.apicatalog.jsonld.expansion.UriExpansion;
+import com.apicatalog.jsonld.lang.JsonLdAdapter;
 import com.apicatalog.jsonld.lang.Keywords;
-import com.apicatalog.jsonld.lang.LdAdapter;
 import com.apicatalog.jsonld.runtime.Execution;
-import com.apicatalog.tree.io.java.NativeAdapter;
 
 /**
  *
@@ -95,7 +95,11 @@ public final class Compaction {
         }
 
         if (element instanceof Map map) {
-            return compactObject(activeProperty, (Map<String, ?>) map);
+
+            @SuppressWarnings("unchecked")
+            final var typedMap = (Map<String, ?>) map;
+
+            return compactObject(activeProperty, typedMap);
         }
 
         // return scalar
@@ -143,32 +147,27 @@ public final class Compaction {
         return result.get(0);
     }
 
-    public Object compactObject(final String activeProperty, final Map<String, ?> object) throws JsonLdException {
+    public Object compactObject(final String property, final Map<String, ?> object) throws JsonLdException {
 
         // 1.
         Context typeContext = context;
-        Context activeContext = context;
+        Context objectContext = context;
 
-        final Optional<TermDefinition> activePropertyDefinition = activeContext.findTerm(activeProperty);
+        final var propertyDefinition = objectContext.findTerm(property).orElse(null);
 
         // 5.
-        if (activeContext.getPreviousContext() != null
+        if (objectContext.previousContext() != null
                 && !object.containsKey(Keywords.VALUE)
                 && !(object.containsKey(Keywords.ID)
                         && object.size() == 1)) {
-            activeContext = activeContext.getPreviousContext();
+            objectContext = objectContext.previousContext();
         }
 
         // 6.
-
-        if (activePropertyDefinition.map(TermDefinition::getLocalContext).isPresent()) {
-
-            var localContext = activePropertyDefinition.get().getLocalContext();
-
-            activeContext = activeContext
-                    .newContext(options.loader(), runtime)
+        if (propertyDefinition != null && propertyDefinition.hasLocalContext()) {
+            objectContext = ContextBuilder.create(options.loader(), runtime)
                     .overrideProtected(true)
-                    .build(localContext, activePropertyDefinition.get().getBaseUrl());
+                    .build(objectContext, propertyDefinition.localContext(), propertyDefinition.baseUrl());
         }
 
         // 7.
@@ -176,34 +175,32 @@ public final class Compaction {
                 && (!options.isRdfStar() || !object.containsKey(Keywords.ANNOTATION))) {
 
             final var result = ValueCompaction.compact(
-                    activeContext,
+                    objectContext,
                     object,
-                    activeProperty,
+                    property,
                     options);
 
-            if (result != null && NativeAdapter.instance().type(result).isScalar()
-                    || activePropertyDefinition
-                            .map(TermDefinition::getTypeMapping)
-                            .filter(Keywords.JSON::equals)
-                            .isPresent()) {
-
+            if (result != null && JsonLdAdapter.isScalar(result)
+                    || (propertyDefinition != null
+                            && Keywords.JSON.equals(propertyDefinition.typeMapping()))) {
                 return result;
             }
         }
 
         // 8.
-        if (LdAdapter.isList(object)
-                && activePropertyDefinition.filter(d -> d.hasContainerMapping(Keywords.LIST)).isPresent()) {
+        if (JsonLdAdapter.isList(object)
+                && propertyDefinition != null
+                && propertyDefinition.hasContainerMapping(Keywords.LIST)) {
 
             return Compaction
-                    .with(activeContext, options, runtime)
+                    .with(objectContext, options, runtime)
                     .compactArrays(compactArrays)
                     .ordered(ordered)
-                    .compact(activeProperty, object.get(Keywords.LIST));
+                    .compact(property, object.get(Keywords.LIST));
         }
 
         // 9.
-        final var insideReverse = Keywords.REVERSE.equals(activeProperty);
+        final var insideReverse = Keywords.REVERSE.equals(property);
 
         // 10.
         final var result = new LinkedHashMap<String, Object>();
@@ -211,11 +208,11 @@ public final class Compaction {
         // 11.
         if (object.containsKey(Keywords.TYPE)) {
 
-            final List<String> compactedTypes = new ArrayList<>();
+            final var compactedTypes = new ArrayList<String>();
 
-            for (final var type : NativeAdapter.asCollection(object.get(Keywords.TYPE))) {
+            for (final var type : JsonLdAdapter.asCollection(object.get(Keywords.TYPE))) {
                 compactedTypes.add(UriCompaction.withVocab(
-                        activeContext,
+                        objectContext,
                         (String) type,
                         options));
             }
@@ -227,15 +224,11 @@ public final class Compaction {
                 final var termDefinition = typeContext.findTerm(term).orElse(null);
 
                 // 11.1.
-                if (termDefinition != null && termDefinition.getLocalContext() != null) {
-
-                    final var localContext = termDefinition.getLocalContext();
-
-                    activeContext = activeContext
-                            .newContext(options.loader(), runtime)
+                if (termDefinition != null && termDefinition.localContext() != null) {
+                    objectContext = ContextBuilder.create(
+                            options.loader(), runtime)
                             .propagate(false)
-                            .build(localContext,
-                                    termDefinition.getBaseUrl());
+                            .build(objectContext, termDefinition.localContext(), termDefinition.baseUrl());
                 }
             }
         }
@@ -258,12 +251,12 @@ public final class Compaction {
 
                 // 12.1.1.
                 if (expandedValue instanceof String stringValue) {
-                    compactedValue = UriCompaction.compact(activeContext, stringValue, options);
+                    compactedValue = UriCompaction.compact(objectContext, stringValue, options);
 
                     // JSON-LD-star
                 } else if (options.isRdfStar()
-                        && LdAdapter.isEmbedded(expandedValue)) {
-                    compactedValue = Compaction.with(activeContext, options, runtime)
+                        && JsonLdAdapter.isEmbedded(expandedValue)) {
+                    compactedValue = Compaction.with(objectContext, options, runtime)
                             .compactArrays(compactArrays)
                             .ordered(ordered)
                             .compact(expandedValue);
@@ -271,7 +264,7 @@ public final class Compaction {
 
                 // 12.1.3.
                 result.put(
-                        UriCompaction.withVocab(activeContext, expandedProperty, options),
+                        UriCompaction.withVocab(objectContext, expandedProperty, options),
                         compactedValue);
 
                 continue;
@@ -301,19 +294,21 @@ public final class Compaction {
                     compactedValue = compactedArray;
 
                 } else {
-                    throw new JsonLdException(ErrorCode.INVALID_TYPE_VALUE, "@type value is not valid [" + expandedValue + "].");
+                    throw new JsonLdException(ErrorCode.INVALID_TYPE_VALUE,
+                            "@type value is not valid [" + expandedValue + "].");
                 }
 
                 // 12.2.3.
-                final var alias = UriCompaction.withVocab(activeContext, expandedProperty, options);
+                final var alias = UriCompaction.withVocab(objectContext, expandedProperty, options);
 
                 // 12.2.4.
                 final boolean asArray = !compactArrays
-                        || (activeContext.isV11()
-                                && activeContext.findTerm(alias).filter(t -> t.hasContainerMapping(Keywords.SET)).isPresent());
+                        || (objectContext.isV11()
+                                && objectContext.findTerm(alias).filter(t -> t.hasContainerMapping(Keywords.SET))
+                                        .isPresent());
 
                 // 12.2.5.
-                LdAdapter.setOrAdd(result, alias, compactedValue, asArray);
+                JsonLdAdapter.setOrAdd(result, alias, compactedValue, asArray);
 
                 // 12.2.6.
                 continue;
@@ -323,8 +318,9 @@ public final class Compaction {
             if (Keywords.REVERSE.equals(expandedProperty)) {
 
                 // 12.3.1.
+                @SuppressWarnings("unchecked")
                 final var compactedMap = (Map<String, ?>) Compaction
-                        .with(activeContext, options, runtime)
+                        .with(objectContext, options, runtime)
                         .compactArrays(compactArrays)
                         .ordered(ordered)
                         .compact(Keywords.REVERSE, expandedValue);
@@ -335,20 +331,20 @@ public final class Compaction {
                 for (final var entry : compactedMap.entrySet()) {
 
                     // 12.3.2.1.
-                    if (activeContext
+                    if (objectContext
                             .findTerm(entry.getKey())
                             .filter(TermDefinition::isReverseProperty)
                             .isPresent()) {
 
                         // 12.3.2.1.1
                         final boolean asArray = !compactArrays
-                                || activeContext
+                                || objectContext
                                         .findTerm(entry.getKey())
                                         .filter(td -> td.hasContainerMapping(Keywords.SET))
                                         .isPresent();
 
                         // 12.3.2.1.2.
-                        LdAdapter.setOrAdd(result, entry.getKey(), entry.getValue(), asArray);
+                        JsonLdAdapter.setOrAdd(result, entry.getKey(), entry.getValue(), asArray);
 
                     } else {
 
@@ -366,7 +362,7 @@ public final class Compaction {
 
                     // 12.8.3.2.
                     result.put(
-                            UriCompaction.withVocab(activeContext, Keywords.REVERSE, options),
+                            UriCompaction.withVocab(objectContext, Keywords.REVERSE, options),
                             remaining);
                 }
 
@@ -379,14 +375,13 @@ public final class Compaction {
 
                 // 12.4.1.
                 final var compactedValue = Compaction
-                        .with(activeContext, options, runtime)
+                        .with(objectContext, options, runtime)
                         .compactArrays(compactArrays)
                         .ordered(ordered)
-                        .compact(activeProperty, expandedValue);
+                        .compact(property, expandedValue);
 
                 // 12.4.2.
-                if (!(compactedValue instanceof Collection array) || !array.isEmpty()) {
-//                if (!JsonUtils.isEmptyArray(compactedValue)) {
+                if (!(compactedValue instanceof Collection array && array.isEmpty())) {
                     result.put(Keywords.PRESERVE, compactedValue);
                 }
                 continue;
@@ -394,7 +389,8 @@ public final class Compaction {
 
             // 12.5.
             if (Keywords.INDEX.equals(expandedProperty)
-                    && activePropertyDefinition.filter(d -> d.hasContainerMapping(Keywords.INDEX)).isPresent()) {
+                    && propertyDefinition != null
+                    && propertyDefinition.hasContainerMapping(Keywords.INDEX)) {
                 continue;
 
                 // 12.6.
@@ -402,7 +398,7 @@ public final class Compaction {
 
                 // 12.6.2.
                 result.put(
-                        UriCompaction.withVocab(activeContext, expandedProperty, options),
+                        UriCompaction.withVocab(objectContext, expandedProperty, options),
                         expandedValue);
 
                 continue;
@@ -413,16 +409,16 @@ public final class Compaction {
 
                 // 12.7.1.
                 final var itemActiveProperty = UriCompaction.withVocab(
-                        activeContext,
+                        objectContext,
                         expandedProperty,
                         expandedValue,
                         insideReverse,
                         options);
 
                 // 12.7.2.
-                final Optional<String> nestProperty = activeContext
+                final Optional<String> nestProperty = objectContext
                         .findTerm(itemActiveProperty)
-                        .map(TermDefinition::getNestValue);
+                        .map(TermDefinition::nestValue);
 
                 if (nestProperty.isPresent()) {
 
@@ -431,25 +427,21 @@ public final class Compaction {
                     // 12.7.2.1.
                     if (!Keywords.NEST.equals(nestTerm)
                             && !Keywords.NEST.equals(
-                                    UriExpansion.with(activeContext, options.loader(), runtime)
+                                    UriExpansion.with(objectContext, options.loader(), runtime)
                                             .vocab(true)
                                             .expand(nestTerm))) {
                         throw new JsonLdException(ErrorCode.INVALID_KEYWORD_NEST_VALUE);
                     }
 
                     // 12.7.2.3.
-                    LdAdapter.setOrAdd(
-                            (Map<String, Object>) result.computeIfAbsent(nestTerm, k -> new LinkedHashMap<String, Object>()),
+                    JsonLdAdapter.setOrAdd(
+                            getOrCreateMap(result, nestTerm),
                             itemActiveProperty,
                             List.of());
-
-//                    result.getMapBuilder(nestTerm).add(itemActiveProperty, List.of());
-
-                    // 12.7.3.
                 } else {
-                    LdAdapter.setOrAdd(result, itemActiveProperty, List.of());
+                    // 12.7.3.
+                    JsonLdAdapter.setOrAdd(result, itemActiveProperty, List.of());
                 }
-
             }
 
             // 12.8.
@@ -457,7 +449,7 @@ public final class Compaction {
 
                 // 12.8.1.
                 final var itemActiveProperty = UriCompaction.withVocab(
-                        activeContext,
+                        objectContext,
                         expandedProperty,
                         expandedItem,
                         insideReverse,
@@ -467,9 +459,9 @@ public final class Compaction {
                 String nestResultKey = null;
 
                 // 12.8.2.
-                final Optional<String> nestProperty = activeContext
+                final Optional<String> nestProperty = objectContext
                         .findTerm(itemActiveProperty)
-                        .map(TermDefinition::getNestValue);
+                        .map(TermDefinition::nestValue);
 
                 if (nestProperty.isPresent()) {
 
@@ -478,16 +470,14 @@ public final class Compaction {
                     // 12.8.2.1.
                     if (!Keywords.NEST.equals(nestTerm)
                             && !Keywords.NEST.equals(
-                                    UriExpansion.with(activeContext, options.loader(), runtime)
+                                    UriExpansion.with(objectContext, options.loader(), runtime)
                                             .vocab(true)
                                             .expand(nestTerm))) {
                         throw new JsonLdException(ErrorCode.INVALID_KEYWORD_NEST_VALUE);
                     }
 
                     // 12.8.2.3.
-                    // TODO ?!?!?
-                    nestResult = (Map<String, Object>) result.computeIfAbsent(nestTerm, k -> new LinkedHashMap<>());
-//                    nestResult = result.getMapBuilder(nestTerm);                    
+                    nestResult = getOrCreateMap(result, nestTerm);
                     nestResultKey = nestTerm;
 
                     // 12.8.3.
@@ -496,9 +486,9 @@ public final class Compaction {
                 }
 
                 // 12.8.4.
-                final Collection<String> container = activeContext
+                final Collection<String> container = objectContext
                         .findTerm(itemActiveProperty)
-                        .map(TermDefinition::getContainerMapping)
+                        .map(TermDefinition::containerMapping)
                         .orElse(List.of());
 
                 // 12.8.5.
@@ -511,37 +501,37 @@ public final class Compaction {
                 var expandedItemValue = expandedItem;
 
                 if (expandedItem instanceof Map map) {
-                    if (LdAdapter.isList(map)) {
+                    if (JsonLdAdapter.isList(map)) {
                         expandedItemValue = map.get(Keywords.LIST);
 
-                    } else if (LdAdapter.isGraph(map)) {
+                    } else if (JsonLdAdapter.isGraph(map)) {
                         expandedItemValue = map.get(Keywords.GRAPH);
                     }
                 }
 
-                Object compactedItem = Compaction
-                        .with(activeContext, options, runtime)
+                var compactedItem = Compaction
+                        .with(objectContext, options, runtime)
                         .compactArrays(compactArrays)
                         .ordered(ordered)
                         .compact(itemActiveProperty, expandedItemValue);
 
                 // 12.8.7.
                 if (expandedItem instanceof Map expandedItemMap
-                        && LdAdapter.isList(expandedItemMap)) {
+                        && JsonLdAdapter.isList(expandedItemMap)) {
 
                     // 12.8.7.1.
-                    compactedItem = NativeAdapter.asCollection(compactedItem);
+                    compactedItem = JsonLdAdapter.asCollection(compactedItem);
 
                     // 12.8.7.2.
                     if (!container.contains(Keywords.LIST)) {
 
                         // 12.8.7.2.1.
-                        final var key = UriCompaction.withVocab(activeContext, Keywords.LIST, options);
+                        final var key = UriCompaction.withVocab(objectContext, Keywords.LIST, options);
 
                         // 12.8.7.2.2.
                         if (expandedItemMap.containsKey(Keywords.INDEX)) {
 
-                            final var indexKey = UriCompaction.withVocab(activeContext, Keywords.INDEX, options);
+                            final var indexKey = UriCompaction.withVocab(objectContext, Keywords.INDEX, options);
 
                             compactedItem = Map.of(
                                     key, compactedItem,
@@ -553,7 +543,7 @@ public final class Compaction {
                         }
 
                         // 12.8.7.2.3.
-                        LdAdapter.setOrAdd(nestResult, itemActiveProperty, compactedItem, asArray);
+                        JsonLdAdapter.setOrAdd(nestResult, itemActiveProperty, compactedItem, asArray);
 
                         // 12.8.7.3.
                     } else {
@@ -561,7 +551,7 @@ public final class Compaction {
                     }
 
                     // 12.8.8.
-                } else if (expandedItem instanceof Map expandedItemMap && LdAdapter.isGraph(expandedItemMap)) {
+                } else if (expandedItem instanceof Map expandedItemMap && JsonLdAdapter.isGraph(expandedItemMap)) {
 
                     boolean followup = false;
 
@@ -575,20 +565,18 @@ public final class Compaction {
 
                         if (id instanceof String idString) {
 
-                            mapKey = UriCompaction.compact(activeContext, idString, options);
+                            mapKey = UriCompaction.compact(objectContext, idString, options);
 
                         } else if (id == null) {
-                            mapKey = UriCompaction.withVocab(activeContext, Keywords.NONE, options);
+                            mapKey = UriCompaction.withVocab(objectContext, Keywords.NONE, options);
 
                         } else {
                             throw new IllegalStateException();
                         }
 
                         // 12.8.8.1.3.
-//                        nestResult.getMapBuilder(itemActiveProperty).add(mapKey, compactedItem, asArray);
-
-                        LdAdapter.setOrAdd(
-                                (Map<String, Object>) nestResult.computeIfAbsent(itemActiveProperty, k -> new LinkedHashMap<String, Object>()),
+                        JsonLdAdapter.setOrAdd(
+                                getOrCreateMap(nestResult, itemActiveProperty),
                                 mapKey,
                                 compactedItem,
                                 asArray);
@@ -596,7 +584,7 @@ public final class Compaction {
                         // 12.8.8.2.
                     } else if (container.contains(Keywords.GRAPH)
                             && container.contains(Keywords.INDEX)
-                            && LdAdapter.isSimpleGraph(expandedItemMap)) {
+                            && JsonLdAdapter.isSimpleGraph(expandedItemMap)) {
 
                         // 12.8.8.2.2.
                         final String mapKey = expandedItemMap.containsKey(Keywords.INDEX)
@@ -604,28 +592,24 @@ public final class Compaction {
                                 : Keywords.NONE;
 
                         // 12.8.8.2.3.
-//                        nestResult.getMapBuilder(itemActiveProperty).add(mapKey, compactedItem, asArray);
-
-                        LdAdapter.setOrAdd(
-                                (Map<String, Object>) nestResult
-                                        .computeIfAbsent(itemActiveProperty, k -> new LinkedHashMap<String, Object>()),
+                        JsonLdAdapter.setOrAdd(
+                                getOrCreateMap(nestResult, itemActiveProperty),
                                 mapKey,
                                 compactedItem,
                                 asArray);
 
                         // 12.8.8.3.
                     } else if (container.contains(Keywords.GRAPH)
-                            && LdAdapter.isSimpleGraph(expandedItemMap)) {
+                            && JsonLdAdapter.isSimpleGraph(expandedItemMap)) {
 
                         // 12.8.8.3.1.
                         if (compactedItem instanceof Collection array && array.size() > 1) {
                             compactedItem = Map.of(
-                                    UriCompaction.withVocab(activeContext, Keywords.INCLUDED, options),
+                                    UriCompaction.withVocab(objectContext, Keywords.INCLUDED, options),
                                     compactedItem);
                         }
-
                         // 12.8.8.3.2.
-                        LdAdapter.setOrAdd(nestResult, itemActiveProperty, compactedItem, asArray);
+                        JsonLdAdapter.setOrAdd(nestResult, itemActiveProperty, compactedItem, asArray);
 
                     } else {
                         followup = true;
@@ -639,15 +623,16 @@ public final class Compaction {
                         // 12.8.8.4.2.
                         if (expandedItemMap.containsKey(Keywords.ID)) {
                             compactedItemMap = Map.of(
-                                    UriCompaction.withVocab(activeContext, Keywords.GRAPH, options),
+                                    UriCompaction.withVocab(objectContext, Keywords.GRAPH, options),
                                     compactedItem,
-                                    UriCompaction.withVocab(activeContext, Keywords.ID, options),
-                                    UriCompaction.compact(activeContext, (String) expandedItemMap.get(Keywords.ID), options));
+                                    UriCompaction.withVocab(objectContext, Keywords.ID, options),
+                                    UriCompaction.compact(objectContext, (String) expandedItemMap.get(Keywords.ID),
+                                            options));
 
                         } else {
                             // 12.8.8.4.1.
                             compactedItemMap = Map.of(
-                                    UriCompaction.withVocab(activeContext, Keywords.GRAPH, options),
+                                    UriCompaction.withVocab(objectContext, Keywords.GRAPH, options),
                                     compactedItem);
                         }
 
@@ -657,14 +642,14 @@ public final class Compaction {
                         if (expandedItemMap.containsKey(Keywords.INDEX)) {
 
                             var map = new LinkedHashMap<>(compactedItemMap);
-                            map.put(UriCompaction.withVocab(activeContext, Keywords.INDEX, options),
+                            map.put(UriCompaction.withVocab(objectContext, Keywords.INDEX, options),
                                     (String) expandedItemMap.get(Keywords.INDEX));
 
                             compactedItem = map;
                         }
 
                         // 12.8.8.4.4.
-                        LdAdapter.setOrAdd(nestResult, itemActiveProperty, compactedItem, asArray);
+                        JsonLdAdapter.setOrAdd(nestResult, itemActiveProperty, compactedItem, asArray);
                     }
 
                     // 12.8.9.
@@ -690,12 +675,12 @@ public final class Compaction {
                         keyToCompact = Keywords.TYPE;
                     }
 
-                    var containerKey = UriCompaction.withVocab(activeContext, keyToCompact, options);
+                    var containerKey = UriCompaction.withVocab(objectContext, keyToCompact, options);
 
                     // 12.8.9.3.
-                    final var indexKey = activeContext
+                    final var indexKey = objectContext
                             .findTerm(itemActiveProperty)
-                            .map(TermDefinition::getIndexMapping)
+                            .map(TermDefinition::indexMapping)
                             .orElse(Keywords.INDEX);
 
                     String mapKey = null;
@@ -728,8 +713,8 @@ public final class Compaction {
 
                         // 12.8.9.6.1.
                         containerKey = UriCompaction.withVocab(
-                                activeContext,
-                                UriExpansion.with(activeContext, options.loader(), runtime)
+                                objectContext,
+                                UriExpansion.with(objectContext, options.loader(), runtime)
                                         .expand(indexKey),
                                 options);
 
@@ -777,30 +762,6 @@ public final class Compaction {
                                             compactedItemMap,
                                             containerKey,
                                             containerKeyValue);
-
-//                                // 12.8.9.6.3.
-//                                if (listValue.size() > 1) {
-//
-//                                    
-//                                    var containerKeyValue = it.next();
-//
-//                                    if (it.hasNext()) {
-//                                    }
-
-//                                    if (listValue.size() == 2) {
-//                                        containerKeyValue = containerValue.asJsonArray().get(1);
-//
-//                                    } else {
-//                                        containerKeyValue = JsonProvider.instance().createArrayBuilder(containerValue.asJsonArray()).remove(0).build();
-//                                    }
-
-//                                    compactedItem = JsonProvider.instance().createObjectBuilder(compactedItem.asJsonObject())
-//                                            .remove(containerKey)
-//                                            .add(containerKey, containerKeyValue)
-//                                            .build();
-
-//                                } else {
-//                                    compactedItem = JsonProvider.instance().createObjectBuilder(compactedItem.asJsonObject()).remove(containerKey).build();
                                 }
                             }
                         }
@@ -820,13 +781,12 @@ public final class Compaction {
 
                         // 12.8.9.8.1.
                         if (compactedItem instanceof Map map && map.containsKey(containerKey)) {
-//                        if (JsonUtils.containsKey(compactedItem, containerKey)) {
 
                             final var compactedKeyValue = map.get(containerKey);
 
                             if (compactedKeyValue != null) {
 
-                                final var compactedKeyArray = NativeAdapter.asCollection(compactedKeyValue);
+                                final var compactedKeyArray = JsonLdAdapter.asCollection(compactedKeyValue);
 
                                 var it = compactedKeyArray.iterator();
 
@@ -837,15 +797,12 @@ public final class Compaction {
                                     Object compactedKeyArrayValue = null;
 
                                     if (compactedKeyArray.size() == 2) {
-
                                         compactedKeyArrayValue = it.next();
 
                                     } else {
-
                                         var list = new ArrayList<>(compactedKeyArray.size() - 1);
                                         it.forEachRemaining(list::add);
                                         compactedKeyArrayValue = list;
-//                                                JsonProvider.instance().createArrayBuilder(compactedKeyArray).remove(0).build();
                                     }
 
                                     compactedItem = replaceKey(map, containerKey, compactedKeyArrayValue);
@@ -861,38 +818,37 @@ public final class Compaction {
 
                         // 12.8.9.8.4.
                         if (compactedItem instanceof Map map && map.size() == 1) {
-//                        if (JsonUtils.isObject(compactedItem) && compactedItem.asJsonObject().size() == 1) {
 
-                            final var expandedKey = UriExpansion.with(activeContext, options.loader(), runtime)
+                            final var expandedKey = UriExpansion.with(objectContext, options.loader(), runtime)
                                     .vocab(true)
                                     .expand((String) map.keySet().iterator().next());
 
                             if (Keywords.ID.equals(expandedKey)) {
                                 compactedItem = Compaction
-                                        .with(activeContext, options, runtime)
+                                        .with(objectContext, options, runtime)
                                         .compact(itemActiveProperty,
                                                 Map.of(
                                                         Keywords.ID,
-                                                        ((Map) expandedItem).get(Keywords.ID)));
+                                                        ((Map<?, ?>) expandedItem).get(Keywords.ID)));
                             }
                         }
                     }
 
                     // 12.8.9.9.
                     if (mapKey == null) {
-                        mapKey = UriCompaction.withVocab(activeContext, Keywords.NONE, options);
+                        mapKey = UriCompaction.withVocab(objectContext, Keywords.NONE, options);
                     }
 
                     // 12.8.9.10.
-                    LdAdapter.setOrAdd(
-                            (Map<String, Object>) nestResult.computeIfAbsent(itemActiveProperty, k -> new LinkedHashMap<String, Object>()),
+                    JsonLdAdapter.setOrAdd(
+                            getOrCreateMap(nestResult, itemActiveProperty),
                             mapKey,
                             compactedItem,
                             asArray);
 
                     // 12.8.10.
                 } else {
-                    LdAdapter.setOrAdd(nestResult, itemActiveProperty, compactedItem, asArray);
+                    JsonLdAdapter.setOrAdd(nestResult, itemActiveProperty, compactedItem, asArray);
                 }
 
                 if (nestResult != null && nestResultKey != null) {
@@ -900,22 +856,25 @@ public final class Compaction {
                 }
             }
         }
-
         // 13.
         return result;
     }
 
-    @SuppressWarnings({ "rawtypes", "unchecked" })
-    private static Map<String, Object> removeKey(Map container, String key) {
-        final var compactedMap = new LinkedHashMap<String, Object>(container);
+    private Map<?, ?> removeKey(Map<?, ?> container, String key) {
+        final var compactedMap = new LinkedHashMap<>(container);
         compactedMap.remove(key);
         return compactedMap;
     }
 
-    @SuppressWarnings({ "rawtypes", "unchecked" })
-    private static Map<String, Object> replaceKey(Map container, String key, Object value) {
-        final var compactedMap = new LinkedHashMap<String, Object>(container);
+    private Map<?, ?> replaceKey(Map<?, ?> container, String key, Object value) {
+        final var compactedMap = new LinkedHashMap<Object, Object>(container);
         compactedMap.put(key, value);
         return compactedMap;
+    }
+
+    @SuppressWarnings("unchecked")
+    private Map<String, Object> getOrCreateMap(Map<String, Object> result, String key) {
+        return (Map<String, Object>) result.computeIfAbsent(key,
+                k -> new LinkedHashMap<String, Object>());
     }
 }

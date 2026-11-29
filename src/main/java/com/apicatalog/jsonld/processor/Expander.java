@@ -1,5 +1,5 @@
 /*
- * Copyright 2020 the original author or authors.
+ * Copyright 2020-2026 the original author or authors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -19,19 +19,16 @@ import java.net.URI;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
-import java.util.Set;
 
 import com.apicatalog.jsonld.Document;
 import com.apicatalog.jsonld.JsonLdException;
 import com.apicatalog.jsonld.Options;
 import com.apicatalog.jsonld.context.Context;
+import com.apicatalog.jsonld.context.ContextBuilder;
 import com.apicatalog.jsonld.expansion.Expansion;
 import com.apicatalog.jsonld.expansion.Expansion.Params;
 import com.apicatalog.jsonld.lang.Keywords;
 import com.apicatalog.jsonld.runtime.Execution;
-import com.apicatalog.tree.io.TreeIO;
-import com.apicatalog.tree.io.java.NativeAdapter;
 
 /**
  *
@@ -41,11 +38,10 @@ import com.apicatalog.tree.io.java.NativeAdapter;
  */
 public final class Expander {
 
-    public static final Collection<?> expand(
+    public static Collection<?> expand(
             final Document document,
             final Options options,
             final Execution runtime) throws JsonLdException {
-
         return Expander.expand(
                 document.content(),
                 Expander.context(
@@ -58,10 +54,22 @@ public final class Expander {
                 runtime);
     }
 
-    public static final Collection<?> expand(
-            final TreeIO document,
-            final Options options,
-            final Execution runtime) throws JsonLdException {
+    public static Collection<?> expand(
+            Map<String, ?> document,
+            Options options,
+            Execution runtime) throws JsonLdException {
+        return Expander.expand(
+                document,
+                Expander.context(null, null, options, runtime),
+                Expander.baseUrl(null, options),
+                options,
+                runtime);
+    }
+
+    public static Collection<?> expand(
+            Collection<?> document,
+            Options options,
+            Execution runtime) throws JsonLdException {
 
         return Expander.expand(
                 document,
@@ -71,17 +79,7 @@ public final class Expander {
                 runtime);
     }
 
-    
-    public static final Collection<?> expand(
-            final TreeIO node,
-            final Context context,
-            final URI baseUrl,
-            final Options options,
-            final Execution runtime) throws JsonLdException {
-        return expand(node, context, baseUrl, false, options, runtime);
-    }
-
-    public static final Collection<?> expandFrame(
+    public static Collection<?> expandFrame(
             final Document document,
             final Options options,
             final Execution runtime) throws JsonLdException {
@@ -98,8 +96,8 @@ public final class Expander {
                 runtime);
     }
 
-    public static final Collection<?> expandFrame(
-            final TreeIO node,
+    public static Collection<?> expandFrame(
+            final Object node,
             final Context context,
             final URI baseUrl,
             final Options options,
@@ -107,17 +105,17 @@ public final class Expander {
         return expand(node, context, baseUrl, true, options, runtime);
     }
 
-    public static final Context context(
+    public static Context context(
             final URI document,
             final URI context,
             final Options options,
             final Execution runtime) throws JsonLdException {
 
-        // 5. Initialize a new empty active context. The base IRI and
+        // 5. Initialize a new empty active context. The base URI and
         // original base URL of the active context is set to the documentUrl
         // from remote document, if available; otherwise to the base option from
         // options.
-        // If set, the base option from options overrides the base IRI.
+        // If set, the base option from options overrides the base URI.
         URI baseUrl = baseUrl(document, options);
         URI baseUri = document;
 
@@ -125,12 +123,9 @@ public final class Expander {
             baseUri = options.base();
         }
 
-        var builder = new Context.Builder(
-                baseUri,
-                baseUrl,
-                options.mode())
-                .runtime(runtime)
-                .loader(options.loader());
+        var builder = ContextBuilder.create(options.loader(), runtime)
+                .useInline(options.useInlineContexts())
+                .init(options.mode(), baseUri, baseUrl);
 
         // 6. If the expandContext option in options is set, update the active context
         // using the Context Processing algorithm, passing the expandContext as
@@ -138,35 +133,34 @@ public final class Expander {
         // If expandContext is a map having an @context entry, pass that entry's value
         // instead for local context.
         if (options.expandContext() != null) {
-            final var expandContext = options.expandContext();
-
-            builder.update(
-                    extractExpansionContext(expandContext),
-                    expandContext.adapter(),
-                    true,
-                    baseUrl);
+            builder.addContext(Context.unwrap(options.expandContext()), baseUrl);
         }
 
         // 7.
         if (context != null) {
-            builder.update(
-                    context.toString(),
-                    NativeAdapter.instance(),
-                    true,
-                    context);
+            builder.addContext(context.toString(), context);
         }
 
         return builder.build();
     }
 
-    public static final URI baseUrl(URI document, Options options) {
+    public static URI baseUrl(URI document, Options options) {
         return document != null
                 ? document
                 : options.base();
     }
+    
+    static Collection<?> expand(
+            final Object node,
+            final Context context,
+            final URI baseUrl,
+            final Options options,
+            final Execution runtime) throws JsonLdException {
+        return expand(node, context, baseUrl, false, options, runtime);
+    }
 
-    private static final Collection<?> expand(
-            final TreeIO node,
+    private static Collection<?> expand(
+            final Object node,
             final Context context,
             final URI baseUrl,
             boolean frameExpansion,
@@ -176,8 +170,7 @@ public final class Expander {
         // 8.
         var expanded = Expansion.expand(
                 context,
-                node.node(),
-                node.adapter(),
+                node,
                 null,
                 null,
                 null,
@@ -192,7 +185,7 @@ public final class Expander {
 
         // 8.2
         if (expanded == null) {
-            return Set.of();
+            return List.of();
         }
 
         if (expanded instanceof Collection<?> collection) {
@@ -200,42 +193,6 @@ public final class Expander {
         }
 
         // 8.3
-        return Set.of(expanded);
-    }
-
-    //TODO replace with Context.unwrap?
-    @Deprecated
-    private static Object extractExpansionContext(final TreeIO context) throws JsonLdException {
-        // Defensive null check — optional, but safer in utility code
-        Objects.requireNonNull(context, "context must not be null");
-
-        // Case 1: Collection
-        if (context.isCollection()) {
-            // Single-element collection: check if it’s a map with @context key
-            if (context.isSingleElement()) {
-                final var element = context.singleElement();
-                final var adapter = context.adapter();
-
-                if (adapter.isMap(element) && adapter.keys(element).contains(Keywords.CONTEXT)) {
-                    return adapter.property(Keywords.CONTEXT, element);
-                }
-            }
-            // Otherwise return the raw node
-            return context.node();
-        }
-
-        // Case 2: Map with @context key
-        if (context.isMap() && context.keys().contains(Keywords.CONTEXT)) {
-            return context.property(Keywords.CONTEXT);
-        }
-
-        return context.node();
-//        // Case 3: Native adapter — wrap as list
-//        if (NativeAdapter.instance().isCompatibleWith(context.adapter())) {
-//            return List.of(context.node());
-//        }
-//
-//        // Case 4: Fallback — materialize node and wrap
-//        return List.of(NativeMaterializer.node(context));
+        return List.of(expanded);
     }
 }

@@ -1,0 +1,4 @@
+{
+    "/0": "http://example.com/t1",
+    "/0/http:~1~1example.com~1term2/0": "http://example.com/t2"
+}

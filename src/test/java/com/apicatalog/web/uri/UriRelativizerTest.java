@@ -1,5 +1,5 @@
 /*
- * Copyright 2020 the original author or authors.
+ * Copyright 2020-2026 the original author or authors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -33,7 +33,7 @@ class UriRelativizerTest {
         assertEquals(expected, UriRelativizer.relativize(URI.create(base), url));
     }
 
-    static final Stream<Arguments> data() {
+    static Stream<Arguments> data() {
         return Stream.of(
             arguments("http://example.com/", "person/1", "http://example.com/person/1"),
             arguments("http://example.com", "/person/1", "http://example.com/person/1"),

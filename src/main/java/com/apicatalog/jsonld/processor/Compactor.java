@@ -1,5 +1,5 @@
 /*
- * Copyright 2020 the original author or authors.
+ * Copyright 2020-2026 the original author or authors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -25,9 +25,10 @@ import com.apicatalog.jsonld.Options;
 import com.apicatalog.jsonld.compaction.Compaction;
 import com.apicatalog.jsonld.compaction.UriCompaction;
 import com.apicatalog.jsonld.context.Context;
+import com.apicatalog.jsonld.context.ContextBuilder;
+import com.apicatalog.jsonld.lang.JsonLdAdapter;
 import com.apicatalog.jsonld.lang.Keywords;
 import com.apicatalog.jsonld.runtime.Execution;
-import com.apicatalog.tree.io.TreeIO;
 
 /**
  *
@@ -40,8 +41,8 @@ public final class Compactor {
     private Compactor() {
     }
 
-    public static final Collection<?> expand(
-            final TreeIO input,
+    public static Collection<?> expand(
+            final Map<String, ?> input,
             final Options options,
             final Execution runtime) throws JsonLdException {
 
@@ -61,7 +62,28 @@ public final class Compactor {
                 runtime);
     }
 
-    public static final Map<String, ?> compact(
+    public static Collection<?> expand(
+            final Collection<?> input,
+            final Options options,
+            final Execution runtime) throws JsonLdException {
+
+        final var expansionOptions = Options.copyOf(options)
+                .ordered(false)
+                .extractAllScripts(false);
+
+        return Expander.expand(
+                input,
+                Expander.context(
+                        null,
+                        null,
+                        options,
+                        runtime),
+                Expander.baseUrl(null, options),
+                expansionOptions,
+                runtime);
+    }
+
+    public static Map<String, ?> compact(
             final Document input,
             final Document context,
             final Options options,
@@ -82,10 +104,10 @@ public final class Compactor {
                 runtime);
     }
 
-    public static final Map<String, ?> compact(
+    public static Map<String, ?> compact(
             final Object expanded,
             final URI baseUrl,
-            final TreeIO context,
+            final Object contextValue,
             final Options options,
             final Execution runtime) throws JsonLdException {
 
@@ -95,22 +117,17 @@ public final class Compactor {
             contextBase = options.base();
         }
 
-        final var localContext = Context.unwrap(context);
-
         // 6.
-//        final JsonValue contextValue = context.getJsonContent()
-//                .map(ctx -> JsonUtils.flatten(ctx, Keywords.CONTEXT))
-//                .orElse(JsonValue.EMPTY_JSON_OBJECT);
+        final var localContext = Context.unwrap(contextValue);
 
         // 7.
-        final var builder = new Context.Builder(options.mode())
-                .runtime(runtime)
-                .loader(options.loader())
-                .update(localContext, options.useInlineContexts(), contextBase);
+        final var builder = ContextBuilder.create(options.loader(), runtime)
+                .useInline(options.useInlineContexts())
+                .init(options.mode(), null, null)
+                .addContext(localContext, contextBase);
 
         // 8.
         if (builder.baseUri() == null) {
-
             if (options.base() != null) {
                 builder.baseUri(options.base());
 
@@ -119,38 +136,7 @@ public final class Compactor {
             }
         }
 
-        return compact(
-                expanded,
-                builder.build(),
-                localContext,
-                options,
-                runtime);
-    }
-
-    static final Map<String, ?> compact(
-            final Object expanded,
-            final Context context,
-            final TreeIO contextSource,
-            final Options options,
-            final Execution runtime) throws JsonLdException {
-
-        var activeContext = context;
-
-//        // 8.
-//        if (builder.baseUri() == null) {
-
-//            if (options.getBase() != null) {
-//        activeContext = new Context.Builder(context)
-//                .baseUri(options.getBase())
-//                .build();
-
-//                builder.baseUri(options.getBase());
-//
-//            } else if (options.isCompactToRelative()) {
-//                builder.baseUri(baseUrl);
-//            }
-//        }
-//
+        var activeContext = builder.build();
 
         // 9.
         var compactedOutput = Compaction
@@ -165,16 +151,16 @@ public final class Compactor {
             if (col.isEmpty()) {
                 return Map.of();
 
-            } else if (!TreeIO.isEmptyOrNull(contextSource)) {
+            } else if (JsonLdAdapter.isEmptyOrNull(localContext)) {
                 return Map.of(
-                        Keywords.CONTEXT,
-                        contextSource,
-                        UriCompaction.withVocab(context, Keywords.GRAPH, options),
+                        UriCompaction.withVocab(activeContext, Keywords.GRAPH, options),
                         compactedOutput);
 
             } else {
                 return Map.of(
-                        UriCompaction.withVocab(context, Keywords.GRAPH, options),
+                        Keywords.CONTEXT,
+                        localContext,
+                        UriCompaction.withVocab(activeContext, Keywords.GRAPH, options),
                         compactedOutput);
             }
         }
@@ -187,8 +173,8 @@ public final class Compactor {
             @SuppressWarnings("unchecked")
             final var typedMap = (Map<String, ?>) map;
 
-            if (contextSource != null) {
-                return Context.inject(typedMap, contextSource);
+            if (localContext != null) {
+                return Context.inject(typedMap, localContext);
             }
 
             return typedMap;
