@@ -59,7 +59,7 @@ class ExecutionTest {
     @Test
     void testExpandTimeout() throws JsonLdException, IOException {
 
-        var document = JunitRunner.readMap(getClass(), "/com/apicatalog/jsonld/test/vc-utopia.jsonld");
+        Map<String, ?> document = JunitRunner.read(getClass(), "/com/apicatalog/jsonld/test/vc-utopia.jsonld");
 
         var options = Options.with(UTOPIA_LOADER)
                 .timeout(Duration.ofNanos(0));
@@ -85,7 +85,7 @@ class ExecutionTest {
     @MethodSource("contextKeysCases")
     void testContextKeyCollector(String input, String output) throws JsonLdException, IOException {
 
-        var document = JunitRunner.readMap(getClass(), input);
+        Map<String, ?> document = JunitRunner.read(getClass(), input);
 
         var options = Options.with(UTOPIA_LOADER);
 
@@ -99,7 +99,7 @@ class ExecutionTest {
 
         var result = Map.of("contextKeys", keys);
 
-        var expected = JunitRunner.readMap(getClass(), output);
+        var expected = JunitRunner.read(getClass(), output);
 
         var match = Comparison.equals(expected, result);
 

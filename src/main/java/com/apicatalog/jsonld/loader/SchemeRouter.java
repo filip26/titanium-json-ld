@@ -100,7 +100,8 @@ public final class SchemeRouter implements DocumentLoader {
             return fallback.loadDocument(uri, options);
         }
 
-        throw new LoaderException(ErrorCode.UNSUPPORTED_SCHEME, uri, "The scheme [" + uri.getScheme() + "] is not supported.");
+        throw new LoaderException(ErrorCode.UNSUPPORTED_SCHEME, uri,
+                "The scheme [" + uri.getScheme() + "] is not supported.");
 
     }
 
@@ -115,7 +116,7 @@ public final class SchemeRouter implements DocumentLoader {
      * all unregistered schemes.
      * </p>
      */
-    public static final class Builder {
+    public static class Builder {
 
         private final Map<String, DocumentLoader> routes = new LinkedHashMap<>();
         private DocumentLoader fallback;

@@ -74,7 +74,7 @@ public final class ClasspathLoader implements DocumentLoader {
             Document.ContentReader contentParser,
             Class<?> base) {
         return new ClasspathLoader(
-                Objects.requireNonNull(contentParser), 
+                Objects.requireNonNull(contentParser),
                 Objects.requireNonNull(base));
     }
 

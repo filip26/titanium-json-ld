@@ -31,7 +31,6 @@ class CompactBaseTest {
 
     @Test
     void testCompactBase() {
-
         final var testCase = TestManifest
                 .load(
                         TestManifest.JSON_LD_API_BASE,

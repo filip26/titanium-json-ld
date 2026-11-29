@@ -62,7 +62,7 @@ import com.apicatalog.web.uri.UriResolver;
  * @see Client
  * @see Document.ContentReader
  */
-public class HttpLoader implements DocumentLoader {
+public final class HttpLoader implements DocumentLoader {
 
     private static final Logger LOGGER = Logger.getLogger(HttpLoader.class.getName());
 
@@ -175,7 +175,7 @@ public class HttpLoader implements DocumentLoader {
      * @param parser the JSON parser used to parse responses
      * @return a configured {@link HttpLoader} instance
      */
-    public static HttpLoader create(final HttpClient client, Document.ContentReader parser) {
+    public static HttpLoader create(HttpClient client, Document.ContentReader parser) {
         return create(client, parser, Map.of());
     }
 
@@ -188,7 +188,9 @@ public class HttpLoader implements DocumentLoader {
      * @param parsers the content-type to parser mapping table
      * @return a configured {@link HttpLoader} instance
      */
-    public static HttpLoader create(final HttpClient client, Document.ContentReader parser,
+    public static HttpLoader create(
+            HttpClient client,
+            Document.ContentReader parser,
             Map<MediaType, Document.ContentReader> parsers) {
         return create(new JavaHttpClient(client), parser, parsers);
     }
@@ -200,7 +202,7 @@ public class HttpLoader implements DocumentLoader {
      * @param reader the JSON parser used to parse responses
      * @return a configured {@link HttpLoader} instance
      */
-    public static HttpLoader create(final Client client, Document.ContentReader reader) {
+    public static HttpLoader create(Client client, Document.ContentReader reader) {
         return create(client, reader, Map.of());
     }
 
@@ -212,7 +214,9 @@ public class HttpLoader implements DocumentLoader {
      * @param parsers the content-type to parser mapping table
      * @return a configured {@link HttpLoader} instance
      */
-    public static HttpLoader create(final Client client, Document.ContentReader parser,
+    public static HttpLoader create(
+            Client client,
+            Document.ContentReader parser,
             Map<MediaType, Document.ContentReader> parsers) {
         return new HttpLoader(client, parser, parsers).headers(VENDOR_HEADERS);
     }
@@ -374,11 +378,11 @@ public class HttpLoader implements DocumentLoader {
         }
     }
 
-    private final Document read(
-            final MediaType contentType,
-            final URI targetUri,
-            final URI contextUrl,
-            final Response response) throws LoaderException {
+    private Document read(
+            MediaType contentType,
+            URI targetUri,
+            URI contextUrl,
+            Response response) throws LoaderException {
 
         final var parser = contentType == null
                 ? defaultParser
@@ -395,7 +399,7 @@ public class HttpLoader implements DocumentLoader {
 
         try (final var reader = new InputStreamReader(response.body(), StandardCharsets.UTF_8)) {
 
-            final var content = parser.read(contentType, reader);
+            var content = parser.read(contentType, reader);
 
             return new Document(targetUri, content, contentType, null, contextUrl);
 
@@ -463,7 +467,7 @@ public class HttpLoader implements DocumentLoader {
      *
      * @return a string suitable for use as an HTTP {@code Accept} header
      */
-    public static final String acceptHeader() {
+    public static String acceptHeader() {
         return acceptHeader(List.of());
     }
 
@@ -475,7 +479,7 @@ public class HttpLoader implements DocumentLoader {
      *                 empty
      * @return a string suitable for use as an HTTP {@code Accept} header
      */
-    public static final String acceptHeader(final Collection<String> profiles) {
+    public static String acceptHeader(final Collection<String> profiles) {
 
         final var builder = new StringBuilder().append(MediaType.JSON_LD.toString());
 

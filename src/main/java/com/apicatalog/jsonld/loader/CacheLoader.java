@@ -55,10 +55,11 @@ public final class CacheLoader implements DocumentLoader {
      * @param loader  the underlying {@link DocumentLoader} used for cache misses
      * @param maxSize the maximum number of documents to retain in the cache
      */
-    public static final CacheLoader create(DocumentLoader loader, int maxSize) {
+    public static CacheLoader create(DocumentLoader loader, int maxSize) {
 
         if (maxSize <= 0) {
-            throw new IllegalArgumentException("The maximum cache size must be positive integer value, maxsize=" + maxSize);
+            throw new IllegalArgumentException(
+                    "The maximum cache size must be positive integer value, maxsize=" + maxSize);
         }
 
         return new CacheLoader(
@@ -72,7 +73,7 @@ public final class CacheLoader implements DocumentLoader {
      * @param loader the underlying {@link DocumentLoader} used for cache misses
      * @param cache  the cache used to store loaded documents
      */
-    public static final CacheLoader create(DocumentLoader loader, Cache<Key, Document> cache) {
+    public static CacheLoader create(DocumentLoader loader, Cache<Key, Document> cache) {
         return new CacheLoader(
                 Objects.requireNonNull(loader),
                 Objects.requireNonNull(cache));
@@ -143,7 +144,7 @@ public final class CacheLoader implements DocumentLoader {
         int size();
     }
 
-    public static final class LruCache<K, V> implements Cache<K, V> {
+    public static class LruCache<K, V> implements Cache<K, V> {
 
         private final Map<K, V> cache;
 

@@ -32,7 +32,7 @@ import com.apicatalog.tree.io.jakcson.Jackson2Parser;
 import com.apicatalog.web.media.MediaType;
 import com.fasterxml.jackson.core.JsonFactory;
 
-public class TestComponents {
+public final class TestComponents {
 
     public static final DocumentLoader ZIP_LOADER = UriFilter.blacklist(new ZipResourceLoader(TestComponents::read))
             .base("http:")
@@ -54,7 +54,7 @@ public class TestComponents {
             .create(HTTP_CLIENT, TestComponents::read)
             .timeout(Duration.ofSeconds(5));
 
-    public static final Object read(MediaType contentType, Reader reader) {
+    public static Object read(MediaType contentType, Reader reader) {
         try (var parser = new Jackson2Parser(JSON_FACTORY.createParser(reader))) {
             return Tree.read(parser);
 

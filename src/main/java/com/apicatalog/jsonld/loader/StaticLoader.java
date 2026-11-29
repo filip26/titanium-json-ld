@@ -119,7 +119,7 @@ public final class StaticLoader implements DocumentLoader {
      * fallback {@link DocumentLoader} to handle unknown URIs.
      * </p>
      */
-    public static final class Builder {
+    public static class Builder {
 
         private final Map<URI, Document> resources;
         private DocumentLoader loader;

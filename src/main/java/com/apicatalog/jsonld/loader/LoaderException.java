@@ -28,7 +28,7 @@ public class LoaderException extends Exception {
         BLOCKED_URI,
 
         NOT_FOUND,
-        FORBIDDEN,        
+        FORBIDDEN,
 
         // HTTP
         MULTIPLE_CONTEXT_LINK_HEADERS,
@@ -37,7 +37,7 @@ public class LoaderException extends Exception {
         REMOTE,
         TIMEOUT,
 
-
+        // fallback
         UNSPECIFIED,
     }
 

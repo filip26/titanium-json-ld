@@ -21,9 +21,9 @@ import static org.junit.jupiter.api.Assertions.assertTimeout;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
-import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.time.Duration;
+import java.util.Collection;
 import java.util.LinkedHashSet;
 import java.util.Map;
 
@@ -53,8 +53,8 @@ class RemoteContextTest {
     @Test
     void testToRdfMissingTriples1() throws JsonLdException, IOException, NQuadsReaderException {
 
-        final var document = JunitRunner.readMap(getClass(), "/com/apicatalog/jsonld/test/issue61-in.json");
-        final var context = JunitRunner.readMap(getClass(), "/com/apicatalog/jsonld/test/issue61-context.json");
+        Map<String, ?> document = JunitRunner.read(getClass(), "/com/apicatalog/jsonld/test/issue61-in.json");
+        Map<String, ?> context = JunitRunner.read(getClass(), "/com/apicatalog/jsonld/test/issue61-context.json");
 
         final var result = new LinkedHashSet<RdfQuad>();
 
@@ -89,8 +89,8 @@ class RemoteContextTest {
     void testToRdfMissingTriples2()
             throws JsonLdException, IOException, NQuadsReaderException {
 
-        final var document = JunitRunner.readMap(getClass(), "/com/apicatalog/jsonld/test/issue61-in.json");
-        final var context = JunitRunner.readMap(getClass(), "/com/apicatalog/jsonld/test/issue61-context.json");
+        Map<String, ?> document = JunitRunner.read(getClass(), "/com/apicatalog/jsonld/test/issue61-in.json");
+        Map<String, ?> context = JunitRunner.read(getClass(), "/com/apicatalog/jsonld/test/issue61-context.json");
 
         final var result = new LinkedHashSet<RdfQuad>();
 
@@ -103,7 +103,7 @@ class RemoteContextTest {
 
             assertNotNull(is);
 
-            final var expected = new LinkedHashSet<RdfQuad>();
+            var expected = new LinkedHashSet<RdfQuad>();
 
             try (var reader = new NQuadsReader(new InputStreamReader(is))) {
                 reader.read(new QuadSetProvider(expected));
@@ -123,7 +123,7 @@ class RemoteContextTest {
     void testRemoteContext()
             throws JsonLdException, IOException, NQuadsReaderException {
 
-        final var document = JunitRunner.readMap(getClass(), "/com/apicatalog/jsonld/test/issue63-in.json");
+        Map<String, ?> document = JunitRunner.read(getClass(), "/com/apicatalog/jsonld/test/issue63-in.json");
 
         final var result = new LinkedHashSet<RdfQuad>();
 
@@ -134,11 +134,11 @@ class RemoteContextTest {
 
         assertNotNull(result);
 
-        try (final InputStream is = getClass().getResourceAsStream("/com/apicatalog/jsonld/test/issue63-out.nq")) {
+        try (final var is = getClass().getResourceAsStream("/com/apicatalog/jsonld/test/issue63-out.nq")) {
 
             assertNotNull(is);
 
-            final var expected = new LinkedHashSet<RdfQuad>();
+            var expected = new LinkedHashSet<RdfQuad>();
 
             try (var reader = new NQuadsReader(new InputStreamReader(is))) {
                 reader.read(new QuadSetProvider(expected));
@@ -153,29 +153,25 @@ class RemoteContextTest {
     /**
      * @see <a href="https://github.com/filip26/titanium-json-ld/issues/62">Issue
      *      #62</a>
-     *
-     * @throws JsonLdException
-     * @throws TreeIOException
-     * @throws IOException
      */
     @Test
     @Disabled
     void testPerformance() throws JsonLdException, IOException {
 
-        final var document = JunitRunner.readMap(getClass(), "/com/apicatalog/jsonld/test/issue62-in.json");
+        Map<String, ?> document = JunitRunner.read(getClass(), "/com/apicatalog/jsonld/test/issue62-in.json");
         assertNotNull(document);
 
-        final var expected = JunitRunner.readMap(getClass(), "/com/apicatalog/jsonld/test/issue62-out.json");
+        Collection<?> expected = JunitRunner.read(getClass(), "/com/apicatalog/jsonld/test/issue62-out.json");
         assertNotNull(expected);
+
+        var loader = CacheLoader.create(TestComponents.HTTP_LOADER, 256);
 
         assertTimeout(ofMinutes(1), () -> {
 
             long start = System.nanoTime();
 
-            final var loader = CacheLoader.create(TestComponents.HTTP_LOADER, 256);
-
-            final var result = JsonLd.expand(
-                    (Map<String, ?>) document,
+            var result = JsonLd.expand(
+                    document,
                     Options.with(loader));
 
             System.out.println("Time elapsed: " + Duration.ofNanos(System.nanoTime() - start));

@@ -65,7 +65,7 @@ public final class FileLoader implements DocumentLoader {
      *
      * @param parser parser used to decode the file content
      */
-    public static final FileLoader create(Document.ContentReader parser) {
+    public static FileLoader create(Document.ContentReader parser) {
         return new FileLoader(Objects.requireNonNull(parser));
     }
 
@@ -83,7 +83,7 @@ public final class FileLoader implements DocumentLoader {
      * @throws LoaderException if the file cannot be accessed or parsed
      */
     @Override
-    public Document loadDocument(final URI uri, final Options options) throws LoaderException {
+    public Document loadDocument(URI uri, Options options) throws LoaderException {
 
         if (!"file".equalsIgnoreCase(uri.getScheme())) {
             throw new LoaderException(
@@ -117,13 +117,13 @@ public final class FileLoader implements DocumentLoader {
         }
     }
 
-    static final MediaType fromFileExtension(String name) {
+    static MediaType fromFileExtension(String name) {
         if (name == null || name.isBlank()) {
             return null;
         }
 
         final String lower = name.toLowerCase();
-        //TODO use map lookup
+        // TODO use map lookup
         return FILE_EXTENSIONS.entrySet().stream()
                 .filter(e -> lower.endsWith(e.getKey()))
                 .map(Map.Entry::getValue)

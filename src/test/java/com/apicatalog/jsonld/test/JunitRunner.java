@@ -26,7 +26,6 @@ import java.io.StringWriter;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashSet;
-import java.util.Map;
 import java.util.Set;
 
 import com.apicatalog.jsonld.Comparison;
@@ -413,9 +412,9 @@ public class JunitRunner {
     }
 
     @SuppressWarnings("unchecked")
-    public static final Map<String, ?> readMap(Class<?> base, final String name) throws JsonLdException, IOException {
+    public static final <T> T read(Class<?> base, final String name) throws JsonLdException, IOException {
         try (final var reader = new InputStreamReader(base.getResourceAsStream(name), StandardCharsets.UTF_8)) {
-            return (Map<String, ?>) TestComponents.read(MediaType.JSON, reader);
+            return (T) TestComponents.read(MediaType.JSON, reader);
         }
     }
 
