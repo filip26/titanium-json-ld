@@ -1,5 +1,5 @@
 /*
- * Copyright 2020 the original author or authors.
+ * Copyright 2020-2026 the original author or authors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -17,38 +17,37 @@ package com.apicatalog.jsonld.loader;
 
 import java.io.File;
 import java.io.IOException;
-import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.io.UncheckedIOException;
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.net.URL;
+import java.nio.charset.StandardCharsets;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 
 import com.apicatalog.jsonld.Document;
-import com.apicatalog.jsonld.JsonLdException;
-import com.apicatalog.jsonld.JsonLdException.ErrorCode;
-import com.apicatalog.tree.io.TreeIOException;
-import com.apicatalog.tree.io.TreeParser;
+import com.apicatalog.jsonld.loader.LoaderException.ErrorCode;
 
 public class ZipResourceLoader implements DocumentLoader {
 
-    private final TreeParser reader;
+    private final Document.ContentReader parser;
 
-    public ZipResourceLoader(TreeParser reader) {
-        this.reader = reader;
+    public ZipResourceLoader(Document.ContentReader parser) {
+        this.parser = parser;
     }
 
     @Override
-    public Document loadDocument(URI url, Options options) throws JsonLdException {
+    public Document loadDocument(URI uri, Options options) throws LoaderException {
 
-        if (!"zip".equals(url.getScheme())) {
-            throw new JsonLdException(ErrorCode.LOADING_DOCUMENT_FAILED);
+        if (!"zip".equals(uri.getScheme())) {
+            throw new LoaderException(ErrorCode.UNSUPPORTED_SCHEME, uri);
         }
 
-        URL zipFileUrl = getClass().getResource("/" + url.getAuthority());
+        URL zipFileUrl = getClass().getResource("/" + uri.getAuthority());
 
         if (zipFileUrl == null) {
-            throw new JsonLdException(ErrorCode.LOADING_DOCUMENT_FAILED);
+            return null;
         }
 
         File zipFile = null;
@@ -57,39 +56,39 @@ public class ZipResourceLoader implements DocumentLoader {
             zipFile = new File(zipFileUrl.toURI());
 
         } catch (URISyntaxException e) {
-            throw new JsonLdException(ErrorCode.LOADING_DOCUMENT_FAILED, e);
+            throw new LoaderException(ErrorCode.INVALID_URI, uri, e);
         }
 
         try (ZipFile zip = new ZipFile(zipFile)) {
 
-            ZipEntry zipEntry = zip.getEntry(url.getPath().substring(1));
+            ZipEntry zipEntry = zip.getEntry(uri.getPath().substring(1));
 
             if (zipEntry == null) {
                 return null;
             }
 
-            try (final InputStream is = zip.getInputStream(zipEntry)) {
+            try (final var is = new InputStreamReader(zip.getInputStream(zipEntry), StandardCharsets.UTF_8)) {
 
-                var node = reader.parse(is);
+                var node = parser.read(null, is);
 
-                return Document.of(node, url);
+                return new Document(uri, node, null, null, null);
             }
 
-        } catch (IOException | TreeIOException e) {
-            throw new JsonLdException(ErrorCode.LOADING_DOCUMENT_FAILED, e);
+        } catch (IOException | UncheckedIOException e) {
+            throw new LoaderException(uri, e);
         }
     }
 
-    public static byte[] fetchBytes(URI url) throws JsonLdException {
+    public static byte[] fetchBytes(URI uri) throws LoaderException {
 
-        if (!"zip".equals(url.getScheme())) {
-            throw new JsonLdException(ErrorCode.LOADING_DOCUMENT_FAILED, "url = %s".formatted(url));
+        if (!"zip".equals(uri.getScheme())) {
+            throw new LoaderException(ErrorCode.UNSUPPORTED_SCHEME, uri, "url = %s".formatted(uri));
         }
 
-        URL zipFileUrl = ZipResourceLoader.class.getResource("/" + url.getAuthority());
+        URL zipFileUrl = ZipResourceLoader.class.getResource("/" + uri.getAuthority());
 
         if (zipFileUrl == null) {
-            throw new JsonLdException(ErrorCode.LOADING_DOCUMENT_FAILED);
+            return null;
         }
 
         File zipFile = null;
@@ -98,24 +97,24 @@ public class ZipResourceLoader implements DocumentLoader {
             zipFile = new File(zipFileUrl.toURI());
 
         } catch (URISyntaxException e) {
-            throw new JsonLdException(ErrorCode.LOADING_DOCUMENT_FAILED, e);
+            throw new LoaderException(uri, e);
         }
 
-        try (ZipFile zip = new ZipFile(zipFile)) {
+        try (final var zip = new ZipFile(zipFile)) {
 
-            ZipEntry zipEntry = zip.getEntry(url.getPath().substring(1));
+            final var zipEntry = zip.getEntry(uri.getPath().substring(1));
 
             if (zipEntry == null) {
                 return null;
             }
 
-            try (InputStream is = zip.getInputStream(zipEntry)) {
+            try (final var is = zip.getInputStream(zipEntry)) {
 
                 return is.readAllBytes();
             }
 
-        } catch (IOException e) {
-            throw new JsonLdException(ErrorCode.LOADING_DOCUMENT_FAILED, e);
+        } catch (IOException | IllegalStateException e) {
+            throw new LoaderException(uri, e);
         }
     }
 }

@@ -1,5 +1,5 @@
 /*
- * Copyright 2020 the original author or authors.
+ * Copyright 2020-2026 the original author or authors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -33,7 +33,7 @@ class UriResolverTest {
         assertEquals(expected, UriResolver.resolve(URI.create(base), relative));
     }
 
-    static final Stream<Arguments> data() {
+    static Stream<Arguments> data() {
         return Stream.of(
             arguments("file:///a/bb/ccc/d;p?q,", "g", "file:///a/bb/ccc/g"),
             arguments("file:///a/bb/ccc/d;p?q,", "/g", "file:///g"),

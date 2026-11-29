@@ -1,4 +1,4 @@
-{
+[{
     "@id": "http://example.org/Thomas",
     "@type": [
         "http://example.org/Person"
@@ -14,4 +14,4 @@
             "@value": "Une description"
         }
     ]
-}
+}]

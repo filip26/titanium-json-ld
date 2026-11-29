@@ -1,5 +1,5 @@
 /*
- * Copyright 2020 the original author or authors.
+ * Copyright 2020-2026 the original author or authors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -23,10 +23,11 @@ import java.util.function.IntPredicate;
 import com.apicatalog.web.http.HttpAlphabet;
 
 /**
+ * Character-by-character parser for media type (MIME) strings and optional
+ * parameters per RFC 6838 and RFC 7231.
  *
  * @see <a href="https://tools.ietf.org/html/rfc6838#section-4.2">Media Type
  *      Specifications - </a>
- *
  */
 final class MediaTypeParser {
 
@@ -43,17 +44,30 @@ final class MediaTypeParser {
             || ch == '_' || ch == '.'
             || ch == '+';
 
+    /**
+     * Parser state machine states for scanning media type, subtype, and parameter
+     * syntax.
+     */
     private enum State {
         INIT, TYPE, SUBTYPE, PARAMS, PARAM_NAME, PARAM_VALUE,
         STRING_VALUE, LITERAL_VALUE, ESCAPE
     }
 
     private MediaTypeParser() {
+        // Prevents instantiation of this utility parser class.
     }
 
-    public static MediaType parse(String mediaTypeString) {
+    /**
+     * Parses a media type string (for example,
+     * {@code "application/ld+json; profile=\"...\""}) into a {@link MediaType}.
+     *
+     * @param lexicalValue raw media type string to parse
+     * @return parsed {@link MediaType}, or {@code null} if the input is malformed
+     *         or incomplete
+     */
+    public static MediaType parse(String lexicalValue) {
 
-        final var input = mediaTypeString.toCharArray();
+        final var input = lexicalValue.toCharArray();
         final var stringBuilder = new StringBuilder();
         final var params = new LinkedHashMap<String, List<String>>();
 
@@ -155,7 +169,8 @@ final class MediaTypeParser {
             case LITERAL_VALUE:
                 if (ch == ';') {
 
-                    params.computeIfAbsent(paramName, p -> new ArrayList<>()).add(String.valueOf(input, index, i - index).strip());
+                    params.computeIfAbsent(paramName, p -> new ArrayList<>())
+                            .add(String.valueOf(input, index, i - index).strip());
                     index = i + 1;
                     paramName = null;
                     state = State.PARAM_NAME;
@@ -201,7 +216,8 @@ final class MediaTypeParser {
 
         case LITERAL_VALUE:
             if (index < input.length) {
-                params.computeIfAbsent(paramName, p -> new ArrayList<>()).add(String.valueOf(input, index, input.length - index).strip());
+                params.computeIfAbsent(paramName, p -> new ArrayList<>())
+                        .add(String.valueOf(input, index, input.length - index).strip());
                 paramName = null;
             }
             break;

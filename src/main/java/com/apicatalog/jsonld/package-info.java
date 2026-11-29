@@ -22,7 +22,7 @@
  *     "name", "Alice"
  * );
  *
- * var options = Options.newOptions()
+ * var options = Options.create()
  *         .base("https://example.com/")
  *         .ordered(true);
  *

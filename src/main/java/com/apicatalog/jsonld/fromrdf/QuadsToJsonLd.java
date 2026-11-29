@@ -1,5 +1,5 @@
 /*
- * Copyright 2025 the original author or authors.
+ * Copyright 2020-2026 the original author or authors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -15,10 +15,12 @@
  */
 package com.apicatalog.jsonld.fromrdf;
 
-import java.io.ByteArrayInputStream;
+import java.io.Reader;
+import java.io.StringReader;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -32,14 +34,12 @@ import com.apicatalog.jsonld.JsonLdException.ErrorCode;
 import com.apicatalog.jsonld.Options;
 import com.apicatalog.jsonld.Options.RdfDirection;
 import com.apicatalog.jsonld.fromrdf.GraphMap.Reference;
-import com.apicatalog.jsonld.lang.BlankNode;
+import com.apicatalog.jsonld.lang.JsonLdAdapter;
 import com.apicatalog.jsonld.lang.Keywords;
 import com.apicatalog.jsonld.lang.Terms;
-import com.apicatalog.rdf.api.RdfConsumerException;
-import com.apicatalog.rdf.api.RdfQuadConsumer;
-import com.apicatalog.tree.io.TreeParser;
-import com.apicatalog.tree.io.java.NativeAdapter;
 import com.apicatalog.web.lang.LanguageTag;
+import com.apicatalog.web.media.MediaType;
+import com.apicatalog.web.uri.BlankNode;
 import com.apicatalog.web.uri.UriUtils;
 import com.apicatalog.web.uri.UriValidationPolicy;
 
@@ -68,10 +68,14 @@ import com.apicatalog.web.uri.UriValidationPolicy;
  * ingest a single RDF quad.</li>
  * </ul>
  * 
- * @see RdfQuadConsumer
  * @since 1.7.0
  */
-public class QuadsToJsonLd implements RdfQuadConsumer {
+public final class QuadsToJsonLd {
+
+    @FunctionalInterface
+    public interface JsonLiteralReader {
+        Object read(MediaType contentType, Reader reader);
+    }
 
     public static final Map<String, Function<String, Object>> DEFAULT_NATIVE_ADAPTERS = Map.of(
             Terms.XSD_STRING, s -> s,
@@ -86,17 +90,18 @@ public class QuadsToJsonLd implements RdfQuadConsumer {
     protected boolean ordered;
     protected RdfDirection rdfDirection;
     protected boolean useRdfType;
-    protected boolean useXsdDecimal;
+
     protected UriValidationPolicy uriValidation;
     protected Version processingMode;
 
-    protected TreeParser jsonParser;
+    protected JsonLiteralReader jsonReader;
     protected Map<String, Function<String, Object>> nativeTypes;
 
     // runtime
     protected GraphMap graphMap;
     protected Map<String, Map<String, Boolean>> compoundLiteralSubjects;
     protected Map<String, Reference> referenceOnce;
+    protected JsonLdException error;
 
     public QuadsToJsonLd() {
         this.graphMap = new GraphMap();
@@ -106,12 +111,12 @@ public class QuadsToJsonLd implements RdfQuadConsumer {
         // default values
         this.ordered = false;
         this.rdfDirection = null;
-        this.jsonParser = null;
+        this.jsonReader = null;
         this.nativeTypes = Map.of();
-        this.useXsdDecimal = false;
         this.useRdfType = false;
         this.uriValidation = Options.DEFAULT_URI_VALIDATION;
         this.processingMode = Version.V1_1;
+        this.error = null;
     }
 
     /**
@@ -183,8 +188,8 @@ public class QuadsToJsonLd implements RdfQuadConsumer {
         return this;
     }
 
-    public QuadsToJsonLd jsonParser(TreeParser jsonParser) {
-        this.jsonParser = jsonParser;
+    public QuadsToJsonLd jsonReader(JsonLiteralReader jsonReader) {
+        this.jsonReader = jsonReader;
         return this;
     }
 
@@ -229,10 +234,10 @@ public class QuadsToJsonLd implements RdfQuadConsumer {
             // 6.1.
             if (compoundLiteralSubjects.containsKey(graphName)) {
 
-                for (final String cl : compoundLiteralSubjects.get(graphName).keySet()) {
+                for (final var cl : compoundLiteralSubjects.get(graphName).keySet()) {
 
                     // 6.1.1.
-                    final Reference clEntry = referenceOnce.get(cl);
+                    final var clEntry = referenceOnce.get(cl);
 
                     if (clEntry == null) {
                         continue;
@@ -257,7 +262,7 @@ public class QuadsToJsonLd implements RdfQuadConsumer {
                                     clEntry.graphName(),
                                     clEntry.subject(),
                                     clEntry.property())
-                            .map(NativeAdapter::asCollection)
+                            .map(JsonLdAdapter::asCollection)
                             .orElse(List.of())) {
 
                         if (clReference == null || !(clReference instanceof Map)) {
@@ -267,7 +272,8 @@ public class QuadsToJsonLd implements RdfQuadConsumer {
                         @SuppressWarnings({ "unchecked" })
                         final var clReferenceObject = (Map<String, Object>) clReference;
 
-                        if (!clReferenceObject.containsKey(Keywords.ID) || !cl.equals(clReferenceObject.get(Keywords.ID))) {
+                        if (!clReferenceObject.containsKey(Keywords.ID)
+                                || !cl.equals(clReferenceObject.get(Keywords.ID))) {
                             continue;
                         }
 
@@ -329,7 +335,7 @@ public class QuadsToJsonLd implements RdfQuadConsumer {
                         .orElse(Map.of());
 
                 // 6.4.2.
-                final var list = new ArrayList<Object>();
+                final var list = new ArrayList<>();
                 final var listNodes = new ArrayList<String>();
 
                 String nodeId = ((String) node.get(Keywords.ID));
@@ -394,14 +400,19 @@ public class QuadsToJsonLd implements RdfQuadConsumer {
         // 7.
         final var result = new ArrayList<Object>();
 
-        final var subjects = ordered
-                ? graphMap.keys(Keywords.DEFAULT).stream().sorted().iterator()
-                : graphMap.keys(Keywords.DEFAULT).iterator();
+        final Collection<String> subjects;
+
+        if (ordered) {
+            var sorted = new ArrayList<>(graphMap.keys(Keywords.DEFAULT));
+            Collections.sort(sorted);
+            subjects = sorted;
+
+        } else {
+            subjects = graphMap.keys(Keywords.DEFAULT);
+        }
 
         // 8.
-        while (subjects.hasNext()) {
-
-            final var subject = subjects.next();
+        for (final var subject : subjects) {
 
             final var node = graphMap
                     .get(Keywords.DEFAULT, subject)
@@ -439,25 +450,16 @@ public class QuadsToJsonLd implements RdfQuadConsumer {
         return result;
     }
 
-    @Override
-    public RdfQuadConsumer quad(String subject, String predicate, String object, String datatype, String language, String direction, String graph) throws RdfConsumerException {
+    public void quad(
+            final String subject,
+            final String predicate,
+            final String object,
+            final String datatype,
+            final String language,
+            final String direction,
+            final String graph) {
 
-        final String graphName = graph == null ? Keywords.DEFAULT : graph;
-
-        if (direction != null || datatype != null && datatype.startsWith(Terms.RDF_I18N_BASE)) {
-
-            datatype = Terms.RDF_I18N_BASE;
-
-            if (language != null) {
-                datatype = datatype + language;
-                language = null;
-            }
-            if (direction != null) {
-                datatype = datatype + '_' + direction;
-                direction = null;
-            }
-
-        }
+        final var graphName = graph == null ? Keywords.DEFAULT : graph;
 
         // 5.3.
         if (!compoundLiteralSubjects.containsKey(graphName)) {
@@ -469,50 +471,52 @@ public class QuadsToJsonLd implements RdfQuadConsumer {
             graphMap.set(Keywords.DEFAULT, graphName, Keywords.ID, graphName);
         }
 
-        // 5.6.
-        final Map<String, Boolean> compoundMap = compoundLiteralSubjects.get(graphName);
-
         // 5.7.1.
         if (!graphMap.contains(graphName, subject)) {
             graphMap.set(graphName, subject, Keywords.ID, subject);
         }
 
         // 5.7.3.
-        if (RdfDirection.COMPOUND_LITERAL == rdfDirection
-                && Terms.RDF_DIRECTION.equals(predicate)) {
-
-            compoundMap.put(subject, Boolean.TRUE);
+        if (rdfDirection == RdfDirection.COMPOUND_LITERAL && Terms.RDF_DIRECTION.equals(predicate)) {
+            compoundLiteralSubjects.get(graphName).put(subject, Boolean.TRUE);
         }
 
-        // 5.7.4.
-        if (!RdfQuadConsumer.isLiteral(datatype, language, direction)
-                && !graphMap.contains(graphName, object)) {
+        final var isObjectResource = isObject(datatype, language, direction);
 
+        // 5.7.4.
+        if (isObjectResource && !graphMap.contains(graphName, object)) {
             graphMap.set(graphName, object, Keywords.ID, object);
         }
 
         // 5.7.5.
-        if (!useRdfType && Terms.RDF_TYPE.equals(predicate) && !RdfQuadConsumer.isLiteral(datatype, language, direction)) {
+        if (!useRdfType && isObjectResource && Terms.RDF_TYPE.equals(predicate)) {
 
             final var type = graphMap.get(graphName, subject, Keywords.TYPE);
 
             if (type.isPresent()) {
-
                 var types = new ArrayList<Object>((Collection<?>) type.get());
                 types.add(object);
 
                 graphMap.set(graphName, subject, Keywords.TYPE, types);
-
-            } else {
-
-                graphMap.set(graphName, subject, Keywords.TYPE, Set.of(object));
+                return;
             }
 
-            return this;
+            graphMap.set(graphName, subject, Keywords.TYPE, Set.of(object));
+            return;
         }
 
         // 5.7.6.
-        final var value = toObject(object, datatype, language, direction);
+        final Map<String, Object> value;
+
+        // 1.
+        if (isObjectResource) {
+            final var ref = new LinkedHashMap<String, Object>(1);
+            ref.put(Keywords.ID, object);
+            value = ref;
+
+        } else {
+            value = toObject(object, datatype, language, direction);
+        }
 
         final var predicateValue = graphMap.get(graphName, subject, predicate);
 
@@ -548,7 +552,7 @@ public class QuadsToJsonLd implements RdfQuadConsumer {
             referenceOnce.put(object, null);
 
             // 5.7.11.
-        } else if (RdfQuadConsumer.isBlank(object)) {
+        } else if (isBlank(object)) {
 
             referenceOnce.put(object, new Reference(
                     graphName,
@@ -557,125 +561,10 @@ public class QuadsToJsonLd implements RdfQuadConsumer {
                     value));
         }
 
-        return this;
     }
 
-    Map<String, Object> toObject(String object, String datatype, String langTag, String direction) throws RdfConsumerException {
-
-        // 1.
-        if (!RdfQuadConsumer.isLiteral(datatype, langTag, direction)) {
-            final var ref = new LinkedHashMap<String, Object>(1);
-            ref.put(Keywords.ID, object);
-            return ref;
-        }
-
-        // 2.2.
-        Object convertedValue = null;
-
-        // 2.4.
-        // avoid cases where the native types mapping does not know about the datatype,
-        // typically in cases where the datatype is rdf:langString
-        if (!nativeTypes.isEmpty() && nativeTypes.get(datatype) != null) {
-
-            if (datatype != null) {
-
-                final var convertor = nativeTypes.get(datatype);
-
-                if (convertor != null) {
-                    convertedValue = convertor.apply(object);
-                    if (convertedValue != null) {
-                        return Map.of(Keywords.VALUE, convertedValue);
-                    }
-                }
-
-                return Map.of(
-                        Keywords.VALUE, object,
-                        Keywords.TYPE, datatype);
-            }
-            return Map.of(
-                    Keywords.VALUE, object);
-        }
-
-        // 2.5.
-        if (jsonParser != null
-                && processingMode != Version.V1_0
-                && Terms.RDF_JSON.equals(datatype)) {
-
-            try {
-
-                convertedValue = jsonParser.parse(new ByteArrayInputStream(object.getBytes()));
-
-                if (convertedValue == null) {
-                    final var result = new HashMap<String, Object>(2);
-                    result.put(Keywords.TYPE, Keywords.JSON);
-                    result.put(Keywords.VALUE, null);
-                    return Map.copyOf(result);
-                }
-
-                return Map.of(
-                        Keywords.VALUE, convertedValue,
-                        Keywords.TYPE, Keywords.JSON);
-
-            } catch (Exception e) {
-                throw new RdfConsumerException(new JsonLdException(ErrorCode.INVALID_JSON_LITERAL, e));
-            }
-        }
-
-        final var result = new LinkedHashMap<String, Object>(5);
-
-        // 2.3.
-        String type = null;
-
-        // 2.6.
-        if (RdfDirection.I18N_DATATYPE == rdfDirection
-                && datatype != null
-                && datatype.startsWith(Terms.RDF_I18N_BASE)) {
-
-            convertedValue = object;
-
-            String dirLang = datatype.substring(Terms.RDF_I18N_BASE.length());
-
-            int directionIndex = dirLang.indexOf('_');
-
-            if (directionIndex > 1) {
-
-                result.put(Keywords.LANGUAGE, dirLang.substring(0, directionIndex));
-                result.put(Keywords.DIRECTION, dirLang.substring(directionIndex + 1));
-
-            } else if (directionIndex == 0) {
-
-                result.put(Keywords.DIRECTION, dirLang.substring(1));
-
-            } else if (directionIndex == -1) {
-
-                result.put(Keywords.LANGUAGE, dirLang);
-            }
-
-            // 2.7.
-        } else if (langTag != null) {
-
-            result.put(Keywords.LANGUAGE, langTag);
-
-            // 2.8.
-        } else if (datatype != null
-                && !Terms.XSD_STRING.equals(datatype)) {
-
-            type = datatype;
-        }
-
-        // 2.9.
-        result.put(Keywords.VALUE,
-                (convertedValue != null)
-                        ? convertedValue
-                        : object);
-
-        // 2.10.
-        if (type != null) {
-            result.put(Keywords.TYPE, type);
-        }
-
-        // 2.11.
-        return result;
+    public JsonLdException error() {
+        return error;
     }
 
     public static Boolean toBoolean(String value) {
@@ -724,7 +613,136 @@ public class QuadsToJsonLd implements RdfQuadConsumer {
         return null;
     }
 
-    static Object flatten(Object value, String key) {
+    private Map<String, Object> toObject(
+            final String object,
+            final String datatype,
+            final String language,
+            final String direction) {
+
+        // 2.2.
+        Object convertedValue = null;
+
+        // 2.4.
+        if (nativeTypes.containsKey(datatype)) {
+
+            if (datatype != null) {
+
+                final var convertor = nativeTypes.get(datatype);
+
+                if (convertor != null) {
+                    convertedValue = convertor.apply(object);
+
+                    if (convertedValue != null) {
+                        return Map.of(Keywords.VALUE, convertedValue);
+                    }
+                }
+
+                return Map.of(
+                        Keywords.VALUE, object,
+                        Keywords.TYPE, datatype);
+            }
+            return Map.of(Keywords.VALUE, object);
+        }
+
+        // 2.5.
+        if (jsonReader != null
+                && processingMode != Version.V1_0
+                && Terms.RDF_JSON.equals(datatype)) {
+
+            try {
+
+                convertedValue = jsonReader.read(MediaType.JSON, new StringReader(object));
+
+                if (convertedValue == null) {
+                    final var result = HashMap.<String, Object>newHashMap(2);
+                    result.put(Keywords.TYPE, Keywords.JSON);
+                    result.put(Keywords.VALUE, null);
+                    return result;
+                }
+
+                return Map.of(
+                        Keywords.VALUE, convertedValue,
+                        Keywords.TYPE, Keywords.JSON);
+
+            } catch (Exception e) {
+                this.error = new JsonLdException(ErrorCode.INVALID_JSON_LITERAL, e);
+                throw e;
+            }
+        }
+
+        String valueType = datatype;
+        String valueLanguage = language;
+        String valueDirection = direction;
+
+        // 2.6.
+        if (datatype != null && datatype.startsWith(Terms.RDF_I18N_BASE)) {
+
+            if (rdfDirection == RdfDirection.I18N_DATATYPE
+                    && datatype.length() == Terms.RDF_I18N_BASE.length()) {
+                valueType = null;
+
+            } else if (rdfDirection != RdfDirection.I18N_DATATYPE
+                    && datatype.length() == Terms.RDF_I18N_BASE.length()) {
+
+                if (language != null) {
+                    valueType = datatype + language;
+                    valueLanguage = null;
+                }
+                if (direction != null) {
+                    valueType = valueType + '_' + direction;
+                    valueDirection = null;
+                }
+
+            } else if (rdfDirection == RdfDirection.I18N_DATATYPE
+                    && datatype.length() > (Terms.RDF_I18N_BASE.length() + 1)) {
+
+                convertedValue = object;
+
+                final var dirLang = datatype.substring(Terms.RDF_I18N_BASE.length());
+
+                final var directionIndex = dirLang.indexOf('_');
+
+                if (directionIndex > 1) {
+                    valueLanguage = dirLang.substring(0, directionIndex);
+                    valueDirection = dirLang.substring(directionIndex + 1);
+                    valueType = Terms.RDF_I18N_BASE;
+
+                } else if (directionIndex == 0) {
+                    valueDirection = dirLang.substring(1);
+                    valueType = Terms.RDF_I18N_BASE;
+                }
+            }
+        }
+
+        final var result = HashMap.<String, Object>newHashMap(4);
+
+        // 2.7.
+        if (valueLanguage != null && !(Terms.RDF_DIR_LANG_STRING.equals(valueType) && "und".equals(language))) {
+            result.put(Keywords.LANGUAGE, valueLanguage);
+        }
+
+        if (valueDirection != null) {
+            result.put(Keywords.DIRECTION, valueDirection);
+        }
+
+        if (valueType != null
+                && !Terms.XSD_STRING.equals(valueType)
+                && !Terms.RDF_LANG_STRING.equals(valueType)
+                && !Terms.RDF_DIR_LANG_STRING.equals(valueType)) {
+            result.put(Keywords.TYPE, valueType);
+        }
+
+        // 2.9.
+        result.put(Keywords.VALUE,
+                (convertedValue != null)
+                        ? convertedValue
+                        : object);
+
+        // 2.11.
+        return result;
+    }
+
+    private static Object flatten(Object value, String key) {
 
         var result = value;
 
@@ -737,5 +755,21 @@ public class QuadsToJsonLd implements RdfQuadConsumer {
         }
 
         return result;
+    }
+
+    private static boolean isObject(String datatype, String language, String direction) {
+        return datatype == null && language == null && direction == null;
+    }
+
+    /**
+     * Checks whether the provided resource identifier represents a blank node. A
+     * blank node identifier must start with "<code>_:</code>".
+     *
+     * @param resource the resource identifier to check; may be {@code null}.
+     * @return {@code true} if the resource is a non-null blank node identifier;
+     *         otherwise {@code false}.
+     */
+    private static boolean isBlank(String resource) {
+        return resource != null && resource.startsWith("_:");
     }
 }

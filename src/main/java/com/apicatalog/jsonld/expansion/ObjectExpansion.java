@@ -1,5 +1,5 @@
 /*
- * Copyright 2020 the original author or authors.
+ * Copyright 2020-2026 the original author or authors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -15,7 +15,9 @@
  */
 package com.apicatalog.jsonld.expansion;
 
+import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -23,13 +25,12 @@ import java.util.Map;
 import com.apicatalog.jsonld.JsonLdException;
 import com.apicatalog.jsonld.JsonLdException.ErrorCode;
 import com.apicatalog.jsonld.context.Context;
+import com.apicatalog.jsonld.context.ContextBuilder;
 import com.apicatalog.jsonld.context.TermDefinition;
 import com.apicatalog.jsonld.expansion.Expansion.Params;
+import com.apicatalog.jsonld.lang.JsonLdAdapter;
 import com.apicatalog.jsonld.lang.Keywords;
-import com.apicatalog.jsonld.lang.LdAdapter;
 import com.apicatalog.jsonld.runtime.Execution.EventType;
-import com.apicatalog.tree.io.TreeAdapter;
-import com.apicatalog.tree.io.TreeIO;
 import com.apicatalog.web.uri.UriUtils;
 
 /**
@@ -42,60 +43,53 @@ import com.apicatalog.web.uri.UriUtils;
  */
 public final class ObjectExpansion {
 
-    private final Object element;
-    private final TreeAdapter adapter;
-    private final TreeIO propertyContext;
+    private final Map<String, ?> element;
+    private final TermDefinition propertyContext;
     private final Params params;
 
     private Context activeContext;
     private String term;
 
     public ObjectExpansion(
-            final TreeIO propertyContext,
-            final Object element,
-            final TreeAdapter adapter,
-            final Params params) {
+            TermDefinition propertyContext,
+            Map<String, ?> element,
+            Params params) {
 
         this.propertyContext = propertyContext;
         this.element = element;
-        this.adapter = adapter;
         this.params = params;
     }
 
     public Object expand(final Context context, final String property) throws JsonLdException {
 
         if (property != null || term != null) {
-            params.runtime().fire(EventType.BEGIN_MAP, term != null ? term : property);
+            params.runtime().fireEvent(EventType.BEGIN_MAP, term != null ? term : property);
         }
 
         activeContext = initPreviousContext(
                 context,
                 element,
-                adapter,
                 params);
 
         // 8. initialize property context
-        if (propertyContext != null) {
-            activeContext = activeContext
-                    .newContext(params.options().loader(), params.runtime())
+        if (propertyContext != null && propertyContext.hasLocalContext()) {
+            activeContext = ContextBuilder
+                    .create(params.options().loader(), params.runtime())
                     .overrideProtected(true)
-                    .build(
-                            propertyContext,
-                            activeContext
-                                    .findTerm(property)
-                                    .map(TermDefinition::getBaseUrl)
-                                    .orElse(null));
+                    .build(activeContext, propertyContext.localContext(), activeContext
+                            .findTerm(property)
+                            .map(TermDefinition::baseUrl)
+                            .orElse(null));
         }
 
         // 9. initialize local context
-        final var contextValue = adapter.property(Keywords.CONTEXT, element);
-
-        if (contextValue != null) {
-            activeContext = activeContext
-                    .newContext(params.options().loader(), params.runtime())
+        if (element.containsKey(Keywords.CONTEXT)) {
+            activeContext = ContextBuilder.create(params.options().loader(), params.runtime())
                     .useInline(params.options().useInlineContexts())
-                    .collectKeys(params.runtime()::contextKeys)
-                    .build(contextValue, adapter, params.baseUrl());
+                    .collectTerms(params.runtime().hasContextKeysCollector()
+                            ? params.runtime()::acceptContextKeys
+                            : null)
+                    .build(activeContext, element.get(Keywords.CONTEXT), params.baseUrl());
         }
 
         // 10.
@@ -113,12 +107,12 @@ public final class ObjectExpansion {
                 .result(result)
                 .typeContext(typeContext)
                 .nest(new LinkedHashMap<>())
-                .expand(activeContext, element, adapter, property, term);
+                .expand(activeContext, element, property, term);
 
         final var normalized = normalize(result, property, params);
 
         if (property != null || term != null) {
-            params.runtime().fire(EventType.END_MAP, term != null ? term : property);
+            params.runtime().fireEvent(EventType.END_MAP, term != null ? term : property);
         }
 
         return normalized;
@@ -147,8 +141,7 @@ public final class ObjectExpansion {
 
     private static Context initPreviousContext(
             final Context context,
-            final Object element,
-            final TreeAdapter adapter,
+            final Map<String, ?> element,
             final Params params) throws JsonLdException {
 
         // 7. If active context has a previous context, the active context is not
@@ -156,22 +149,18 @@ public final class ObjectExpansion {
         // If from map is undefined or false, and element does not contain an entry
         // expanding to @value,
         // and element does not consist of a single entry expanding to @id (where
-        // entries are IRI expanded),
+        // entries are URI expanded),
         // set active context to previous context from active context,
         // as the scope of a term-scoped context does not apply when processing new node
         // objects.
-        if (context.getPreviousContext() != null && !params.fromMap()) {
+        if (context.previousContext() != null && !params.fromMap()) {
 
             boolean revert = true;
 
-            final var it = adapter.keyStream(element)
-                    .map(adapter::asString)
-                    .sorted()
-                    .iterator();
+            final var keys = new ArrayList<>(element.keySet());
+            Collections.sort(keys);
 
-            while (it.hasNext()) {
-
-                final var key = it.next();
+            for (var key : keys) {
 
                 final var expandedKey = UriExpansion
                         .with(
@@ -182,14 +171,14 @@ public final class ObjectExpansion {
                         .expand(key);
 
                 if (Keywords.VALUE.equals(expandedKey)
-                        || (Keywords.ID.equals(expandedKey) && (adapter.isSingleEntry(element)))) {
+                        || (Keywords.ID.equals(expandedKey) && (element.size() == 1))) {
                     revert = false;
                     break;
                 }
             }
 
             if (revert) {
-                return context.getPreviousContext();
+                return context.previousContext();
             }
         }
         return context;
@@ -199,16 +188,11 @@ public final class ObjectExpansion {
 
         String typeKey = null;
 
-        final var typeKeys = adapter
-                .keyStream(element)
-                .map(adapter::asString)
-                .sorted()
-                .iterator();
+        final var typeKeys = new ArrayList<>(element.keySet());
+        Collections.sort(typeKeys);
 
         // 11.
-        while (typeKeys.hasNext()) {
-
-            final var key = typeKeys.next();
+        for (var key : typeKeys) {
 
             var expandedKey = UriExpansion
                     .with(
@@ -224,33 +208,46 @@ public final class ObjectExpansion {
                     typeKey = key;
                 }
 
-                params.runtime().fire(EventType.TYPE_KEY, key, Keywords.TYPE);
+                if (!Keywords.TYPE.equals(key)) {
+//                    params.runtime().fire(EventType.TYPE_KEY, key, Keywords.TYPE);
+                }
 
                 // 11.2
-                var terms = adapter.asStream(adapter.property(key, element))
-                        .filter(adapter::isString)
-                        .map(adapter::stringValue)
-                        .sorted()
-                        .iterator();
+                var typeValue = element.get(key);
 
-                while (terms.hasNext()) {
+                final List<String> terms;
 
-                    final var term = terms.next();
+                if (typeValue instanceof Collection<?> typeSet) {
+                    
+                    @SuppressWarnings("unchecked")
+                    var typeStringSet = (Collection<String>) typeSet;
+                    
+                    terms = new ArrayList<>(typeStringSet);
+                    Collections.sort(terms);
 
-                    final var localContext = typeContext
+                } else if (typeValue instanceof String typeString) {
+                    terms = List.of(typeString);
+
+                } else {
+                    terms = List.<String>of();
+                }
+
+                for (var term : terms) {
+
+                    final var termDefinition = typeContext
                             .findTerm(term)
-                            .map(TermDefinition::getLocalContext);
+                            .orElse(null);
 
-                    if (localContext.isPresent()) {
-
-                        activeContext = activeContext
-                                .newContext(params.options().loader(), params.runtime())
+                    if (termDefinition != null && termDefinition.hasLocalContext()) {
+                        activeContext = ContextBuilder.create(
+                                params.options().loader(), params.runtime())
                                 .propagate(false)
-                                .collectKeys(params.runtime()::contextKeys)
-                                .build(localContext.get(),
-                                        activeContext.findTerm(term)
-                                                .map(TermDefinition::getBaseUrl)
-                                                .orElse(null));
+                                .collectTerms(params.runtime().hasContextKeysCollector()
+                                        ? params.runtime()::acceptContextKeys
+                                        : null)
+                                .build(activeContext, termDefinition.localContext(), activeContext.findTerm(term)
+                                        .map(TermDefinition::baseUrl)
+                                        .orElse(null));
                     }
                 }
             }
@@ -265,29 +262,27 @@ public final class ObjectExpansion {
         // element
         // expanding to @type (if any), ordering entries lexicographically by key. Both
         // the key and
-        // value of the matched entry are IRI expanded.
+        // value of the matched entry are URI expanded.
         if (typeKey != null) {
 
-            final var type = adapter.property(typeKey, element);
+            final var typeValue = element.get(typeKey);
 
-            if (adapter.isCollection(type)) {
+            if (typeValue instanceof Collection<?> col) {
 
-                final var lastValue = adapter.elementStream(type)
-                        .filter(adapter::isString)
-                        .map(adapter::stringValue)
-                        .sorted()
-                        .reduce((first, second) -> second);
+                if (!col.isEmpty()) {
+                    @SuppressWarnings("unchecked")
+                    final var values = new ArrayList<>((Collection<String>) col);
+                    Collections.sort(values);
 
-                if (lastValue.isPresent()) {
                     return UriExpansion.with(activeContext, params.options().loader(), params.runtime())
                             .vocab(true)
-                            .expand(lastValue.get());
+                            .expand(values.getLast());
                 }
 
-            } else if (adapter.isString(type)) {
+            } else if (typeValue instanceof String type) {
                 return UriExpansion.with(activeContext, params.options().loader(), params.runtime())
                         .vocab(true)
-                        .expand(adapter.stringValue(type));
+                        .expand(type);
             }
         }
 
@@ -300,13 +295,13 @@ public final class ObjectExpansion {
             final boolean frameExpansion) throws JsonLdException {
 
         // 15.1.
-        if (LdAdapter.isNotValueNode(result)) {
+        if (JsonLdAdapter.isNotValueNode(result)) {
             throw new JsonLdException(ErrorCode.INVALID_VALUE_OBJECT);
         }
 
         if ((result.containsKey(Keywords.DIRECTION) || result.containsKey(Keywords.LANGUAGE))
                 && result.containsKey(Keywords.TYPE)) {
-            throw new JsonLdException(ErrorCode.INVALID_VALUE_OBJECT, "Invalid value object=" + result );
+            throw new JsonLdException(ErrorCode.INVALID_VALUE_OBJECT, "Invalid value object=" + result);
         }
 
         // 15.2.
@@ -386,13 +381,13 @@ public final class ObjectExpansion {
                 && ((activeProperty == null || activeProperty.isBlank())
                         || Keywords.GRAPH.equals(activeProperty)
                         || Keywords.INCLUDED.equals(activeProperty)
-                        || !LdAdapter.isAnnotation(result.get(Keywords.ANNOTATION)))) {
+                        || !JsonLdAdapter.isAnnotation(result.get(Keywords.ANNOTATION)))) {
             throw new JsonLdException(ErrorCode.INVALID_ANNOTATION);
         }
 
         // 18.
         if (result.size() == 1 && result.containsKey(Keywords.LANGUAGE)) {
-            params.runtime().fire(EventType.DROPPED_NODE, term);
+            params.runtime().fireEvent(EventType.DROPPED_NODE, term);
             return null;
         }
 
@@ -404,7 +399,7 @@ public final class ObjectExpansion {
             if (!frameExpansion && result.isEmpty()
                     || result.containsKey(Keywords.VALUE)
                     || result.containsKey(Keywords.LIST)) {
-                params.runtime().fire(EventType.DROPPED_NODE, term);
+                params.runtime().fireEvent(EventType.DROPPED_NODE, term);
                 return null;
             }
 
@@ -412,7 +407,7 @@ public final class ObjectExpansion {
             // the frameExpansion flag is set, a map containing only the @id entry is
             // retained.
             if (!frameExpansion && result.size() == 1 && result.containsKey(Keywords.ID)) {
-                params.runtime().fire(EventType.DROPPED_NODE, term);
+                params.runtime().fireEvent(EventType.DROPPED_NODE, term);
                 return null;
             }
 

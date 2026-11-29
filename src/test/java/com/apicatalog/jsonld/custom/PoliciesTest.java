@@ -1,5 +1,5 @@
 /*
- * Copyright 2025 the original author or authors.
+ * Copyright 2020-2026 the original author or authors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -25,10 +25,8 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import com.apicatalog.jsonld.Document;
-import com.apicatalog.jsonld.JakartaTestSuite;
 import com.apicatalog.jsonld.JsonLdException;
-import com.apicatalog.jsonld.loader.ClasspathLoader;
-import com.apicatalog.jsonld.loader.DocumentLoader;
+import com.apicatalog.jsonld.TestComponents;
 import com.apicatalog.jsonld.loader.StaticLoader;
 import com.apicatalog.jsonld.processor.Expander;
 import com.apicatalog.jsonld.runtime.Execution;
@@ -40,45 +38,41 @@ import com.apicatalog.web.media.MediaType;
 
 class PoliciesTest {
 
-    static ClasspathLoader LOADER = ClasspathLoader
-            .newBuilder()
-            .defaultParser(JakartaTestSuite.PARSER)
-            .build();
-
-    static final DocumentLoader UTOPIA_LOADER = StaticLoader.newBuilder()
-            .parser(MediaType.JSON_LD, JakartaTestSuite.PARSER)
-            .classpath("https://www.w3.org/ns/credentials/v2", "/com/apicatalog/jsonld/loader/credentials-v2.jsonld")
-            .classpath("https://w3id.org/vc-barcodes/v1", "/com/apicatalog/jsonld/loader/vc-barcodes-v1.jsonld")
-            .classpath("https://w3id.org/utopia/v2", "/com/apicatalog/jsonld/loader/utopia-v2-context.jsonld")
-            .fallback(LOADER)
-            .build();
+//    static final DocumentLoader UTOPIA_LOADER = StaticLoader.newBuilder()
+//            .reader(MediaType.JSON_LD, SuiteConfig::read)
+//            .classpath("https://www.w3.org/ns/credentials/v2", "/com/apicatalog/jsonld/loader/credentials-v2.jsonld")
+//            .classpath("https://w3id.org/vc-barcodes/v1", "/com/apicatalog/jsonld/loader/vc-barcodes-v1.jsonld")
+//            .classpath("https://w3id.org/utopia/v2", "/com/apicatalog/jsonld/loader/utopia-v2-context.jsonld")
+//            .fallback(LOADER)
+//            .build();
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("data")
-    void testPolicy(TestCase testCase) {
+    void testExpandPolicy(TestCase testCase) {
 
         final var termMap = new LinkedHashMap<String, Object>();
 
         var termMapper = new TermMapCollector(termMap::put);
         try {
-            var options = testCase.getOptions();
+            var options = testCase.options();
 
-            options.loader(StaticLoader.newBuilder()
-                    .parser(MediaType.JSON_LD, JakartaTestSuite.PARSER)
-                    .classpath("https://www.w3.org/ns/credentials/v2", "/com/apicatalog/jsonld/loader/credentials-v2.jsonld")
+            options.loader(StaticLoader.builder()
+                    .reader(MediaType.JSON_LD, TestComponents::read)
+                    .classpath("https://www.w3.org/ns/credentials/v2",
+                            "/com/apicatalog/jsonld/loader/credentials-v2.jsonld")
                     .classpath("https://w3id.org/vc-barcodes/v1", "/com/apicatalog/jsonld/loader/vc-barcodes-v1.jsonld")
                     .classpath("https://w3id.org/utopia/v2", "/com/apicatalog/jsonld/loader/utopia-v2-context.jsonld")
                     .fallback(options.loader())
                     .build());
 
             Expander.expand(
-                    Document.load(testCase.input, options.loader()),
+                    Document.load(testCase.input, options),
                     options,
-                    Execution.of(options, termMapper));
+                    Execution.of(options).addEventConsumer(termMapper));
 
             if (testCase.expectErrorCode != null) {
                 JunitRunner.write(testCase, null, null, null);
-                fail("Expected error " + testCase.expectErrorCode);                
+                fail("Expected error " + testCase.expectErrorCode);
             }
 
         } catch (JsonLdException e) {
@@ -102,7 +96,7 @@ class PoliciesTest {
                 .load(
                         "classpath:/com/apicatalog/jsonld/",
                         "policy-manifest.jsonld",
-                        LOADER)
+                        TestComponents.CLASSPATH_LOADER)
                 .stream()
                 .filter(TestCase.IS_NOT_V1_0); // skip specVersion == 1.0
     }

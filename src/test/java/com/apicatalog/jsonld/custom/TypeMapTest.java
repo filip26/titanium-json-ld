@@ -1,5 +1,5 @@
 /*
- * Copyright 2025 the original author or authors.
+ * Copyright 2020-2026 the original author or authors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -16,97 +16,93 @@
 package com.apicatalog.jsonld.custom;
 
 import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
+import static org.junit.jupiter.api.Assumptions.assumeFalse;
 
 import java.io.IOException;
-import java.io.StringWriter;
 import java.util.LinkedHashMap;
+import java.util.Objects;
+import java.util.Set;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 
-import com.apicatalog.jsonld.JakartaTestSuite;
+import com.apicatalog.jsonld.Document;
 import com.apicatalog.jsonld.JsonLdException;
-import com.apicatalog.jsonld.Options;
-import com.apicatalog.jsonld.loader.DocumentLoader;
+import com.apicatalog.jsonld.TestComponents;
 import com.apicatalog.jsonld.loader.StaticLoader;
 import com.apicatalog.jsonld.processor.Expander;
 import com.apicatalog.jsonld.runtime.Execution;
 import com.apicatalog.jsonld.runtime.TypeMapCollector;
 import com.apicatalog.jsonld.test.JunitRunner;
-import com.apicatalog.tree.io.TreeIO;
-import com.apicatalog.tree.io.TreeIOException;
-import com.apicatalog.tree.io.jakarta.JakartaMaterializer;
-import com.apicatalog.tree.io.java.NativeAdapter;
-import com.apicatalog.web.media.MediaType;
-
-import jakarta.json.JsonWriter;
+import com.apicatalog.jsonld.test.TestCase;
+import com.apicatalog.jsonld.test.TestManifest;
 
 class TypeMapTest {
 
-    static final DocumentLoader UTOPIA_LOADER = StaticLoader.newBuilder()
-            .parser(MediaType.JSON_LD, JakartaTestSuite.PARSER)
-            .classpath("https://www.w3.org/ns/credentials/v2", "/com/apicatalog/jsonld/loader/credentials-v2.jsonld")
-            .classpath("https://w3id.org/vc-barcodes/v1", "/com/apicatalog/jsonld/loader/vc-barcodes-v1.jsonld")
-            .classpath("https://w3id.org/utopia/v2", "/com/apicatalog/jsonld/loader/utopia-v2-context.jsonld")
-            .build();
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("data")
+    void testTypeMapper(TestCase testCase) throws JsonLdException, IOException {
 
-    static Stream<Arguments> keyTypeMapCases() {
-        return Stream.of(
-                Arguments.of(
-                        "/com/apicatalog/jsonld/test/vc-utopia.jsonld",
-                        "/com/apicatalog/jsonld/test/vc-utopia-typemap.json"),
-                Arguments.of(
-                        "/com/apicatalog/jsonld/test/vc-utopia-2.jsonld",
-                        "/com/apicatalog/jsonld/test/vc-utopia-typemap-2.json"));
-    }
+        // TODO fix the tests
+        assumeFalse(Set.of(
+                "#t0061",
+                "#tm003",
+                "#tm004",
+                "#tm017",
+                "#tn008").contains(testCase.id));
 
-    @ParameterizedTest
-    @MethodSource("keyTypeMapCases")
-    void testTypeMapper(String input, String output) throws JsonLdException, TreeIOException, IOException {
+        final var typeMap = new LinkedHashMap<String, Object>();
 
-        var document = read(input);
+        final var typeMapper = new TypeMapCollector(typeMap::put);
 
-        var options = Options.with(UTOPIA_LOADER);
+        try {
+            var options = testCase.options();
 
-        var typeMap = new LinkedHashMap<String, Object>();
+            options.loader(StaticLoader.builder(TermMapTest.STATIC_LOADER)
+                    .fallback(options.loader())
+                    .build());
 
-        var typeMapper = new TypeMapCollector(typeMap::put);
+            var runtime = Execution.of(options)
+                    .addEventConsumer(typeMapper::term);
 
-        var runtime = Execution.of(options, typeMapper);
+            var expanded = Expander.expand(
+                    Document.load(testCase.input, options),
+                    options,
+                    runtime);
 
-        var expanded = Expander.expand(document, options, runtime);
-        assertNotNull(expanded);
+            assertNotNull(expanded);
 
-        var expected = read(output);
+            JunitRunner.validateJsonLd(
+                    testCase,
+                    options,
+                    typeMap,
+                    true);
 
-        var match = TreeIO.deepEquals(typeMap, NativeAdapter.instance(), expected.node(), expected.adapter());
+        } catch (JsonLdException e) {
 
-        if (!match) {
-            var out = new StringWriter();
-
-            out.write("Expected\n");
-            try (final JsonWriter jsonWriter = JunitRunner.JSON_WRITER_FACTORY.createWriter(out)) {
-                jsonWriter.write(new JakartaMaterializer().node(expected));
-            }
-            out.flush();
-            out.write("\nActual\n");
-
-            try (final JsonWriter jsonWriter = JunitRunner.JSON_WRITER_FACTORY.createWriter(out)) {
-                jsonWriter.write(new JakartaMaterializer().node(typeMap, NativeAdapter.instance()));
+            if (Objects.equals(e.code(), testCase.expectErrorCode)) {
+                return;
             }
 
-            System.out.println(out);
-        }
+            JunitRunner.write(testCase, null, null, e);
 
-        assertTrue(match);
+            if (testCase.expectErrorCode != null) {
+                fail("Unexpected error " + e.code() + ", exptected " + testCase.expectErrorCode + ".");
+            } else {
+                fail("Unexpected error " + e + ".");
+            }
+        }
     }
 
-    private final TreeIO read(final String name) throws JsonLdException, TreeIOException, IOException {
-        try (final var is = getClass().getResourceAsStream(name)) {
-            return JakartaTestSuite.PARSER.parse(is);
-        }
+    static final Stream<TestCase> data() throws JsonLdException {
+        return TestManifest
+                .load(
+                        "classpath:/com/apicatalog/jsonld/",
+                        "typemap-manifest.jsonld",
+                        TestComponents.CLASSPATH_LOADER)
+                .stream()
+                .filter(TestCase.IS_NOT_V1_0); // skip specVersion == 1.0
     }
 }

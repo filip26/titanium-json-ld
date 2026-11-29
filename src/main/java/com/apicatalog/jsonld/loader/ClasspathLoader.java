@@ -1,5 +1,5 @@
 /*
- * Copyright 2020 the original author or authors.
+ * Copyright 2020-2026 the original author or authors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -16,16 +16,14 @@
 package com.apicatalog.jsonld.loader;
 
 import java.io.IOException;
+import java.io.InputStreamReader;
+import java.io.UncheckedIOException;
 import java.net.URI;
-import java.util.HashMap;
-import java.util.Map;
+import java.nio.charset.StandardCharsets;
+import java.util.Objects;
 
 import com.apicatalog.jsonld.Document;
-import com.apicatalog.jsonld.JsonLdException;
-import com.apicatalog.jsonld.JsonLdException.ErrorCode;
-import com.apicatalog.tree.io.TreeIOException;
-import com.apicatalog.tree.io.TreeParser;
-import com.apicatalog.web.media.MediaType;
+import com.apicatalog.jsonld.loader.LoaderException.ErrorCode;
 
 /**
  * A {@link DocumentLoader} that retrieves JSON-LD documents from the
@@ -46,29 +44,38 @@ import com.apicatalog.web.media.MediaType;
  */
 public final class ClasspathLoader implements DocumentLoader {
 
-    private final Map<MediaType, TreeParser> parsers;
-    private final TreeParser defaultParser;
+    private final Document.ContentReader contentParser;
     private final Class<?> baseClass;
 
     /**
-     * Creates a new loader that parses classpath resources using the given reader.
+     * Creates a new loader that parses classpath resources using the given content
+     * parser.
      *
-     * @param parsers       the {@link TreeParser} used to parse the loaded resource
-     *                      (must not be {@code null})
-     * @param defaultParser
+     * @param contentParser the {@link Document.ContentReader} used to parse the
+     *                      loaded resource (must not be {@code null})
      * @param base          the class from which relative classpaths are resolved
      */
     private ClasspathLoader(
-            final Map<MediaType, TreeParser> parsers,
-            final TreeParser defaultParser,
+            final Document.ContentReader contentParser,
             final Class<?> base) {
-        this.parsers = parsers;
-        this.defaultParser = defaultParser;
+        this.contentParser = contentParser;
         this.baseClass = base;
     }
-    
-    public static Builder newBuilder() {
-        return new Builder();
+
+    /**
+     * Creates a new loader that parses classpath resources using the given content
+     * parser.
+     *
+     * @param contentParser the {@link Document.ContentReader} used to parse the
+     *                      loaded resource (must not be {@code null})
+     * @param base          the class from which relative classpaths are resolved
+     */
+    public static ClasspathLoader create(
+            Document.ContentReader contentParser,
+            Class<?> base) {
+        return new ClasspathLoader(
+                Objects.requireNonNull(contentParser),
+                Objects.requireNonNull(base));
     }
 
     /**
@@ -77,88 +84,55 @@ public final class ClasspathLoader implements DocumentLoader {
      * <p>
      * The supplied URI must use the {@code classpath:} scheme and refer to a
      * readable resource. If the resource cannot be found or read, a
-     * {@link JsonLdException} is thrown.
+     * {@link LoaderException} is thrown.
      * </p>
      *
-     * @param url     the {@code classpath:} URI of the resource to load
+     * @param uri     the {@code classpath:} URI of the resource to load
      * @param options ignored in this implementation
      * @return a {@link Document} representing the loaded resource
-     * @throws JsonLdException if the scheme is unsupported or the resource cannot
+     * @throws LoaderException if the scheme is unsupported or the resource cannot
      *                         be loaded
      */
     @Override
-    public Document loadDocument(URI url, Options options) throws JsonLdException {
+    public Document loadDocument(URI uri, Options options) throws LoaderException {
 
-        if (!"classpath".equalsIgnoreCase(url.getScheme())) {
-            throw new JsonLdException(
-                    ErrorCode.LOADING_DOCUMENT_FAILED,
-                    "Unsupported URL scheme [" + url.getScheme() + "]. Only classpath: scheme is accepted, url=" + url);
+        if (!"classpath".equalsIgnoreCase(uri.getScheme())) {
+            throw new LoaderException(
+                    ErrorCode.UNSUPPORTED_SCHEME,
+                    uri,
+                    "Unsupported URL scheme [" + uri.getScheme() + "]. Only classpath: scheme is accepted, url=" + uri);
         }
 
-        final var path = url.getPath() != null
-                ? url.getPath()
-                : url.getSchemeSpecificPart();
+        final var path = uri.getPath() != null
+                ? uri.getPath()
+                : uri.getSchemeSpecificPart();
 
         final var contentType = FileLoader.fromFileExtension(path); // detect media type
-        
-        final var parser = parsers.getOrDefault(contentType, defaultParser);
-        
-        if (parser == null) {
-            throw new JsonLdException(
-                    ErrorCode.LOADING_DOCUMENT_FAILED,
-                    "Cannot parse content-type=" + contentType + ", uri=" + url + ", base=" + baseClass.getPackageName());            
-        }
 
-        try (final var is = baseClass.getResourceAsStream(path)) {
+//        if (parser == null) {
+//            throw new LoaderException(
+//                    ErrorCode.UNSUPPORTED_CONTENT_TYPE,
+//                    uri,
+//                    "Cannot parse content-type=" + contentType + ", uri=" + uri + ", base="
+//                            + baseClass.getPackageName());
+//        }
 
-            var node = parser.parse(is);
+        try (var reader = new InputStreamReader(baseClass.getResourceAsStream(path), StandardCharsets.UTF_8)) {
 
-            return Document.of(
+            var node = contentParser.read(contentType, reader);
+
+            return new Document(
+                    uri,
                     node,
                     contentType,
-                    url);
+                    null,
+                    null);
 
-        } catch (TreeIOException | IOException e) {
-            throw new JsonLdException(
-                    ErrorCode.LOADING_DOCUMENT_FAILED,
-                    "Document loader failed for uri=" + url + ", base=" + baseClass.getPackageName(),
+        } catch (IOException | UncheckedIOException e) {
+            throw new LoaderException(
+                    uri,
+                    "Document loader failed for uri=" + uri + ", base=" + baseClass.getPackageName(),
                     e);
-        }
-    }
-
-    public static final class Builder {
-
-        private final Map<MediaType, TreeParser> parsers;
-        private TreeParser defaultParser;
-        private Class<?> baseClass;
-
-        Builder() {
-            this.parsers = new HashMap<>();
-            this.defaultParser = null;
-            this.baseClass = ClasspathLoader.class;
-        }
-
-        public Builder parser(MediaType contentType, TreeParser parser) {
-            this.parsers.put(contentType, parser);
-            return this;
-        }
-        
-        public Builder defaultParser(TreeParser parser) {
-            this.defaultParser = parser;
-            return this;
-        }
-
-        public Builder base(Class<?> baseClass) {
-            this.baseClass = baseClass;
-            return this;
-        }
-
-        /** Builds an immutable {@link ClasspathLoader} instance. */
-        public ClasspathLoader build() {
-            return new ClasspathLoader(
-                    Map.copyOf(parsers),
-                    defaultParser,
-                    baseClass);
         }
     }
 }

@@ -1,5 +1,5 @@
 /*
- * Copyright 2020 the original author or authors.
+ * Copyright 2020-2026 the original author or authors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -25,16 +25,41 @@ import com.apicatalog.jsonld.Document;
 import com.apicatalog.jsonld.JsonLdException;
 import com.apicatalog.jsonld.JsonLdException.ErrorCode;
 import com.apicatalog.jsonld.Options;
-import com.apicatalog.jsonld.lang.Embed;
+import com.apicatalog.jsonld.lang.JsonLdAdapter;
 import com.apicatalog.jsonld.lang.Keywords;
-import com.apicatalog.jsonld.lang.LdAdapter;
 import com.apicatalog.jsonld.processor.Expander;
 import com.apicatalog.jsonld.runtime.Execution;
-import com.apicatalog.tree.io.TreeIO;
 import com.apicatalog.web.uri.UriUtils;
 import com.apicatalog.web.uri.UriValidationPolicy;
 
 public final class Frame {
+
+    /**
+     *
+     * @see <a href=
+     *      "https://www.w3.org/TR/json-ld11-framing/#dom-jsonldembed">JsonLdEmbed</a>
+     *
+     */
+    public enum Embed {
+
+        /**
+         * Always embed node objects as property values, unless this would cause a
+         * circular reference.
+         */
+        ALWAYS,
+
+        /**
+         * Always use a node reference when serializing matching values.
+         */
+        NEVER,
+
+        /**
+         * Only a single value within a given node object should be embedded, other
+         * values of other properties use a node reference. This is the default value if
+         * neither @embed nor object embed flag is specified.
+         */
+        ONCE
+    }
 
     public static final Frame EMPTY = new Frame(Map.of(), Set.of());
 
@@ -46,12 +71,12 @@ public final class Frame {
         this.frameGraphs = frameGraphs;
     }
 
-    public static final Frame of(
+    public static final Frame create(
             final Document frame,
             final Options options,
             final Execution runtime) throws JsonLdException {
 
-        return of(
+        return create(
                 Expander.expandFrame(
                         frame,
                         Options.copyOf(options).ordered(false),
@@ -59,12 +84,12 @@ public final class Frame {
                 keysOf(frame.content()));
     }
 
-    public static final Frame of(
-            final TreeIO frame,
+    public static final Frame create(
+            final Object frame,
             final Options options,
             final Execution runtime) throws JsonLdException {
 
-        return of(
+        return create(
                 Expander.expandFrame(
                         frame,
                         Expander.context(
@@ -84,11 +109,11 @@ public final class Frame {
                 : options.base();
     }
 
-    static final Frame of(final Object expanded) throws JsonLdException {
-        return of(expanded, List.of());
+    static final Frame create(final Object expanded) throws JsonLdException {
+        return create(expanded, List.of());
     }
 
-    static final Frame of(final Object expanded, Collection<String> frameGraphs) throws JsonLdException {
+    static final Frame create(final Object expanded, Collection<String> frameGraphs) throws JsonLdException {
 
         final Map<String, Object> frameMap;
 
@@ -102,7 +127,8 @@ public final class Frame {
                 frameMap = typedMap;
 
             } else {
-                throw new JsonLdException(ErrorCode.INVALID_FRAME, "Frame is not JSON object nor an array containing JSON object [" + expanded + "]");
+                throw new JsonLdException(ErrorCode.INVALID_FRAME,
+                        "Frame is not JSON object nor an array containing JSON object [" + expanded + "]");
             }
 
         } else if ((expanded instanceof Map map)) {
@@ -120,12 +146,14 @@ public final class Frame {
 
         // 1.2.
         if (frameMap.containsKey(Keywords.ID) && !validateFrameId(frameMap)) {
-            throw new JsonLdException(ErrorCode.INVALID_FRAME, "Frame @id value is not valid [@id = " + frameMap.get(Keywords.ID) + "].");
+            throw new JsonLdException(ErrorCode.INVALID_FRAME,
+                    "Frame @id value is not valid [@id = " + frameMap.get(Keywords.ID) + "].");
         }
 
         // 1.3.
         if (frameMap.containsKey(Keywords.TYPE) && !validateFrameType(frameMap)) {
-            throw new JsonLdException(ErrorCode.INVALID_FRAME, "Frame @type value is not valid [@type = " + frameMap.get(Keywords.TYPE) + "].");
+            throw new JsonLdException(ErrorCode.INVALID_FRAME,
+                    "Frame @type value is not valid [@type = " + frameMap.get(Keywords.TYPE) + "].");
         }
 
         return new Frame(frameMap, frameGraphs);// , context, contextUrl, documentUrl);
@@ -141,14 +169,17 @@ public final class Frame {
                 return defaultValue;
             }
 
-            if (embed instanceof Map map && LdAdapter.isValueNode(map)) {
-                embed = LdAdapter.findValue(embed).orElseThrow(() -> new JsonLdException(ErrorCode.INVALID_KEYWORD_EMBED_VALUE));
+            if (embed instanceof Map map && JsonLdAdapter.isValueNode(map)) {
+                embed = JsonLdAdapter.findValue(embed)
+                        .orElseThrow(() -> new JsonLdException(ErrorCode.INVALID_KEYWORD_EMBED_VALUE));
             }
 
             if (embed instanceof String stringValue) {
 
                 if (Keywords.noneMatch(stringValue, Keywords.ALWAYS, Keywords.ONCE, Keywords.NEVER)) {
-                    throw new JsonLdException(ErrorCode.INVALID_KEYWORD_EMBED_VALUE, "The value for @embed is not one recognized for the object embed flag [@embed = " + stringValue + "].");
+                    throw new JsonLdException(ErrorCode.INVALID_KEYWORD_EMBED_VALUE,
+                            "The value for @embed is not one recognized for the object embed flag [@embed = "
+                                    + stringValue + "].");
                 }
 
                 return Embed.valueOf(stringValue.substring(1).toUpperCase());
@@ -160,7 +191,8 @@ public final class Frame {
                 return Embed.ONCE;
             }
 
-            throw new JsonLdException(ErrorCode.INVALID_KEYWORD_EMBED_VALUE, "The value for @embed is not one recognized for the object embed flag [@embed = " + embed + "].");
+            throw new JsonLdException(ErrorCode.INVALID_KEYWORD_EMBED_VALUE,
+                    "The value for @embed is not one recognized for the object embed flag [@embed = " + embed + "].");
         }
 
         return defaultValue;
@@ -184,8 +216,8 @@ public final class Frame {
                 return defaultValue;
             }
 
-            if (value instanceof Map map && LdAdapter.isValueNode(map)) {
-                value = LdAdapter.findValue(value).orElseThrow(() -> new JsonLdException(ErrorCode.INVALID_FRAME));
+            if (value instanceof Map map && JsonLdAdapter.isValueNode(map)) {
+                value = JsonLdAdapter.findValue(value).orElseThrow(() -> new JsonLdException(ErrorCode.INVALID_FRAME));
             }
 
             if (value instanceof String bool) {
@@ -241,7 +273,8 @@ public final class Frame {
 
         return type instanceof Collection array && array.isEmpty()
                 || type instanceof Map map && map.isEmpty()
-                || type instanceof String stringType && (Keywords.JSON.equals(stringType) // see https://github.com/w3c/json-ld-framing/issues/142
+                || type instanceof String stringType && (Keywords.JSON.equals(stringType) // see
+                                                                                          // https://github.com/w3c/json-ld-framing/issues/142
                         || UriUtils.isAbsoluteUri(stringType, UriValidationPolicy.Full));
     }
 
@@ -291,7 +324,7 @@ public final class Frame {
     }
 
     public boolean isValuePattern() {
-        return LdAdapter.isValueNode(expanded);
+        return JsonLdAdapter.isValueNode(expanded);
     }
 
     public boolean matchValue(Object value) {
@@ -299,18 +332,18 @@ public final class Frame {
     }
 
     public boolean isDefaultObject(String property) {
-        return LdAdapter.isDefault(expanded.get(property))
+        return JsonLdAdapter.isDefault(expanded.get(property))
                 || expanded.get(property) instanceof Collection array
                         && array.size() == 1
-                        && LdAdapter.isDefault(array.iterator().next());
+                        && JsonLdAdapter.isDefault(array.iterator().next());
     }
 
     public boolean isPattern() {
-        return LdAdapter.isNode(expanded);
+        return JsonLdAdapter.isNode(expanded);
     }
 
     public boolean isReference() {
-        return LdAdapter.isReference(expanded);
+        return JsonLdAdapter.isReference(expanded);
     }
 
     public boolean matchNode(FramingState state, Object value, boolean requireAll) throws JsonLdException {
@@ -330,7 +363,7 @@ public final class Frame {
     }
 
     public boolean isList() {
-        return LdAdapter.isList(expanded);
+        return JsonLdAdapter.isList(expanded);
     }
 
     public boolean isDefault(String graphKey) {
@@ -342,9 +375,30 @@ public final class Frame {
         return false;
     }
 
-    private static Collection<String> keysOf(TreeIO frame) {
-        return frame.isMap()
-                ? frame.keyStream().map(String.class::cast).toList()
+    public static Object unwrapContext(Object document) throws JsonLdException {
+
+        if (!(document instanceof Map object)) {
+            throw new JsonLdException(ErrorCode.INVALID_CONTEXT_ENTRY,
+                    "Document is not map but [" + document.getClass() + "].");
+        }
+
+        final var context = object.get(Keywords.CONTEXT);
+
+        if (context != null
+                && (context instanceof String uri && !uri.isBlank()
+                        || context instanceof Map map && !map.isEmpty()
+                        || context instanceof Collection col && !col.isEmpty())) {
+            return context;
+        }
+
+        return Map.of();
+
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Collection<String> keysOf(Object frame) {
+        return frame instanceof Map map
+                ? map.keySet()
                 : List.of();
     }
 }

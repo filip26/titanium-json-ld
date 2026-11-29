@@ -1,5 +1,5 @@
 /*
- * Copyright 2020 the original author or authors.
+ * Copyright 2020-2026 the original author or authors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -19,9 +19,9 @@ import java.net.URI;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Map.Entry;
+import java.util.Objects;
 
 import com.apicatalog.jsonld.Document;
-import com.apicatalog.jsonld.JsonLdException;
 
 public final class UriRewriter implements DocumentLoader {
 
@@ -34,23 +34,23 @@ public final class UriRewriter implements DocumentLoader {
     private UriRewriter(
             Map<URI, URI> rewrite,
             Map<String, String> rebase,
-            final DocumentLoader loader) {
+            DocumentLoader loader) {
         this.rewrite = rewrite;
         this.rebase = rebase;
         this.loader = loader;
     }
 
     /** Creates a builder. */
-    public static final Builder newBuilder(DocumentLoader loader) {
+    public static Builder builder(DocumentLoader loader) {
         return new Builder(Map.of(), Map.of(), loader);
     }
 
-    public static final Builder copyOf(UriRewriter rewriter) {
+    public static Builder copyOf(UriRewriter rewriter) {
         return new Builder(rewriter.rewrite, rewriter.rebase, rewriter.loader);
     }
 
     @Override
-    public Document loadDocument(final URI url, final Options options) throws JsonLdException {
+    public Document loadDocument(final URI url, final Options options) throws LoaderException {
 
         final var target = rewrite.get(url);
 
@@ -58,16 +58,18 @@ public final class UriRewriter implements DocumentLoader {
 
             var document = loader.loadDocument(target, options);
 
-            // update URL
-            if (document != null && document.url() != null && target.equals(document.url())) {
-                return Document.of(
-                        document.content(),
-                        document.contentType(),
-                        document.profile(),
-                        url,
-                        document.context());
+            if (document != null) {
+                // update URL
+                if (target.equals(document.url())) {
+                    return new Document(
+                            url,
+                            document.content(),
+                            document.contentType(),
+                            document.profile(),
+                            document.context());
+                }
+                return document;
             }
-            return document;
         }
 
         Entry<String, String> base = null;
@@ -90,20 +92,21 @@ public final class UriRewriter implements DocumentLoader {
 
                 final var relativeSource = document.url().toString().substring(base.getValue().length());
 
-                return Document.of(
+                return new Document(
+                        URI.create(base.getKey() + relativeSource),
                         document.content(),
                         document.contentType(),
                         document.profile(),
-                        URI.create(base.getKey() + relativeSource),
                         document.context());
             }
 
             return document;
         }
+
         return loader.loadDocument(url, options);
     }
 
-    public static final class Builder {
+    public static class Builder {
 
         private final Map<URI, URI> rewrite;
         private final Map<String, String> rebase;
@@ -120,17 +123,21 @@ public final class UriRewriter implements DocumentLoader {
         }
 
         public Builder rewrite(URI from, URI to) {
-            rewrite.put(from, to);
+            rewrite.put(
+                    Objects.requireNonNull(from),
+                    Objects.requireNonNull(to));
             return this;
         }
 
         public Builder rebase(String from, String to) {
-            rebase.put(from, to);
+            rebase.put(
+                    Objects.requireNonNull(from),
+                    Objects.requireNonNull(to));
             return this;
         }
 
         public Builder loader(DocumentLoader loader) {
-            this.loader = loader;
+            this.loader = Objects.requireNonNull(loader);
             return this;
         }
 

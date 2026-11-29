@@ -1,5 +1,5 @@
 /*
- * Copyright 2020 the original author or authors.
+ * Copyright 2020-2026 the original author or authors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -21,20 +21,51 @@ import java.util.List;
 import java.util.Objects;
 import java.util.regex.Pattern;
 
+/**
+ * Represents a parsed URI path consisting of directory segments, an optional
+ * trailing leaf segment, and relativeness state.
+ *
+ * @param segments non-null immutable list of intermediate path segments
+ * @param leaf     trailing segment name, or {@code null} if the path ends with
+ *                 {@code /} or has no leaf
+ * @param relative {@code true} if the path does not begin with {@code /},
+ *                 {@code false} if absolute
+ */
 public record Path(
         List<String> segments,
         String leaf,
         boolean relative) {
 
-    public static final Path EMPTY = new Path(null, null, true);
+    private static final Path EMPTY = new Path(null, null, true);
 
     private static final Pattern SEGMENTS_DEL_RE = Pattern.compile("/");
 
+    /**
+     * Normalizes {@code segments} into an immutable list, replacing {@code null}
+     * with an empty list.
+     */
     public Path {
         segments = segments != null ? List.copyOf(segments) : List.of();
     }
 
-    public static final Path of(final String path) {
+    /**
+     * Returns a shared empty relative path instance.
+     *
+     * @return an empty {@code Path} with no segments, no leaf, and
+     *         {@code relative = true}
+     */
+    public static Path empty() {
+        return EMPTY;
+    }
+
+    /**
+     * Parses a raw path string into a {@code Path} instance.
+     *
+     * @param path raw path string to parse
+     * @return parsed {@code Path} with extracted segments, optional leaf, and
+     *         relativeness flag
+     */
+    public static Path from(final String path) {
 
         final var relative = !path.startsWith("/");
 
@@ -51,10 +82,22 @@ public record Path(
         return new Path(segments, (leaf == null || leaf.isBlank()) ? null : leaf, relative);
     }
 
+    /**
+     * Computes a relative path from a base path string to this path.
+     *
+     * @param base base path string used as the reference point
+     * @return relativized {@code Path} expression
+     */
     public Path relativize(final String base) {
-        return relativize(Path.of(base));
+        return relativize(Path.from(base));
     }
 
+    /**
+     * Computes a relative path from {@code base} to this path.
+     *
+     * @param base base {@code Path} used as the reference point
+     * @return relativized {@code Path} expression
+     */
     public Path relativize(final Path base) {
 
         if (segments.isEmpty() && base.segments.isEmpty()) {
@@ -97,7 +140,8 @@ public record Path(
         List<String> diff = new ArrayList<>();
 
         for (; rightIndex < Math.min(segments.size(), base.segments.size()) - leftIndex; rightIndex++) {
-            if (!segments.get(segments.size() - rightIndex - 1).equals(base.segments.get(base.segments.size() - rightIndex - 1))) {
+            if (!segments.get(segments.size() - rightIndex - 1)
+                    .equals(base.segments.get(base.segments.size() - rightIndex - 1))) {
                 break;
             }
             diff.add(".."); // TOD ?!?
@@ -113,25 +157,47 @@ public record Path(
         return new Path(diff, Objects.equals(leaf, base.leaf) ? null : leaf, true);
     }
 
+    /**
+     * Checks whether this path has no segments, no leaf, and is not marked
+     * relative.
+     *
+     * @return {@code true} if empty and non-relative, {@code false} otherwise
+     */
     public boolean isEmpty() {
         return segments.isEmpty() && leaf == null && !relative;
     }
 
+    /**
+     * Checks whether this path contains segments, a leaf, or is non-relative.
+     *
+     * @return {@code true} if non-empty, {@code false} otherwise
+     */
     public boolean isNotEmpty() {
         return !segments.isEmpty() || leaf != null || !relative;
     }
 
+    /**
+     * Checks whether this path is absolute (not relative).
+     *
+     * @return {@code true} if {@code relative} is {@code false}, {@code false}
+     *         otherwise
+     */
     public boolean isAbsolute() {
         return !relative;
     }
 
+    /**
+     * Formats this path back into a slash-delimited path string.
+     *
+     * @return string representation of the path
+     */
     @Override
     public String toString() {
         return (relative
                 ? ""
                 : "/")
-                .concat(String.join("/", segments))
-                .concat(segments.isEmpty() ? "" : "/")
-                .concat(leaf != null ? leaf : "");
+                + String.join("/", segments)
+                + (segments.isEmpty() ? "" : "/")
+                + (leaf != null ? leaf : "");
     }
 }

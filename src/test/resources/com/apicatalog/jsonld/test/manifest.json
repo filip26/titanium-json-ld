@@ -288,6 +288,42 @@
         "option": {
           "useInlineContexts": false
         }      
+    },
+    {
+        "@id": "#ti0001",
+        "@type": [
+          "jld:PositiveEvaluationTest",
+          "jld:FromRDFTest"
+        ],
+        "name": "fromRDF: rdf:dirLangString",
+        "input": "dir-lang-string-1-in.nq",
+        "expect": "dir-lang-string-1-out.json"      
+    },
+    {
+        "@id": "#ti0001",
+        "@type": [
+          "jld:PositiveEvaluationTest",
+          "jld:ToRDFTest"
+        ],
+        "name": "toRDF: rdf:dirLangString",
+        "input": "dir-lang-string-2-in.json",
+        "expect": "dir-lang-string-2-out.nq",
+        "option": {
+            "rdfDirection": "DIR_LANG_STRING"
+        }      
+    },
+    {
+        "@id": "#ti0447",
+        "@type": [
+          "jld:PositiveEvaluationTest",
+          "jld:FromRDFTest"
+        ],
+        "name": "fromRDF: test native types; issue #447",
+        "input": "issue447-in.nq",
+        "expect": "issue447-out.json",
+        "option": {
+            "useNativeTypes": true
+        }      
     }    
   ]
 }

@@ -1,5 +1,5 @@
 /*
- * Copyright 2020 the original author or authors.
+ * Copyright 2020-2026 the original author or authors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -16,192 +16,126 @@
 package com.apicatalog.jsonld.context;
 
 import java.net.URI;
-import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.Map;
-import java.util.Optional;
 
 import com.apicatalog.jsonld.JsonLd.Version;
-import com.apicatalog.jsonld.JsonLdException;
-import com.apicatalog.jsonld.lang.Direction;
-import com.apicatalog.jsonld.loader.DocumentLoader;
-import com.apicatalog.jsonld.runtime.Execution;
-import com.apicatalog.tree.io.TreeAdapter;
 
 /**
- * A context that is used to resolve terms while the processing algorithm is
- * running.
- *
+ * A context that is used to resolve terms while the context processing
+ * algorithm is running.
+ * 
+ * @see <a href=
+ *      "https://www.w3.org/TR/json-ld11-api/#context-processing-algorithms">Context
+ *      Processing Algorithm</a>
  */
 public final class ActiveContext implements Context {
 
+    // JSON-LD context version
+    Version version;
+
     // the active term definitions which specify how keys and values have to be
     // interpreted
-    private final Map<String, TermDefinition> terms;
+    private Map<String, TermDefinition> terms;
 
-    private Version version;
-
-    // the current base IRI
-    private URI baseUri;
+    // the current base URI
+    URI baseUri;
 
     // the original base URL
-    private URI baseUrl;
+    URI baseUrl;
 
     private InverseContext inverseContext;
 
     // an optional previous context, used when a non-propagated context is defined.
-    private ActiveContext previousContext;
+    Context previousContext;
 
     // an optional vocabulary mapping
-    private String vocabularyMapping;
+    String vocabularyMapping;
 
     // an optional default language
-    private String defaultLanguage;
+    String defaultLanguage;
 
     // an optional default base direction ("ltr" or "rtl")
-    private Direction defaultBaseDirection;
+    Direction defaultDirection;
 
-    ActiveContext(final Version version) {
-        this(null, null, null, version);
+    ActiveContext(Version version, URI baseUri, URI baseUrl) {
+        this(version, baseUri, baseUrl, null);
     }
 
-    ActiveContext(final URI baseUri, final URI baseUrl, Version version) {
-        this(baseUri, baseUrl, null, version);
-    }
-
-    ActiveContext(final URI baseUri, final URI baseUrl, final ActiveContext previousContext, final Version version) {
+    ActiveContext(Version version, URI baseUri, URI baseUrl, Context previousContext) {
+        this.version = version;
         this.baseUri = baseUri;
         this.baseUrl = baseUrl;
         this.previousContext = previousContext;
         this.terms = new LinkedHashMap<>();
-        this.version = version;
     }
 
-    // copy constructor
-    ActiveContext(final ActiveContext origin) {
-        this.terms = new LinkedHashMap<>(origin.terms);
-        this.baseUri = origin.baseUri;
-        this.baseUrl = origin.baseUrl;
-        this.inverseContext = origin.inverseContext;
-        this.previousContext = origin.previousContext;
-        this.vocabularyMapping = origin.vocabularyMapping;
-        this.defaultLanguage = origin.defaultLanguage;
-        this.defaultBaseDirection = origin.defaultBaseDirection;
-        this.version = origin.version;
+    public static ActiveContext from(Context origin) {
+        var context = new ActiveContext(origin.version(), origin.baseUri(), origin.baseUrl());
+        context.terms = new LinkedHashMap<>(origin.terms());
+        context.inverseContext = origin.inverseContext();
+        context.previousContext = origin.previousContext();
+        context.vocabularyMapping = origin.vocabularyMapping();
+        context.defaultLanguage = origin.defaultLanguage();
+        context.defaultDirection = origin.defaultDirection();
+        return context;
     }
 
-    public void createInverseContext() {
-        this.inverseContext = InverseContext.newContext(this);
-    }
-
-    public boolean containsProtectedTerm() {
-        return terms.values().stream().anyMatch(TermDefinition::isProtected);
-    }
-
-    public boolean containsTerm(final String term) {
-        return terms.containsKey(term);
-    }
-
-    public Optional<TermDefinition> findTerm(final String value) {
-        return Optional.ofNullable(terms.get(value));
-    }
-
-    protected Optional<TermDefinition> removeTerm(final String term) {
-        if (terms.containsKey(term)) {
-            return Optional.of(terms.remove(term));
+    public InverseContext createInverseContext() {
+        if (this.inverseContext == null) {
+            this.inverseContext = InverseContext.from(this);
         }
-        return Optional.empty();
-    }
-
-    public Direction getDefaultBaseDirection() {
-        return defaultBaseDirection;
-    }
-
-    @Override
-    public String getDefaultLanguage() {
-        return defaultLanguage;
-    }
-
-    @Override
-    public URI getBaseUri() {
-        return baseUri;
-    }
-
-    public String getVocabularyMapping() {
-        return vocabularyMapping;
-    }
-
-    public ActiveContext getPreviousContext() {
-        return previousContext;
-    }
-
-    public URI getBaseUrl() {
-        return baseUrl;
-    }
-
-    public void setBaseUri(final URI baseUri) {
-        this.baseUri = baseUri;
-    }
-
-    public InverseContext getInverseContext() {
-        return inverseContext;
-    }
-
-    public Map<String, TermDefinition> getTermsMapping() {
-        return terms;
-    }
-
-    public Collection<String> getTerms() {
-        return terms.keySet();
-    }
-
-    @Override
-    public ContextBuilder newContext(DocumentLoader loader, final Execution runtime) {
-        return ContextBuilder.with(this, loader, runtime);
-    }
-
-    @Override
-    public void newTerm(final String term, final Object localContext, final TreeAdapter adapter, final Map<String, Boolean> defined, DocumentLoader loader, final Execution runtime) throws JsonLdException {
-        TermDefinitionBuilder.with(this, localContext, adapter, defined, loader, runtime).create(term);
-    }
-
-    public Optional<String> selectTerm(
-            final Collection<String> preferredValues,
-            final String variable,
-            final Collection<String> containerMapping,
-            final String typeLanguage) {
-        return TermSelector.match(preferredValues, this, variable, containerMapping, typeLanguage);
-    }
-
-    protected void setDefaultBaseDirection(final Direction defaultBaseDirection) {
-        this.defaultBaseDirection = defaultBaseDirection;
-    }
-
-    protected void setDefaultLanguage(final String defaultLanguage) {
-        this.defaultLanguage = defaultLanguage;
-    }
-
-    protected void setVocabularyMapping(final String vocabularyMapping) {
-        this.vocabularyMapping = vocabularyMapping;
-    }
-
-    protected void setPreviousContext(final ActiveContext previousContext) {
-        this.previousContext = previousContext;
-    }
-
-    protected void setInverseContext(final InverseContext inverseContext) {
-        this.inverseContext = inverseContext;
-    }
-
-    protected void setTerm(final String term, final TermDefinition definition) {
-        terms.put(term, definition);
+        return this.inverseContext;
     }
 
     @Override
     public String toString() {
-        return "ActiveContext[uri=" + baseUri
+        return "ActiveContext["
+                + "version=" + version
+                + ", defaultDirection=" + defaultDirection
+                + ", defaultLanguage=" + defaultLanguage
+                + ", baseUri=" + baseUri
+                + ", baseUrl=" + baseUrl
+                + ", vocabularyMapping=" + vocabularyMapping
+                + ", previousContext=" + previousContext
+                + ", inverseContext=" + inverseContext
                 + ", terms=" + terms
-                + ", previousContext=" + previousContext + "]";
+                + ']';
+    }
+
+    public Direction defaultDirection() {
+        return defaultDirection;
+    }
+
+    @Override
+    public String defaultLanguage() {
+        return defaultLanguage;
+    }
+
+    @Override
+    public URI baseUri() {
+        return baseUri;
+    }
+
+    public String vocabularyMapping() {
+        return vocabularyMapping;
+    }
+
+    public Context previousContext() {
+        return previousContext;
+    }
+
+    public URI baseUrl() {
+        return baseUrl;
+    }
+
+    public InverseContext inverseContext() {
+        return inverseContext;
+    }
+
+    @Override
+    public Map<String, TermDefinition> terms() {
+        return terms;
     }
 
     @Override
@@ -209,7 +143,24 @@ public final class ActiveContext implements Context {
         return version;
     }
 
-    public void setVersion(Version version) {
-        this.version = version;
+    public boolean containsProtectedTerm() {
+        for (var term : terms.values()) {
+            if (term.isProtected()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    void resetInverseContext() {
+        this.inverseContext = null;
+    }
+
+    TermDefinition remove(String term) {
+        return terms.remove(term);
+    }
+
+    void addTerm(String term, TermDefinition def) {
+        terms.put(term, def);
     }
 }

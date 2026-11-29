@@ -1,5 +1,5 @@
 /*
- * Copyright 2020 the original author or authors.
+ * Copyright 2020-2026 the original author or authors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -38,6 +38,7 @@ import java.util.stream.Collectors;
 import com.apicatalog.jsonld.JsonLdException;
 import com.apicatalog.jsonld.JsonLdException.ErrorCode;
 import com.apicatalog.jsonld.loader.HttpLoader;
+import com.apicatalog.jsonld.loader.LoaderException;
 import com.apicatalog.jsonld.loader.ZipResourceLoader;
 import com.apicatalog.web.link.Link;
 import com.apicatalog.web.media.MediaType;
@@ -208,7 +209,7 @@ public class MockServer implements AutoCloseable {
                 server.getLocalPort());
     }
 
-    public void setup(TestCase testCase) throws JsonLdException {
+    public void setup(TestCase testCase) throws LoaderException {
 
         stubs.clear();
 
@@ -236,7 +237,7 @@ public class MockServer implements AutoCloseable {
 
             String linkValue = testCase.options.httpLink.iterator().next();
 
-            Link link = Link.of(linkValue, URI.create(".")).iterator().next();
+            Link link = Link.from(linkValue, URI.create(".")).iterator().next();
 
             final MediaType contentType;
 

@@ -1,5 +1,5 @@
 /*
- * Copyright 2020 the original author or authors.
+ * Copyright 2020-2026 the original author or authors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -45,27 +45,27 @@ final class GraphMap {
         this.usages = new LinkedHashMap<>();
     }
 
-    public boolean contains(final String graphName, final String subject) {
+    public boolean contains(String graphName, String subject) {
         return Optional
                 .ofNullable(index.get(graphName))
                 .map(graphs -> graphs.containsKey(subject))
                 .orElse(false);
     }
 
-    public void set(final String graphName, final String subject, final String property, final Object value) {
+    public void set(String graphName, String subject, String property, Object value) {
         index
                 .computeIfAbsent(graphName, e -> new LinkedHashMap<>())
                 .computeIfAbsent(subject, e -> new LinkedHashMap<>())
                 .put(property, value);
     }
 
-    public Optional<Map<String, Object>> get(final String graphName, final String subject) {
+    public Optional<Map<String, Object>> get(String graphName, String subject) {
         return Optional
                 .ofNullable(index.get(graphName))
                 .map(graphs -> graphs.get(subject));
     }
 
-    public Optional<Object> get(final String graphName, final String subject, final String property) {
+    public Optional<Object> get(String graphName, String subject, String property) {
         return Optional
                 .ofNullable(index.get(graphName))
                 .map(graphs -> graphs.get(subject))

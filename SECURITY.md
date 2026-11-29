@@ -2,10 +2,9 @@
 
 ## Supported Versions
 
-
 | Version | Supported          |
 | ------- |:------------------:|
-| 1.7.x   | ✅ Supported |
+| 2.x.x   | ✅ Supported |
 | 1.x.x   | ❌ Not supported |
 | 0.x.x   | ❌ Not supported |
 

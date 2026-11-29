@@ -1,5 +1,5 @@
 /*
- * Copyright 2020 the original author or authors.
+ * Copyright 2020-2026 the original author or authors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -16,19 +16,21 @@
 package com.apicatalog.jsonld.expansion;
 
 import java.util.Map;
+import java.util.Optional;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
 import com.apicatalog.jsonld.JsonLdException;
 import com.apicatalog.jsonld.Options;
+import com.apicatalog.jsonld.context.ActiveContext;
 import com.apicatalog.jsonld.context.Context;
 import com.apicatalog.jsonld.context.TermDefinition;
-import com.apicatalog.jsonld.lang.BlankNode;
+import com.apicatalog.jsonld.context.TermDefinitionBuilder;
 import com.apicatalog.jsonld.lang.Keywords;
 import com.apicatalog.jsonld.loader.DocumentLoader;
 import com.apicatalog.jsonld.runtime.Execution;
 import com.apicatalog.jsonld.runtime.Execution.EventType;
-import com.apicatalog.tree.io.TreeAdapter;
+import com.apicatalog.web.uri.BlankNode;
 import com.apicatalog.web.uri.UriResolver;
 import com.apicatalog.web.uri.UriUtils;
 import com.apicatalog.web.uri.UriValidationPolicy;
@@ -51,7 +53,7 @@ import com.apicatalog.web.uri.UriValidationPolicy;
  * </p>
  * 
  * <pre>{@code
- * String expandedIri = UriExpansion
+ * String expanded = UriExpansion
  *         .with(activeContext)
  *         .vocab(true)
  *         .expand("myTerm");
@@ -65,7 +67,7 @@ public final class UriExpansion {
     private static final Logger LOGGER = Logger.getLogger(UriExpansion.class.getName());
 
     // mandatory
-    private final Context activeContext;
+    private final Context context;
     private final DocumentLoader loader;
     private final Execution runtime;
 
@@ -74,12 +76,11 @@ public final class UriExpansion {
     private boolean vocab;
     private UriValidationPolicy uriValidation;
 
-    private Object localContext;
-    private TreeAdapter adapter;
+    private Map<String, ?> localContext;
     private Map<String, Boolean> defined;
 
-    private UriExpansion(final Context activeContext, final DocumentLoader loader, final Execution runtime) {
-        this.activeContext = activeContext;
+    private UriExpansion(final Context context, final DocumentLoader loader, final Execution runtime) {
+        this.context = context;
         this.loader = loader;
         this.runtime = runtime;
 
@@ -87,34 +88,30 @@ public final class UriExpansion {
         this.documentRelative = false;
         this.vocab = false;
         this.localContext = null;
-        this.adapter = null;
         this.defined = null;
         this.uriValidation = Options.DEFAULT_URI_VALIDATION;
     }
 
     /**
      * Creates a new {@link UriExpansion} instance for the given active context.
-     * This is the entry point for configuring and executing an IRI expansion.
+     * This is the entry point for configuring and executing an URI expansion.
      *
-     * @param activeContext the active context to use for expansion
+     * @param context the active context to use for expansion
      * @param loader
      * @param runtime
      * @return a new, configurable {@code UriExpansion} instance
      */
-    public static final UriExpansion with(
-            final Context activeContext,
-            final DocumentLoader loader,
-            final Execution runtime) {
-        return new UriExpansion(activeContext, loader, runtime);
+    public static UriExpansion with(Context context, DocumentLoader loader, Execution runtime) {
+        return new UriExpansion(context, loader, runtime);
     }
 
     /**
-     * Performs IRI expansion on a string value according to the configured
+     * Performs URI expansion on a string value according to the configured
      * parameters.
      *
-     * @param value the string to expand (e.g., a term, compact IRI, or absolute
-     *              IRI)
-     * @return the fully expanded IRI as a {@link String}, or {@code null} if the
+     * @param value the string to expand (e.g., a term, compact URI, or absolute
+     *              URI)
+     * @return the fully expanded URI as a {@link String}, or {@code null} if the
      *         value has an invalid keyword-like form
      * @throws JsonLdException if an error occurs during context processing
      */
@@ -130,34 +127,34 @@ public final class UriExpansion {
         // a processor SHOULD generate a warning and return null.
         if (Keywords.matchForm(value)) {
             LOGGER.log(Level.WARNING, "Value [{0}] of keyword form [@1*ALPHA] is not allowed.", value);
-            runtime.fire(EventType.DROPPED_NODE, value);
+            runtime.fireEvent(EventType.DROPPED_NODE, value);
             return null;
         }
 
         initLocalContext(value);
 
-        final var definition = activeContext.findTerm(value)
-                .filter(term -> vocab || Keywords.contains(term.getUriMapping()));
+        final var definition = context.findTerm(value)
+                .filter(term -> vocab || Keywords.contains(term.uriMapping()));
 
         // 4. if active context has a term definition for value,
-        // and the associated IRI mapping is a keyword, return that keyword.
+        // and the associated URI mapping is a keyword, return that keyword.
         // 5. If vocab is true and the active context has a term definition for value,
-        // return the associated IRI mapping
+        // return the associated URI mapping
         if (definition.isPresent()) {
-            return definition.get().getUriMapping();
+            return definition.get().uriMapping();
         }
 
         String result = value;
 
         // 6. If value contains a colon (:) anywhere after the first character, it is
-        // a compact IRI, or a blank node identifier
+        // a compact URI, or a blank node identifier
         final int splitIndex = result.indexOf(':', 1);
 
         if (splitIndex != -1) {
             // 6.1. Split value into a prefix and suffix
             // at the first occurrence of a colon (:).
             // 6.2. If prefix is underscore (_) or suffix begins with double-forward-slash
-            // (//), return value as it is already an IRI or a blank node identifier.
+            // (//), return value as it is already an URI or a blank node identifier.
             if ((splitIndex == 1 && result.charAt(0) == '_')
                     || (((splitIndex + 2) < result.length())
                             && result.charAt(splitIndex + 1) == '/'
@@ -182,7 +179,7 @@ public final class UriExpansion {
     }
 
     /**
-     * Sets the {@code documentRelative} flag. If {@code true}, relative IRIs are
+     * Sets the {@code documentRelative} flag. If {@code true}, relative URIs are
      * resolved against the document's base URI.
      *
      * @param value the new value for the {@code documentRelative} flag
@@ -208,13 +205,11 @@ public final class UriExpansion {
     /**
      * Sets the local context to be used during expansion.
      *
-     * @param value   the local context
-     * @param adapter
+     * @param value the local context
      * @return this instance, for method chaining
      */
-    public UriExpansion localContext(Object value, TreeAdapter adapter) {
+    public UriExpansion localContext(Map<String, ?> value) {
         this.localContext = value;
-        this.adapter = adapter;
         return this;
     }
 
@@ -222,11 +217,11 @@ public final class UriExpansion {
      * Sets the map of defined terms to prevent circular definitions during context
      * processing.
      *
-     * @param value a map tracking which terms have been defined
+     * @param defined a map tracking which terms have been defined // * @param terms
      * @return this instance, for method chaining
      */
-    public UriExpansion defined(Map<String, Boolean> value) {
-        this.defined = value;
+    public UriExpansion defined(Map<String, Boolean> defined) {
+        this.defined = defined;
         return this;
     }
 
@@ -242,7 +237,7 @@ public final class UriExpansion {
     }
 
     /**
-     * Implements step 3 of the IRI Expansion algorithm. If a local context exists,
+     * Implements step 3 of the URI Expansion algorithm. If a local context exists,
      * this method ensures a term definition is created for the given value if it's
      * defined in that context.
      *
@@ -257,40 +252,32 @@ public final class UriExpansion {
          * value as term, and defined. This will ensure that a term definition is
          * created for value in active context during Context Processing
          */
-        if (localContext != null && adapter.keys(localContext).contains(value)) {
+        if (localContext != null && localContext.get(value) instanceof String localValue &&
+                (!defined.containsKey(localValue) || Boolean.FALSE.equals(defined.get(localValue)))) {
 
-            var entryValue = adapter.property(value, localContext);
+            if (!(context instanceof ActiveContext activeContext)) {
+                throw new IllegalStateException();
+            }
 
-            if (adapter.isString(entryValue)) {
+            TermDefinitionBuilder
+                    .create(activeContext, localContext, defined, loader, runtime)
+                    .addTerm(value);
 
-                final String entryValueString = adapter.stringValue(entryValue);
-
-                if (!defined.containsKey(entryValueString) || Boolean.FALSE.equals(defined.get(entryValueString))) {
-                    activeContext
-                            .newTerm(
-                                    value,
-                                    localContext,
-                                    adapter,
-                                    defined,
-                                    loader,
-                                    runtime);
-                    // CBOR-LD collector
-                    if (runtime.collectsContextKeys()) {
-                        runtime.contextKeys(activeContext.getTermsMapping().keySet());
-                    }                    
-                }
+            // Extension: CBOR-LD context keys collector
+            if (runtime.hasContextKeysCollector()) {
+                runtime.acceptContextKeys(activeContext.terms().keySet());
             }
         }
     }
 
     /**
-     * Implements steps 6.3 and 6.4 of the IRI Expansion algorithm. This method
-     * handles the expansion of a potential compact IRI (prefix:suffix).
+     * Implements steps 6.3 and 6.4 of the URI Expansion algorithm. This method
+     * handles the expansion of a potential compact URI (prefix:suffix).
      *
-     * @param prefix the prefix part of the compact IRI
-     * @param suffix the suffix part of the compact IRI
+     * @param prefix the prefix part of the compact URI
+     * @param suffix the suffix part of the compact URI
      * @param result the original value, to be returned if expansion fails
-     * @return the expanded IRI or the original result
+     * @return the expanded URI or the original result
      * @throws JsonLdException if an error occurs during term creation
      */
     private String initPropertyContext(
@@ -300,42 +287,48 @@ public final class UriExpansion {
 
         // 6.3. Create term definition for the prefix if it exists in the local context.
         if (localContext != null
-                && adapter.keys(localContext).contains(prefix)
+                && localContext.containsKey(prefix)
                 && !Boolean.TRUE.equals(defined.get(prefix))) {
 
-            activeContext.newTerm(prefix, localContext, adapter, defined, loader, runtime);
-            
-            if (runtime.collectsContextKeys()) {
-                runtime.contextKeys(activeContext.getTermsMapping().keySet());
+            if (!(context instanceof ActiveContext activeContext)) {
+                throw new IllegalStateException();
             }
 
+            TermDefinitionBuilder
+                    .create(activeContext, localContext, defined, loader, runtime)
+                    .addTerm(prefix);
+
+            // Extension: CBOR-LD context keys collector
+            if (runtime.hasContextKeysCollector()) {
+                runtime.acceptContextKeys(activeContext.terms().keySet());
+            }
         }
 
         // 6.4. If the prefix is a term in the active context, append the suffix to its
-        // IRI mapping.
-        return activeContext.findTerm(prefix)
+        // URI mapping.
+        return Optional.ofNullable(context.terms().get(prefix))
                 .filter(TermDefinition::isPrefix)
-                .map(TermDefinition::getUriMapping)
-                .map(uriMapping -> uriMapping.concat(suffix))
+                .map(TermDefinition::uriMapping)
+                .map(uriMapping -> uriMapping + suffix)
                 .orElse(result);
     }
 
     /**
-     * Implements steps 7-9 of the IRI Expansion algorithm. Applies vocabulary
+     * Implements steps 7-9 of the URI Expansion algorithm. Applies vocabulary
      * mapping or document-relative resolution as a final step.
      *
-     * @param result the IRI to be finalized
-     * @return the finalized, expanded IRI
+     * @param result the URI to be finalized
+     * @return the finalized, expanded URI
      */
     private String expandResult(final String result) {
         // 7. If vocab is true, and active context has a vocabulary mapping,
         // return the result of concatenating the vocabulary mapping with value.
-        if (vocab && activeContext.getVocabularyMapping() != null) {
-            return activeContext.getVocabularyMapping().concat(result);
+        if (vocab && context.vocabularyMapping() != null) {
+            return context.vocabularyMapping() + result;
 
         } else if (documentRelative) {
             // 8. If documentRelative is true, resolve the result against the base URI.
-            return UriResolver.resolve(activeContext.getBaseUri(), result);
+            return UriResolver.resolve(context.baseUri(), result);
         }
 
         // 9. Return the result as is.
