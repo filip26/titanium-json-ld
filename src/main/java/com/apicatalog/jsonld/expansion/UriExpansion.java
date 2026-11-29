@@ -67,7 +67,7 @@ public final class UriExpansion {
     private static final Logger LOGGER = Logger.getLogger(UriExpansion.class.getName());
 
     // mandatory
-    private Context context;
+    private final Context context;
     private final DocumentLoader loader;
     private final Execution runtime;
 
@@ -101,10 +101,7 @@ public final class UriExpansion {
      * @param runtime
      * @return a new, configurable {@code UriExpansion} instance
      */
-    public static final UriExpansion with(
-            final Context context,
-            final DocumentLoader loader,
-            final Execution runtime) {
+    public static UriExpansion with(Context context, DocumentLoader loader, Execution runtime) {
         return new UriExpansion(context, loader, runtime);
     }
 
@@ -336,9 +333,5 @@ public final class UriExpansion {
 
         // 9. Return the result as is.
         return result;
-    }
-
-    public Context context() {
-        return context;
     }
 }
