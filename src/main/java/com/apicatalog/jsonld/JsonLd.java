@@ -20,12 +20,10 @@ import java.util.Collection;
 import java.util.Map;
 import java.util.Objects;
 
-import com.apicatalog.jsonld.JsonLdException.ErrorCode;
 import com.apicatalog.jsonld.context.Context;
 import com.apicatalog.jsonld.framing.Frame;
 import com.apicatalog.jsonld.fromrdf.QuadsToJsonLd;
 import com.apicatalog.jsonld.loader.DocumentLoader;
-import com.apicatalog.jsonld.loader.LoaderException;
 import com.apicatalog.jsonld.processor.Compactor;
 import com.apicatalog.jsonld.processor.Expander;
 import com.apicatalog.jsonld.processor.Flattener;
@@ -67,7 +65,7 @@ public final class JsonLd {
      * @throws JsonLdException if expansion fails
      */
     public static Collection<?> expand(URI document, Options options) throws JsonLdException {
-        return Expander.expand(load(document, options), options, Execution.of(options));
+        return Expander.expand(Document.load(document, options), options, Execution.of(options));
     }
 
     /**
@@ -133,7 +131,7 @@ public final class JsonLd {
             URI context,
             Options options) throws JsonLdException {
         return compact(
-                load(document, options),
+                Document.load(document, options),
                 Context.load(context, options.loader()),
                 options);
     }
@@ -152,7 +150,7 @@ public final class JsonLd {
             URI document,
             Document context,
             Options options) throws JsonLdException {
-        return compact(load(document, options), context, options);
+        return compact(Document.load(document, options), context, options);
     }
 
     /**
@@ -235,7 +233,7 @@ public final class JsonLd {
             URI document,
             Options options) throws JsonLdException {
         return Flattener.flatten(
-                load(document, options),
+                Document.load(document, options),
                 null,
                 options,
                 Execution.of(options));
@@ -255,7 +253,7 @@ public final class JsonLd {
             URI context,
             Options options) throws JsonLdException {
         return Flattener.flatten(
-                load(document, options),
+                Document.load(document, options),
                 context != null
                         ? Context.load(context, options.loader()).content()
                         : null,
@@ -400,7 +398,7 @@ public final class JsonLd {
             URI document,
             URI frame,
             Options options) throws JsonLdException {
-        return frame(load(document, options), frame, options);
+        return frame(Document.load(document, options), frame, options);
     }
 
     /**
@@ -416,7 +414,7 @@ public final class JsonLd {
             Document document,
             URI frame,
             Options options) throws JsonLdException {
-        return frame(document, load(frame, options), options);
+        return frame(document, Document.load(frame, options), options);
     }
 
     /**
@@ -432,7 +430,7 @@ public final class JsonLd {
             URI document,
             Document frame,
             Options options) throws JsonLdException {
-        return frame(load(document, options), frame, options);
+        return frame(Document.load(document, options), frame, options);
     }
 
     /**
@@ -502,7 +500,7 @@ public final class JsonLd {
             URI uri,
             QuadConsumer consumer,
             Options options) throws JsonLdException {
-        toRdf(load(uri, options), consumer, options);
+        toRdf(Document.load(uri, options), consumer, options);
     }
 
     /**
@@ -619,70 +617,6 @@ public final class JsonLd {
      */
     public static QuadsToJsonLd fromRdf(Options options) {
         return new QuadsToJsonLd().options(options);
-    }
-
-    /* --- REMOTE DOCUMENT -- */
-
-    /**
-     * Loads a remote {@link Document} using the loader and script-extraction
-     * setting from {@code options}.
-     *
-     * @param url     {@link URI} of the remote document to load
-     * @param options options providing the document loader and script-extraction
-     *                setting
-     * @return the loaded {@link Document}
-     * @throws JsonLdException if loading fails or no document loader is configured
-     */
-    public static Document load(URI url, Options options) throws JsonLdException {
-        return load(url, options.loader(), options.isExtractAllScripts());
-    }
-
-    /**
-     * Loads a remote {@link Document} using the given {@link DocumentLoader}.
-     *
-     * @param url               {@link URI} of the remote document to load
-     * @param loader            loader used to retrieve the document
-     * @param extractAllScripts whether to extract all script elements when loading
-     *                          HTML documents
-     * @return the loaded {@link Document}
-     * @throws JsonLdException if {@code loader} is {@code null}, loading fails, or
-     *                         the loaded document is {@code null}
-     */
-    public static Document load(
-            URI url,
-            DocumentLoader loader,
-            boolean extractAllScripts) throws JsonLdException {
-
-        Objects.requireNonNull(url);
-
-        if (loader == null) {
-            throw new JsonLdException(
-                    ErrorCode.LOADING_DOCUMENT_FAILED,
-                    "Document loader is null, url=" + url);
-        }
-
-        try {
-            final var document = loader.loadDocument(
-                    url,
-                    new DocumentLoader.Options(
-                            extractAllScripts,
-                            null,
-                            null));
-
-            if (document == null) {
-                throw new JsonLdException(
-                        ErrorCode.LOADING_DOCUMENT_FAILED,
-                        "Returned remote document is null, url=" + url);
-            }
-
-            return document;
-
-        } catch (LoaderException e) {
-            throw new JsonLdException(
-                    ErrorCode.LOADING_DOCUMENT_FAILED,
-                    "Loading remote document failed, url=" + url,
-                    e);
-        }
     }
 
     /* --- TYPES --- */

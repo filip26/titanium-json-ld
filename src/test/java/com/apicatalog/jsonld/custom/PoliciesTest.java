@@ -24,6 +24,7 @@ import java.util.stream.Stream;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
+import com.apicatalog.jsonld.Document;
 import com.apicatalog.jsonld.JsonLd;
 import com.apicatalog.jsonld.JsonLdException;
 import com.apicatalog.jsonld.loader.ClasspathLoader;
@@ -70,7 +71,7 @@ class PoliciesTest {
                     .build());
 
             Expander.expand(
-                    JsonLd.load(testCase.input, options),
+                    Document.load(testCase.input, options),
                     options,
                     Execution.of(options).addEventConsumer(termMapper));
 

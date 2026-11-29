@@ -21,6 +21,9 @@ import java.util.Collection;
 import java.util.Map;
 import java.util.Objects;
 
+import com.apicatalog.jsonld.JsonLdException.ErrorCode;
+import com.apicatalog.jsonld.loader.DocumentLoader;
+import com.apicatalog.jsonld.loader.LoaderException;
 import com.apicatalog.web.media.MediaType;
 
 /**
@@ -74,5 +77,69 @@ public record Document(
         contentType = contentType != null
                 ? new MediaType(contentType.type(), contentType.subtype())
                 : null;
+    }
+
+    /* --- REMOTE DOCUMENT -- */
+
+    /**
+     * Loads a remote {@link Document} using the loader and script-extraction
+     * setting from {@code options}.
+     *
+     * @param url     {@link URI} of the remote document to load
+     * @param options options providing the document loader and script-extraction
+     *                setting
+     * @return the loaded {@link Document}
+     * @throws JsonLdException if loading fails or no document loader is configured
+     */
+    public static Document load(URI url, Options options) throws JsonLdException {
+        return load(url, options.loader(), options.isExtractAllScripts());
+    }
+
+    /**
+     * Loads a remote {@link Document} using the given {@link DocumentLoader}.
+     *
+     * @param url               {@link URI} of the remote document to load
+     * @param loader            loader used to retrieve the document
+     * @param extractAllScripts whether to extract all script elements when loading
+     *                          HTML documents
+     * @return the loaded {@link Document}
+     * @throws JsonLdException if {@code loader} is {@code null}, loading fails, or
+     *                         the loaded document is {@code null}
+     */
+    public static Document load(
+            URI url,
+            DocumentLoader loader,
+            boolean extractAllScripts) throws JsonLdException {
+
+        Objects.requireNonNull(url);
+
+        if (loader == null) {
+            throw new JsonLdException(
+                    ErrorCode.LOADING_DOCUMENT_FAILED,
+                    "Document loader is null, url=" + url);
+        }
+
+        try {
+            final var document = loader.loadDocument(
+                    url,
+                    new DocumentLoader.Options(
+                            extractAllScripts,
+                            null,
+                            null));
+
+            if (document == null) {
+                throw new JsonLdException(
+                        ErrorCode.LOADING_DOCUMENT_FAILED,
+                        "Returned remote document is null, url=" + url);
+            }
+
+            return document;
+
+        } catch (LoaderException e) {
+            throw new JsonLdException(
+                    ErrorCode.LOADING_DOCUMENT_FAILED,
+                    "Loading remote document failed, url=" + url,
+                    e);
+        }
     }
 }
