@@ -30,6 +30,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 import com.apicatalog.jsonld.Document;
 import com.apicatalog.jsonld.JsonLdException;
+import com.apicatalog.jsonld.TestComponents;
 import com.apicatalog.jsonld.loader.StaticLoader;
 import com.apicatalog.jsonld.processor.Expander;
 import com.apicatalog.jsonld.runtime.Execution;
@@ -44,14 +45,14 @@ class TypeMapTest {
     @MethodSource("data")
     void testTypeMapper(TestCase testCase) throws JsonLdException, IOException {
 
-        //TODO fix the tests
+        // TODO fix the tests
         assumeFalse(Set.of(
                 "#t0061",
-                "#tm003", 
-                "#tm004", 
-                "#tm017", 
+                "#tm003",
+                "#tm004",
+                "#tm017",
                 "#tn008").contains(testCase.id));
-        
+
         final var typeMap = new LinkedHashMap<String, Object>();
 
         final var typeMapper = new TypeMapCollector(typeMap::put);
@@ -100,7 +101,7 @@ class TypeMapTest {
                 .load(
                         "classpath:/com/apicatalog/jsonld/",
                         "typemap-manifest.jsonld",
-                        TermMapTest.TEST_SUITE_LOADER)
+                        TestComponents.CLASSPATH_LOADER)
                 .stream()
                 .filter(TestCase.IS_NOT_V1_0); // skip specVersion == 1.0
     }

@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package com.apicatalog.jsonld.suite;
+package com.apicatalog.jsonld;
 
 import java.io.IOException;
 import java.io.Reader;
@@ -22,6 +22,7 @@ import java.net.http.HttpClient;
 import java.net.http.HttpClient.Redirect;
 import java.time.Duration;
 
+import com.apicatalog.jsonld.loader.ClasspathLoader;
 import com.apicatalog.jsonld.loader.DocumentLoader;
 import com.apicatalog.jsonld.loader.HttpLoader;
 import com.apicatalog.jsonld.loader.UriFilter;
@@ -31,13 +32,15 @@ import com.apicatalog.tree.io.jakcson.Jackson2Parser;
 import com.apicatalog.web.media.MediaType;
 import com.fasterxml.jackson.core.JsonFactory;
 
-public class SuiteConfig {
+public class TestComponents {
 
-    public static DocumentLoader LOADER = UriFilter.newBlacklist(new ZipResourceLoader(SuiteConfig::read))
+    public static final DocumentLoader ZIP_LOADER = UriFilter.newBlacklist(new ZipResourceLoader(TestComponents::read))
             .base("http:")
             .base("https:")
             .build();
-    
+
+    public static final ClasspathLoader CLASSPATH_LOADER = ClasspathLoader.create(TestComponents::read, JsonLd.class);
+
     public static final JsonFactory JSON_FACTORY = JsonFactory.builder()
             .build();
 
@@ -48,7 +51,7 @@ public class SuiteConfig {
             .build();
 
     public static final HttpLoader HTTP_LOADER = HttpLoader
-            .create(HTTP_CLIENT, SuiteConfig::read)
+            .create(HTTP_CLIENT, TestComponents::read)
             .timeout(Duration.ofSeconds(5));
 
     public static final Object read(MediaType contentType, Reader reader) {

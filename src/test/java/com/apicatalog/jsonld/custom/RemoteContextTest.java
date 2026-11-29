@@ -35,9 +35,8 @@ import com.apicatalog.jsonld.Comparison;
 import com.apicatalog.jsonld.JsonLd;
 import com.apicatalog.jsonld.JsonLdException;
 import com.apicatalog.jsonld.Options;
+import com.apicatalog.jsonld.TestComponents;
 import com.apicatalog.jsonld.loader.CacheLoader;
-import com.apicatalog.jsonld.loader.ClasspathLoader;
-import com.apicatalog.jsonld.suite.SuiteConfig;
 import com.apicatalog.jsonld.test.JunitRunner;
 import com.apicatalog.rdf.RdfComparison;
 import com.apicatalog.rdf.model.RdfQuad;
@@ -46,8 +45,6 @@ import com.apicatalog.rdf.nquads.NQuadsReaderException;
 import com.apicatalog.rdf.provider.QuadSetProvider;
 
 class RemoteContextTest {
-
-    static ClasspathLoader LOADER = ClasspathLoader.create(SuiteConfig::read, JsonLd.class);
 
     /**
      * @see <a href="https://github.com/filip26/titanium-json-ld/issues/61">Issue
@@ -133,7 +130,7 @@ class RemoteContextTest {
         JsonLd.toRdf(
                 document,
                 new QuadSetProvider(result)::quad,
-                Options.with(LOADER));
+                Options.with(TestComponents.CLASSPATH_LOADER));
 
         assertNotNull(result);
 
@@ -175,7 +172,7 @@ class RemoteContextTest {
 
             long start = System.nanoTime();
 
-            final var loader = CacheLoader.create(SuiteConfig.HTTP_LOADER, 256);
+            final var loader = CacheLoader.create(TestComponents.HTTP_LOADER, 256);
 
             final var result = JsonLd.expand(
                     (Map<String, ?>) document,

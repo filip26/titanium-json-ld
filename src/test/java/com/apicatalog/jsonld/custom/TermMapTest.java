@@ -27,16 +27,12 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import com.apicatalog.jsonld.Document;
-import com.apicatalog.jsonld.JsonLd;
 import com.apicatalog.jsonld.JsonLdException;
-import com.apicatalog.jsonld.loader.ClasspathLoader;
-import com.apicatalog.jsonld.loader.DocumentLoader;
+import com.apicatalog.jsonld.TestComponents;
 import com.apicatalog.jsonld.loader.StaticLoader;
-import com.apicatalog.jsonld.loader.UriFilter;
 import com.apicatalog.jsonld.processor.Expander;
 import com.apicatalog.jsonld.runtime.Execution;
 import com.apicatalog.jsonld.runtime.TermMapCollector;
-import com.apicatalog.jsonld.suite.SuiteConfig;
 import com.apicatalog.jsonld.test.JunitRunner;
 import com.apicatalog.jsonld.test.TestCase;
 import com.apicatalog.jsonld.test.TestManifest;
@@ -45,7 +41,7 @@ import com.apicatalog.web.media.MediaType;
 class TermMapTest {
 
     static StaticLoader STATIC_LOADER = StaticLoader.newBuilder()
-            .reader(MediaType.JSON_LD, SuiteConfig::read)
+            .reader(MediaType.JSON_LD, TestComponents::read)
             .classpath("https://www.w3.org/ns/credentials/v2",
                     "/com/apicatalog/jsonld/loader/credentials-v2.jsonld")
             .classpath("https://w3id.org/vc-barcodes/v1", "/com/apicatalog/jsonld/loader/vc-barcodes-v1.jsonld")
@@ -97,18 +93,12 @@ class TermMapTest {
         }
     }
 
-    static DocumentLoader TEST_SUITE_LOADER = UriFilter.newBlacklist(
-            ClasspathLoader.create(SuiteConfig::read, JsonLd.class))
-            .base("http:")
-            .base("https:")
-            .build();
-
     private static final Stream<TestCase> data() throws JsonLdException {
         return TestManifest
                 .load(
                         "classpath:/com/apicatalog/jsonld/",
                         "termmap-manifest.jsonld",
-                        TEST_SUITE_LOADER)
+                        TestComponents.CLASSPATH_LOADER)
                 .stream()
                 .filter(TestCase.IS_NOT_V1_0); // skip specVersion == 1.0
     }

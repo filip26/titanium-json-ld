@@ -27,10 +27,10 @@ import java.util.LinkedHashSet;
 import com.apicatalog.jsonld.JsonLd;
 import com.apicatalog.jsonld.JsonLdException;
 import com.apicatalog.jsonld.Options;
+import com.apicatalog.jsonld.TestComponents;
 import com.apicatalog.jsonld.loader.LoaderException;
 import com.apicatalog.jsonld.loader.UriRewriter;
 import com.apicatalog.jsonld.loader.ZipResourceLoader;
-import com.apicatalog.jsonld.suite.SuiteConfig;
 import com.apicatalog.jsonld.test.MockServer;
 import com.apicatalog.jsonld.test.TestCase;
 import com.apicatalog.jsonld.test.TestManifest;
@@ -46,9 +46,6 @@ public class EarlGenerator {
     public static final String RELEASE_DATE = "2025-11-24";
 
     public static void main(String[] args) throws JsonLdException, IOException {
-
-        SuiteConfig.LOADER = new ZipResourceLoader(SuiteConfig::read);
-
         (new EarlGenerator()).generate(Paths.get(FILE_NAME));
     }
 
@@ -70,7 +67,7 @@ public class EarlGenerator {
                 .load(
                         TestManifest.JSON_LD_API_BASE,
                         "expand-manifest.jsonld",
-                        SuiteConfig.LOADER)
+                        TestComponents.ZIP_LOADER)
                 .stream()
                 .filter(TestCase.IS_NOT_V1_0) // skip specVersion == 1.0
                 .forEach(testCase -> printResult(writer, testCase.uri,
@@ -84,7 +81,7 @@ public class EarlGenerator {
                 .load(
                         TestManifest.JSON_LD_API_BASE,
                         "compact-manifest.jsonld",
-                        SuiteConfig.LOADER)
+                        TestComponents.ZIP_LOADER)
                 .stream()
                 .filter(TestCase.IS_NOT_V1_0) // skip specVersion == 1.0
                 .forEach(testCase -> printResult(writer, testCase.uri,
@@ -100,7 +97,7 @@ public class EarlGenerator {
                 .load(
                         TestManifest.JSON_LD_API_BASE,
                         "flatten-manifest.jsonld",
-                        SuiteConfig.LOADER)
+                        TestComponents.ZIP_LOADER)
                 .stream()
                 .filter(TestCase.IS_NOT_V1_0) // skip specVersion == 1.0
                 .forEach(testCase -> printResult(writer, testCase.uri,
@@ -116,7 +113,7 @@ public class EarlGenerator {
                 .load(
                         TestManifest.JSON_LD_API_BASE,
                         "toRdf-manifest.jsonld",
-                        SuiteConfig.LOADER)
+                        TestComponents.ZIP_LOADER)
                 .stream()
                 .filter(TestCase.IS_NOT_V1_0) // skip specVersion == 1.0
                 .forEach(testCase -> printResult(writer, testCase.uri,
@@ -132,7 +129,7 @@ public class EarlGenerator {
                 .load(
                         TestManifest.JSON_LD_API_BASE,
                         "fromRdf-manifest.jsonld",
-                        SuiteConfig.LOADER)
+                        TestComponents.ZIP_LOADER)
                 .stream()
                 .filter(TestCase.IS_NOT_V1_0) // skip specVersion == 1.0
                 .forEach(testCase -> printResult(writer, testCase.uri,
@@ -140,7 +137,7 @@ public class EarlGenerator {
 
                             final var toLd = JsonLd
                                     .fromRdf(options)
-                                    .jsonReader(SuiteConfig::read);
+                                    .jsonReader(TestComponents::read);
 
                             try {
                                 QuadEmitter.create(toLd::quad).emit(
@@ -160,11 +157,12 @@ public class EarlGenerator {
                 .load(
                         TestManifest.JSON_LD_FRAMING_BASE,
                         "frame-manifest.jsonld",
-                        SuiteConfig.LOADER)
+                        TestComponents.ZIP_LOADER)
                 .stream()
                 .filter(TestCase.IS_NOT_V1_0) // skip specVersion == 1.0
                 .forEach(testCase -> printResult(writer, testCase.uri,
-                        (new EarlRunner(testCase)).execute(options -> JsonLd.frame(testCase.input, testCase.frame, options))));
+                        (new EarlRunner(testCase))
+                                .execute(options -> JsonLd.frame(testCase.input, testCase.frame, options))));
     }
 
     public void testRemote(PrintWriter writer) throws JsonLdException {
@@ -177,7 +175,7 @@ public class EarlGenerator {
                     .load(
                             TestManifest.JSON_LD_API_BASE,
                             "remote-doc-manifest.jsonld",
-                            SuiteConfig.LOADER)
+                            TestComponents.ZIP_LOADER)
                     .stream()
                     .filter(TestCase.IS_NOT_V1_0) // skip specVersion == 1.0
                     .forEach(testCase -> {
@@ -192,13 +190,13 @@ public class EarlGenerator {
                                 final var expandOptions = Options.copyOf(options);
 
                                 expandOptions.loader(
-                                        UriRewriter.newBuilder(SuiteConfig.HTTP_LOADER)
+                                        UriRewriter.newBuilder(TestComponents.HTTP_LOADER)
                                                 .rebase(TestManifest.TESTS_BASE,
                                                         server.baseUrl())
                                                 .build());
 
                                 return JsonLd.expand(
-                                        testCase.input, 
+                                        testCase.input,
                                         expandOptions);
                             });
 
@@ -222,18 +220,18 @@ public class EarlGenerator {
                 .format(Instant.now().truncatedTo(ChronoUnit.SECONDS));
 
         String report = """
-                [ a earl:Assertion ;
-                  earl:assertedBy <https://github.com/filip26> ;
-                  earl:subject <https://github.com/filip26/titanium-json-ld> ;
-                  earl:test <%s> ;
-                  earl:result [
-                    a earl:TestResult ;
-                    earl:outcome %s ;
-                    dc:date "%s"^^xsd:dateTime
-                  ] ;
-                  earl:mode earl:automatic
-                ] .
-                """.formatted(
+                        [ a earl:Assertion ;
+                          earl:assertedBy <https://github.com/filip26> ;
+                          earl:subject <https://github.com/filip26/titanium-json-ld> ;
+                          earl:test <%s> ;
+                          earl:result [
+                            a earl:TestResult ;
+                            earl:outcome %s ;
+                            dc:date "%s"^^xsd:dateTime
+                          ] ;
+                          earl:mode earl:automatic
+                        ] .
+                        """.formatted(
                 testUri,
                 passed ? "earl:passed" : "earl:failed",
                 timestamp);
@@ -247,42 +245,42 @@ public class EarlGenerator {
                 .format(Instant.now().truncatedTo(ChronoUnit.SECONDS));
 
         String prefixes = """
-                @prefix dc: <http://purl.org/dc/terms/> .
-                @prefix doap: <http://usefulinc.com/ns/doap#> .
-                @prefix foaf: <http://xmlns.com/foaf/0.1/> .
-                @prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
-                @prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
-                @prefix earl: <http://www.w3.org/ns/earl#> .
-                """;
+                          @prefix dc: <http://purl.org/dc/terms/> .
+                          @prefix doap: <http://usefulinc.com/ns/doap#> .
+                          @prefix foaf: <http://xmlns.com/foaf/0.1/> .
+                          @prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+                          @prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+                          @prefix earl: <http://www.w3.org/ns/earl#> .
+                          """;
 
         String primaryTopic = """
-                <> foaf:primaryTopic <https://github.com/filip26/titanium-json-ld> ;
-                  dc:issued "%s"^^xsd:dateTime ;
-                  foaf:maker <https://github.com/filip26> .
-                """.formatted(timestamp);
+                              <> foaf:primaryTopic <https://github.com/filip26/titanium-json-ld> ;
+                                dc:issued "%s"^^xsd:dateTime ;
+                                foaf:maker <https://github.com/filip26> .
+                              """.formatted(timestamp);
 
         String project = """
-                <https://github.com/filip26/titanium-json-ld> a earl:TestSubject, doap:Project, earl:Software ;
-                  dc:title "Titanium" ;
-                  dc:creator <https://github.com/filip26> ;
-                  doap:name "Titanium" ;
-                  doap:description "A JSON-LD 1.1 Processor & API for Java" ;
-                  doap:developer <https://github.com/filip26> ;
-                  doap:homepage <https://github.com/filip26/titanium-json-ld> ;
-                  doap:license <https://github.com/filip26/titanium-json-ld/blob/main/LICENSE> ;
-                  doap:release [
-                    doap:name "Titanium v%s" ;
-                    doap:revision "%s" ;
-                    doap:created "%s"^^xsd:date
-                  ] ;
-                  doap:programming-language "Java" .
-                """.formatted(VERSION, VERSION, RELEASE_DATE);
+                         <https://github.com/filip26/titanium-json-ld> a earl:TestSubject, doap:Project, earl:Software ;
+                           dc:title "Titanium" ;
+                           dc:creator <https://github.com/filip26> ;
+                           doap:name "Titanium" ;
+                           doap:description "A JSON-LD 1.1 Processor & API for Java" ;
+                           doap:developer <https://github.com/filip26> ;
+                           doap:homepage <https://github.com/filip26/titanium-json-ld> ;
+                           doap:license <https://github.com/filip26/titanium-json-ld/blob/main/LICENSE> ;
+                           doap:release [
+                             doap:name "Titanium v%s" ;
+                             doap:revision "%s" ;
+                             doap:created "%s"^^xsd:date
+                           ] ;
+                           doap:programming-language "Java" .
+                         """.formatted(VERSION, VERSION, RELEASE_DATE);
 
         String person = """
-                <https://github.com/filip26> a earl:Assertor, foaf:Person ;
-                  foaf:name "Filip Kolařík" ;
-                  foaf:homepage <https://github.com/filip26> .
-                """;
+                        <https://github.com/filip26> a earl:Assertor, foaf:Person ;
+                          foaf:name "Filip Kolařík" ;
+                          foaf:homepage <https://github.com/filip26> .
+                        """;
 
         writer.println(prefixes);
         writer.println(primaryTopic);

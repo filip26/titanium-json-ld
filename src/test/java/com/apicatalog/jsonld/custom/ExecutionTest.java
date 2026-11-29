@@ -39,18 +39,18 @@ import com.apicatalog.jsonld.JsonLd;
 import com.apicatalog.jsonld.JsonLdException;
 import com.apicatalog.jsonld.JsonLdException.ErrorCode;
 import com.apicatalog.jsonld.Options;
+import com.apicatalog.jsonld.TestComponents;
 import com.apicatalog.jsonld.loader.DocumentLoader;
 import com.apicatalog.jsonld.loader.StaticLoader;
 import com.apicatalog.jsonld.processor.Expander;
 import com.apicatalog.jsonld.runtime.Execution;
-import com.apicatalog.jsonld.suite.SuiteConfig;
 import com.apicatalog.jsonld.test.JunitRunner;
 import com.apicatalog.web.media.MediaType;
 
 class ExecutionTest {
 
     static final DocumentLoader UTOPIA_LOADER = StaticLoader.newBuilder()
-            .reader(MediaType.JSON_LD, SuiteConfig::read)
+            .reader(MediaType.JSON_LD, TestComponents::read)
             .classpath("https://www.w3.org/ns/credentials/v2", "/com/apicatalog/jsonld/loader/credentials-v2.jsonld")
             .classpath("https://w3id.org/vc-barcodes/v1", "/com/apicatalog/jsonld/loader/vc-barcodes-v1.jsonld")
             .classpath("https://w3id.org/utopia/v2", "/com/apicatalog/jsonld/loader/utopia-v2-context.jsonld")

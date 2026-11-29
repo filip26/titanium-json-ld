@@ -22,17 +22,13 @@ import java.util.stream.Stream;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
-import com.apicatalog.jsonld.JsonLd;
 import com.apicatalog.jsonld.JsonLdException;
-import com.apicatalog.jsonld.loader.ClasspathLoader;
-import com.apicatalog.jsonld.suite.SuiteConfig;
+import com.apicatalog.jsonld.TestComponents;
 import com.apicatalog.jsonld.test.JunitRunner;
 import com.apicatalog.jsonld.test.TestCase;
 import com.apicatalog.jsonld.test.TestManifest;
 
 public class CustomTest {
-
-    static ClasspathLoader LOADER = ClasspathLoader.create(SuiteConfig::read, JsonLd.class);
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("data")
@@ -45,7 +41,7 @@ public class CustomTest {
                 .load(
                         "classpath:/com/apicatalog/jsonld/test/",
                         "manifest.json",
-                        LOADER)
+                        TestComponents.CLASSPATH_LOADER)
                 .stream()
                 .filter(TestCase.IS_NOT_V1_0) // skip specVersion == 1.0
                 .filter(test -> !"#t0008".equals(test.id)) // requires mock server

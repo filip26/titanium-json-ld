@@ -31,7 +31,7 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 import com.apicatalog.jsonld.JsonLdException;
-import com.apicatalog.jsonld.suite.SuiteConfig;
+import com.apicatalog.jsonld.TestComponents;
 import com.apicatalog.jsonld.test.MockServer;
 import com.apicatalog.jsonld.test.TestManifest;
 
@@ -60,7 +60,7 @@ class HttpLoaderTest {
 
         server.when("/no-ct", 200, List.of(), readBytes("/com/apicatalog/jsonld/loader/document.json"));
 
-        var remote = SuiteConfig.HTTP_LOADER.loadDocument(
+        var remote = TestComponents.HTTP_LOADER.loadDocument(
                 URI.create(server.baseUrl() + "/no-ct"),
                 DocumentLoader.defaultOptions());
 
@@ -77,7 +77,7 @@ class HttpLoaderTest {
                 readBytes("/com/apicatalog/jsonld/loader/document.json"));
 
         var ex = assertThrowsExactly(LoaderException.class,
-                () -> SuiteConfig.HTTP_LOADER
+                () -> TestComponents.HTTP_LOADER
                         .loadDocument(
                                 URI.create(server.baseUrl() + "/text.plain"),
                                 DocumentLoader.defaultOptions()));
@@ -94,14 +94,14 @@ class HttpLoaderTest {
                 List.of(Map.entry("Content-Type", "text/plain")),
                 readBytes("/com/apicatalog/jsonld/loader/document.json"));
 
-        var remote = SuiteConfig.HTTP_LOADER
+        var remote = TestComponents.HTTP_LOADER
                 .accept(contentType -> true)
                 .loadDocument(
                         URI.create(server.baseUrl() + "/text.plain"),
                         DocumentLoader.defaultOptions());
 
         // reset shared instance state
-        SuiteConfig.HTTP_LOADER.accept(HttpLoader.JSON_LD_CONTENT);
+        TestComponents.HTTP_LOADER.accept(HttpLoader.JSON_LD_CONTENT);
 
         assertNotNull(remote);
     }
@@ -112,7 +112,7 @@ class HttpLoaderTest {
         server.listen(Duration.ofSeconds(5));
 
         var ex = assertThrowsExactly(LoaderException.class,
-                () -> SuiteConfig.HTTP_LOADER
+                () -> TestComponents.HTTP_LOADER
                         .timeout(Duration.ofMillis(200))
                         .loadDocument(
                                 URI.create(server.baseUrl() + "/text.plain"),
@@ -121,7 +121,7 @@ class HttpLoaderTest {
         server.hangup();
 
         // reset shared instance state
-        SuiteConfig.HTTP_LOADER.timeout(Duration.ofSeconds(5));
+        TestComponents.HTTP_LOADER.timeout(Duration.ofSeconds(5));
 
         assertEquals(LoaderException.ErrorCode.TIMEOUT, ex.code());
     }

@@ -29,6 +29,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 import com.apicatalog.jsonld.JsonLd;
 import com.apicatalog.jsonld.JsonLdException;
 import com.apicatalog.jsonld.Options;
+import com.apicatalog.jsonld.TestComponents;
 import com.apicatalog.jsonld.loader.LoaderException;
 import com.apicatalog.jsonld.loader.UriRewriter;
 import com.apicatalog.jsonld.test.JunitRunner;
@@ -72,7 +73,7 @@ class RemoteTest {
                 var expandOptions = Options.copyOf(options);
 
                 expandOptions.loader(
-                        UriRewriter.newBuilder(SuiteConfig.HTTP_LOADER)
+                        UriRewriter.newBuilder(TestComponents.HTTP_LOADER)
                                 .rebase(TestManifest.TESTS_BASE, server.baseUrl())
                                 .build());
 
@@ -89,7 +90,7 @@ class RemoteTest {
                 .load(
                         TestManifest.JSON_LD_API_BASE,
                         "remote-doc-manifest.jsonld",
-                        SuiteConfig.LOADER)
+                        TestComponents.ZIP_LOADER)
                 .stream()
                 .filter(TestCase.IS_NOT_V1_0) // skip specVersion == 1.0
         ;

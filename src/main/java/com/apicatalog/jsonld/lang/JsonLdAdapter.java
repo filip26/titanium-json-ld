@@ -30,7 +30,7 @@ import com.apicatalog.web.uri.UriUtils;
 /**
  * @since 2.0.0
  */
-public class JsonLdAdapter {
+public final class JsonLdAdapter {
 
     private static final Set<String> GRAPH_ALLOWED_KEYS = Set.of(
             Keywords.GRAPH,
@@ -55,22 +55,22 @@ public class JsonLdAdapter {
      * @param node to check
      * @return <code>true</code> if the provided value is valid node object
      */
-    public static final boolean isNode(final Object node) {
-        return node instanceof Map map
+    public static boolean isNode(Object node) {
+        return node instanceof Map<?, ?> map
                 && ((!map.containsKey(Keywords.VALUE)
                         && !map.containsKey(Keywords.LIST)
                         && !map.containsKey(Keywords.SET))
                         || Set.of(Keywords.CONTEXT, Keywords.GRAPH).containsAll(map.keySet()));
     }
 
-    public static final boolean isReference(final Object node) {
-        return node instanceof Map map
+    public static boolean isReference(Object node) {
+        return node instanceof Map<?, ?> map
                 && map.size() == 1
                 && map.containsKey(Keywords.ID);
     }
 
-    public static final boolean isGraph(Object node) {
-        return node instanceof Map map
+    public static boolean isGraph(Object node) {
+        return node instanceof Map<?, ?> map
                 && map.containsKey(Keywords.GRAPH)
                 && GRAPH_ALLOWED_KEYS.containsAll(map.keySet());
     }
@@ -85,7 +85,7 @@ public class JsonLdAdapter {
      */
     public static boolean isNotGraph(Object node) {
         return node == null
-                || !(node instanceof Map map)
+                || !(node instanceof Map<?, ?> map)
                 || !map.containsKey(Keywords.GRAPH)
                 || !GRAPH_ALLOWED_KEYS.containsAll(map.keySet());
     }
@@ -100,11 +100,11 @@ public class JsonLdAdapter {
      * @return <code>true</code> if the provided value is valid default object
      */
     public static boolean isDefault(Object node) {
-        return node instanceof Map map && map.keySet().contains(Keywords.DEFAULT);
+        return node instanceof Map<?, ?> map && map.keySet().contains(Keywords.DEFAULT);
     }
 
     public static Optional<?> findDefaultValue(Object node) {
-        return node instanceof Map map
+        return node instanceof Map<?, ?> map
                 ? Optional.ofNullable(map.get(Keywords.DEFAULT))
                 : Optional.empty();
     }
@@ -242,7 +242,7 @@ public class JsonLdAdapter {
 
     /* ------ JSON-LD-STAR (Experimental) ----- */
 
-    public static final boolean isAnnotation(final Object node) {
+    public static boolean isAnnotation(final Object node) {
 
         if (node instanceof Collection<?> array) {
             for (final var element : array) {
@@ -269,60 +269,60 @@ public class JsonLdAdapter {
         return false;
     }
 
-    public static boolean isEmbedded(Object node) {
+    public static boolean isEmbedded(final Object node) {
 
-        if (node instanceof Map<?, ?> map) {
+        if (!(node instanceof Map<?, ?> map)) {
+            return false;
+        }
 
-            boolean found = false;
+        boolean found = false;
 
-            for (final var entry : map.entrySet()) {
+        for (final var entry : map.entrySet()) {
 
-                if (entry.getKey().equals(Keywords.INDEX)
-                        || entry.getKey().equals(Keywords.CONTEXT)
-                        || entry.getKey().equals(Keywords.REVERSE)) {
-                    return false;
-                }
-
-                if (!Keywords.TYPE.equals(entry.getKey())
-                        && entry.getKey() instanceof String key
-                        && Keywords.matchForm(key)) {
-                    continue;
-                }
-
-                // validate property name
-                if (!found && (Keywords.TYPE.equals(entry.getKey())
-                        || (entry.getKey() instanceof String key
-                                && UriUtils.isURI(key)))) {
-
-                    // validate property value
-                    var propertyValue = entry.getValue();
-
-                    if (propertyValue instanceof Collection array) {
-
-                        if (array.size() != 1) {
-                            return false;
-                        }
-
-                        propertyValue = array.iterator().next();
-                    }
-
-                    if (propertyValue instanceof Map valueMap
-                            && isValueNode(valueMap)) {
-                        propertyValue = findValue(valueMap).orElse(null);
-                    }
-
-                    if (propertyValue instanceof String
-                            || (propertyValue instanceof Map valueMap
-                                    && isEmbedded(valueMap))) {
-                        found = true;
-                        continue;
-                    }
-                }
+            if (entry.getKey().equals(Keywords.INDEX)
+                    || entry.getKey().equals(Keywords.CONTEXT)
+                    || entry.getKey().equals(Keywords.REVERSE)) {
                 return false;
             }
-            return true;
+
+            if (!Keywords.TYPE.equals(entry.getKey())
+                    && entry.getKey() instanceof String key
+                    && Keywords.matchForm(key)) {
+                continue;
+            }
+
+            // validate property name
+            if (!found && (Keywords.TYPE.equals(entry.getKey())
+                    || (entry.getKey() instanceof String key
+                            && UriUtils.isURI(key)))) {
+
+                // validate property value
+                var propertyValue = entry.getValue();
+
+                if (propertyValue instanceof Collection array) {
+
+                    if (array.size() != 1) {
+                        return false;
+                    }
+
+                    propertyValue = array.iterator().next();
+                }
+
+                if (propertyValue instanceof Map valueMap
+                        && isValueNode(valueMap)) {
+                    propertyValue = findValue(valueMap).orElse(null);
+                }
+
+                if (propertyValue instanceof String
+                        || (propertyValue instanceof Map valueMap
+                                && isEmbedded(valueMap))) {
+                    found = true;
+                    continue;
+                }
+            }
+            return false;
         }
-        return false;
+        return true;
     }
 
     // helpers

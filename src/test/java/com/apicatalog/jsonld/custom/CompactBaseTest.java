@@ -23,7 +23,7 @@ import org.junit.jupiter.api.Test;
 
 import com.apicatalog.jsonld.JsonLd;
 import com.apicatalog.jsonld.Options;
-import com.apicatalog.jsonld.suite.SuiteConfig;
+import com.apicatalog.jsonld.TestComponents;
 import com.apicatalog.jsonld.test.JunitRunner;
 import com.apicatalog.jsonld.test.TestManifest;
 
@@ -36,7 +36,7 @@ class CompactBaseTest {
                 .load(
                         TestManifest.JSON_LD_API_BASE,
                         "compact-manifest.jsonld",
-                        SuiteConfig.LOADER)
+                        TestComponents.ZIP_LOADER)
                 .stream()
                 .filter(o -> "#t0047".equals(o.id))
                 .findFirst().orElseThrow(() -> new IllegalStateException());

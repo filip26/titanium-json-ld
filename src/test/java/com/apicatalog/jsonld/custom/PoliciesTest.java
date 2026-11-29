@@ -25,15 +25,12 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import com.apicatalog.jsonld.Document;
-import com.apicatalog.jsonld.JsonLd;
 import com.apicatalog.jsonld.JsonLdException;
-import com.apicatalog.jsonld.loader.ClasspathLoader;
-import com.apicatalog.jsonld.loader.DocumentLoader;
+import com.apicatalog.jsonld.TestComponents;
 import com.apicatalog.jsonld.loader.StaticLoader;
 import com.apicatalog.jsonld.processor.Expander;
 import com.apicatalog.jsonld.runtime.Execution;
 import com.apicatalog.jsonld.runtime.TermMapCollector;
-import com.apicatalog.jsonld.suite.SuiteConfig;
 import com.apicatalog.jsonld.test.JunitRunner;
 import com.apicatalog.jsonld.test.TestCase;
 import com.apicatalog.jsonld.test.TestManifest;
@@ -41,19 +38,17 @@ import com.apicatalog.web.media.MediaType;
 
 class PoliciesTest {
 
-    static ClasspathLoader LOADER = ClasspathLoader.create(SuiteConfig::read, JsonLd.class);
-
-    static final DocumentLoader UTOPIA_LOADER = StaticLoader.newBuilder()
-            .reader(MediaType.JSON_LD, SuiteConfig::read)
-            .classpath("https://www.w3.org/ns/credentials/v2", "/com/apicatalog/jsonld/loader/credentials-v2.jsonld")
-            .classpath("https://w3id.org/vc-barcodes/v1", "/com/apicatalog/jsonld/loader/vc-barcodes-v1.jsonld")
-            .classpath("https://w3id.org/utopia/v2", "/com/apicatalog/jsonld/loader/utopia-v2-context.jsonld")
-            .fallback(LOADER)
-            .build();
+//    static final DocumentLoader UTOPIA_LOADER = StaticLoader.newBuilder()
+//            .reader(MediaType.JSON_LD, SuiteConfig::read)
+//            .classpath("https://www.w3.org/ns/credentials/v2", "/com/apicatalog/jsonld/loader/credentials-v2.jsonld")
+//            .classpath("https://w3id.org/vc-barcodes/v1", "/com/apicatalog/jsonld/loader/vc-barcodes-v1.jsonld")
+//            .classpath("https://w3id.org/utopia/v2", "/com/apicatalog/jsonld/loader/utopia-v2-context.jsonld")
+//            .fallback(LOADER)
+//            .build();
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("data")
-    void testPolicy(TestCase testCase) {
+    void testExpandPolicy(TestCase testCase) {
 
         final var termMap = new LinkedHashMap<String, Object>();
 
@@ -62,7 +57,7 @@ class PoliciesTest {
             var options = testCase.options();
 
             options.loader(StaticLoader.newBuilder()
-                    .reader(MediaType.JSON_LD, SuiteConfig::read)
+                    .reader(MediaType.JSON_LD, TestComponents::read)
                     .classpath("https://www.w3.org/ns/credentials/v2",
                             "/com/apicatalog/jsonld/loader/credentials-v2.jsonld")
                     .classpath("https://w3id.org/vc-barcodes/v1", "/com/apicatalog/jsonld/loader/vc-barcodes-v1.jsonld")
@@ -101,7 +96,7 @@ class PoliciesTest {
                 .load(
                         "classpath:/com/apicatalog/jsonld/",
                         "policy-manifest.jsonld",
-                        LOADER)
+                        TestComponents.CLASSPATH_LOADER)
                 .stream()
                 .filter(TestCase.IS_NOT_V1_0); // skip specVersion == 1.0
     }

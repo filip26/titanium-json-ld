@@ -33,10 +33,10 @@ import com.apicatalog.jsonld.Comparison;
 import com.apicatalog.jsonld.JsonLd;
 import com.apicatalog.jsonld.JsonLdException;
 import com.apicatalog.jsonld.Options;
+import com.apicatalog.jsonld.TestComponents;
 import com.apicatalog.jsonld.loader.DocumentLoader;
 import com.apicatalog.jsonld.loader.LoaderException;
 import com.apicatalog.jsonld.loader.ZipResourceLoader;
-import com.apicatalog.jsonld.suite.SuiteConfig;
 import com.apicatalog.jsonld.test.TestCase.Type;
 import com.apicatalog.rdf.RdfComparison;
 import com.apicatalog.rdf.model.RdfQuad;
@@ -92,7 +92,7 @@ public class JunitRunner {
         if (testCase.type.contains(Type.FROM_RDF_TEST)) {
             return execute(options -> {
 
-                final var toLd = JsonLd.fromRdf(options).jsonReader(SuiteConfig::read);
+                final var toLd = JsonLd.fromRdf(options).jsonReader(TestComponents::read);
 
                 try {
 
@@ -343,7 +343,7 @@ public class JunitRunner {
         final StringWriter out = new StringWriter();
 
         try (var jsonWriter = new Jackson2Emitter(
-                SuiteConfig.JSON_FACTORY
+                TestComponents.JSON_FACTORY
                         .createGenerator(out)
                         .useDefaultPrettyPrinter())) {
             Tree.write(result, jsonWriter);
@@ -415,7 +415,7 @@ public class JunitRunner {
     @SuppressWarnings("unchecked")
     public static final Map<String, ?> readMap(Class<?> base, final String name) throws JsonLdException, IOException {
         try (final var reader = new InputStreamReader(base.getResourceAsStream(name), StandardCharsets.UTF_8)) {
-            return (Map<String, ?>) SuiteConfig.read(MediaType.JSON, reader);
+            return (Map<String, ?>) TestComponents.read(MediaType.JSON, reader);
         }
     }
 
