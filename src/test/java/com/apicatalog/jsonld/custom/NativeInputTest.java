@@ -43,7 +43,7 @@ import com.apicatalog.rdf.provider.QuadSetProvider;
 
 class NativeInputTest {
 
-    static DocumentLoader UUID_LOADER = StaticLoader.newBuilder()
+    static DocumentLoader UUID_LOADER = StaticLoader.builder()
             .document(
                     "urn:uuid:133e236f-e96a-400b-a009-6f8e08618b99",
                     Map.of(
@@ -84,7 +84,7 @@ class NativeInputTest {
     @Test
     void testExpand() throws JsonLdException, IOException {
 
-        final var result = JsonLd.expand(PL_2_COMPACTED, Options.newOptions());
+        final var result = JsonLd.expand(PL_2_COMPACTED, Options.create());
         assertNotNull(result);
 
         var match = Comparison.equals(
@@ -97,7 +97,7 @@ class NativeInputTest {
     @Test
     void testCompact() throws JsonLdException, IOException {
 
-        final var result = JsonLd.compact(PL_2_EXPANDED, PL_2_CONTEXT, Options.newOptions());
+        final var result = JsonLd.compact(PL_2_EXPANDED, PL_2_CONTEXT, Options.create());
         assertNotNull(result);
 
         var match = Comparison.equals(
@@ -113,7 +113,7 @@ class NativeInputTest {
         final var result = JsonLd.flatten(
                 PL_2_COMPACTED,
                 PL_2_CONTEXT,
-                Options.newOptions());
+                Options.create());
 
         assertNotNull(result);
 
@@ -127,7 +127,7 @@ class NativeInputTest {
     @Test
     void testFrame() throws JsonLdException, IOException {
 
-        final var result = JsonLd.frame(PL_2_COMPACTED, PL_2_FRAME, Options.newOptions());
+        final var result = JsonLd.frame(PL_2_COMPACTED, PL_2_FRAME, Options.create());
         assertNotNull(result);
 
         var match = Comparison.equals(
@@ -145,7 +145,7 @@ class NativeInputTest {
         JsonLd.toRdf(
                 PL_2_COMPACTED,
                 new QuadSetProvider(set)::quad,
-                Options.newOptions());
+                Options.create());
 
         final var expected = readNQuads("/com/apicatalog/jsonld/test/pl-2-quads.nq");
         assertNotNull(expected);

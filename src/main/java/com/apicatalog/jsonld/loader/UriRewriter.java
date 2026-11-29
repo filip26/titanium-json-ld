@@ -41,7 +41,7 @@ public final class UriRewriter implements DocumentLoader {
     }
 
     /** Creates a builder. */
-    public static Builder newBuilder(DocumentLoader loader) {
+    public static Builder builder(DocumentLoader loader) {
         return new Builder(Map.of(), Map.of(), loader);
     }
 

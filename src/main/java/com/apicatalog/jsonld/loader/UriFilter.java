@@ -43,11 +43,11 @@ public final class UriFilter implements DocumentLoader {
         this.loader = loader;
     }
 
-    public static Builder newWhitelist(DocumentLoader loader) {
+    public static Builder whitelist(DocumentLoader loader) {
         return new Builder(loader, false);
     }
 
-    public static Builder newBlacklist(DocumentLoader loader) {
+    public static Builder blacklist(DocumentLoader loader) {
         return new Builder(loader, true);
     }
 

@@ -56,7 +56,7 @@ class PoliciesTest {
         try {
             var options = testCase.options();
 
-            options.loader(StaticLoader.newBuilder()
+            options.loader(StaticLoader.builder()
                     .reader(MediaType.JSON_LD, TestComponents::read)
                     .classpath("https://www.w3.org/ns/credentials/v2",
                             "/com/apicatalog/jsonld/loader/credentials-v2.jsonld")

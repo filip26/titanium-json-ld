@@ -46,12 +46,12 @@ import com.apicatalog.jsonld.loader.LoaderException.ErrorCode;
  *
  * <pre>{@code
  * 
- * static final var httpLoader = HttpLoader.newLoader(parser);
+ * static final var httpLoader = HttpLoader.create(parser);
  * 
- * DocumentLoader loader = SchemeRouter.newBuilder()
+ * DocumentLoader loader = SchemeRouter.create()
  *         .route("https", httpLoader)
  *         .route("file", new FileLoader(parser))
- *         .fallback(StaticLoader.newBuilder().set(url, document).build())
+ *         .fallback(StaticLoader.builder().set(url, document).build())
  *         .build();
  * }</pre>
  *
@@ -70,7 +70,7 @@ public final class SchemeRouter implements DocumentLoader {
     }
 
     /** Creates a new builder for configuring a {@code SchemeRouter}. */
-    public static Builder newBuilder() {
+    public static Builder builder() {
         return new Builder();
     }
 

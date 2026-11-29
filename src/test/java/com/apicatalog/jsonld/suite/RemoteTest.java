@@ -73,7 +73,7 @@ class RemoteTest {
                 var expandOptions = Options.copyOf(options);
 
                 expandOptions.loader(
-                        UriRewriter.newBuilder(TestComponents.HTTP_LOADER)
+                        UriRewriter.builder(TestComponents.HTTP_LOADER)
                                 .rebase(TestManifest.TESTS_BASE, server.baseUrl())
                                 .build());
 

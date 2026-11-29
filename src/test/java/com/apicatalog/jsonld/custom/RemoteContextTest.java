@@ -61,7 +61,7 @@ class RemoteContextTest {
         JsonLd.toRdf(
                 document,
                 new QuadSetProvider(result)::quad,
-                Options.newOptions()
+                Options.create()
                         .expandContext(context)
                         .rdfJsonWriter(json -> new String(Jcs.canonize(json))));
 
@@ -97,7 +97,7 @@ class RemoteContextTest {
         JsonLd.toRdf(
                 document,
                 new QuadSetProvider(result)::quad,
-                Options.newOptions().expandContext(context));
+                Options.create().expandContext(context));
 
         try (final var is = getClass().getResourceAsStream("/com/apicatalog/jsonld/test/issue61-out.nq")) {
 

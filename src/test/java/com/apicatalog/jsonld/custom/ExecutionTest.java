@@ -49,7 +49,7 @@ import com.apicatalog.web.media.MediaType;
 
 class ExecutionTest {
 
-    static final DocumentLoader UTOPIA_LOADER = StaticLoader.newBuilder()
+    static final DocumentLoader UTOPIA_LOADER = StaticLoader.builder()
             .reader(MediaType.JSON_LD, TestComponents::read)
             .classpath("https://www.w3.org/ns/credentials/v2", "/com/apicatalog/jsonld/loader/credentials-v2.jsonld")
             .classpath("https://w3id.org/vc-barcodes/v1", "/com/apicatalog/jsonld/loader/vc-barcodes-v1.jsonld")

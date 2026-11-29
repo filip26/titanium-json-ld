@@ -34,7 +34,7 @@ import com.fasterxml.jackson.core.JsonFactory;
 
 public class TestComponents {
 
-    public static final DocumentLoader ZIP_LOADER = UriFilter.newBlacklist(new ZipResourceLoader(TestComponents::read))
+    public static final DocumentLoader ZIP_LOADER = UriFilter.blacklist(new ZipResourceLoader(TestComponents::read))
             .base("http:")
             .base("https:")
             .build();

@@ -60,7 +60,7 @@ class FramingReversePerformanceTest {
 
         final long startTime = System.currentTimeMillis();
 
-        final var framed = JsonLd.frame(document, frame, Options.newOptions());
+        final var framed = JsonLd.frame(document, frame, Options.create());
 
         final long endTime = System.currentTimeMillis();
 

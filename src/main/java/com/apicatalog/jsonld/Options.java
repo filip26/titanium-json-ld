@@ -42,14 +42,14 @@ import com.apicatalog.web.uri.UriValidationPolicy;
  * </p>
  *
  * <pre>{@code
- * Options options = Options.newOptions()
+ * Options options = Options.create()
  *         .base(URI.create("https://example.com/"))
  *         .compactArrays(true)
  *         .ordered(false);
  * }</pre>
  *
  * <p>
- * Use {@link #newOptions()} to create a new options instance with default
+ * Use {@link #create()} to create a new options instance with default
  * settings, {@link #with(DocumentLoader)} to initialize with a custom document
  * loader, or {@link #copyOf(Options)} to obtain a copy of an existing options
  * object.
@@ -247,7 +247,7 @@ public final class Options {
      *
      * @return a new options object
      */
-    public static final Options newOptions() {
+    public static final Options create() {
         return new Options();
     }
 

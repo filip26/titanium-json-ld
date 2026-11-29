@@ -69,17 +69,17 @@ public final class StaticLoader implements DocumentLoader {
     }
 
     /** Creates a new empty builder. */
-    public static Builder newBuilder() {
-        return newBuilder(Map.of());
+    public static Builder builder() {
+        return builder(Map.of());
     }
 
     /** Creates a builder initialized from an existing {@code StaticLoader}. */
-    public static Builder newBuilder(StaticLoader loader) {
+    public static Builder builder(StaticLoader loader) {
         return new Builder(loader.resources, loader.loader);
     }
 
     /** Creates a builder initialized with a predefined resource map. */
-    public static Builder newBuilder(Map<URI, Document> resources) {
+    public static Builder builder(Map<URI, Document> resources) {
         return new Builder(Objects.requireNonNull(resources), null);
     }
 

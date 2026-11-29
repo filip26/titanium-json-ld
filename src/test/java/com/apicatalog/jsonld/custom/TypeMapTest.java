@@ -60,7 +60,7 @@ class TypeMapTest {
         try {
             var options = testCase.options();
 
-            options.loader(StaticLoader.newBuilder(TermMapTest.STATIC_LOADER)
+            options.loader(StaticLoader.builder(TermMapTest.STATIC_LOADER)
                     .fallback(options.loader())
                     .build());
 

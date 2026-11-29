@@ -173,7 +173,7 @@ public final class TestCase {
     public Options options() {
         return options.setup(
                 Options.with(
-                        UriRewriter.newBuilder(loader)
+                        UriRewriter.builder(loader)
                                 .rebase(baseUri, testsBase)
                                 .build())
                         .ordered(true));

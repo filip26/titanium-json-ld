@@ -40,7 +40,7 @@ import com.apicatalog.web.media.MediaType;
 
 class TermMapTest {
 
-    static StaticLoader STATIC_LOADER = StaticLoader.newBuilder()
+    static StaticLoader STATIC_LOADER = StaticLoader.builder()
             .reader(MediaType.JSON_LD, TestComponents::read)
             .classpath("https://www.w3.org/ns/credentials/v2",
                     "/com/apicatalog/jsonld/loader/credentials-v2.jsonld")
@@ -58,7 +58,7 @@ class TermMapTest {
         try {
             var options = testCase.options();
 
-            options.loader(StaticLoader.newBuilder(STATIC_LOADER)
+            options.loader(StaticLoader.builder(STATIC_LOADER)
                     .fallback(options.loader())
                     .build());
 
