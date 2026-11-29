@@ -218,7 +218,11 @@ public final class ObjectExpansion {
                 final List<String> terms;
 
                 if (typeValue instanceof Collection<?> typeSet) {
-                    terms = new ArrayList<>((Collection<String>) typeSet);
+                    
+                    @SuppressWarnings("unchecked")
+                    var typeStringSet = (Collection<String>) typeSet;
+                    
+                    terms = new ArrayList<>(typeStringSet);
                     Collections.sort(terms);
 
                 } else if (typeValue instanceof String typeString) {

@@ -21,8 +21,8 @@ import com.apicatalog.jsonld.JsonLdException;
 import com.apicatalog.jsonld.Options;
 
 @FunctionalInterface
-public interface TestMethod {
+public interface TestMethod<T> {
 
-    Object invoke(Options options) throws JsonLdException, IOException;
+    T invoke(Options options) throws JsonLdException, IOException;
 
 }

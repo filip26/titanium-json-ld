@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package com.apicatalog.jsonld.test;
+package com.apicatalog.jsonld.earl;
 
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 
@@ -23,7 +23,10 @@ import java.util.Set;
 
 import com.apicatalog.jsonld.JsonLdException;
 import com.apicatalog.jsonld.Options;
-import com.apicatalog.jsonld.test.TestCase.Type;
+import com.apicatalog.jsonld.test.JunitRunner;
+import com.apicatalog.jsonld.test.TestCase;
+import com.apicatalog.jsonld.test.TestMethod;
+import com.apicatalog.rdf.model.RdfQuad;
 
 public class EarlRunner {
 
@@ -33,7 +36,7 @@ public class EarlRunner {
         this.testCase = testCase;
     }
 
-    public boolean execute(TestMethod method) {
+    public boolean execute(TestMethod<?> method) {
 
         assertNotNull(testCase.baseUri);
         assertNotNull(testCase.input);
@@ -43,34 +46,13 @@ public class EarlRunner {
         assertNotNull(options);
         assertNotNull(options.loader());
 
-        Object result = null;
-
         try {
 
-            result = method.invoke(options);
+            var result = method.invoke(options);
 
             if (result == null || testCase.expectErrorCode != null) {
                 return false;
             }
-
-            if ((result instanceof Set) && testCase.expect == null && testCase.type.contains(Type.POSITIVE_SYNTAX_TEST)) {
-                return true;
-
-            } else if (testCase.expect == null) {
-                return false;
-            }
-
-            if (result instanceof Set quads) {  //FIXME
-                return JunitRunner.validateQuads(testCase, options, quads, false);
-            }
-//
-//            if (result instanceof JsonStructure json) {
-//                return JunitRunner.validateJsonLd(
-//                        testCase, 
-//                        options, 
-//                        json, 
-//                        false);
-//            }
 
             return JunitRunner.validateJsonLd(
                     testCase,
@@ -78,6 +60,37 @@ public class EarlRunner {
                     result,
                     false);
 
+        } catch (IOException e) {
+            throw new IllegalStateException(e);
+
+        } catch (JsonLdException e) {
+            return Objects.equals(e.code(), testCase.expectErrorCode);
+
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+        return false;
+    }
+
+    public boolean executeToRdf(final TestMethod<Set<RdfQuad>> method) {
+
+        assertNotNull(testCase.baseUri);
+        assertNotNull(testCase.input);
+
+        final Options options = testCase.options();
+
+        assertNotNull(options);
+        assertNotNull(options.loader());
+
+        try {
+
+            var result = method.invoke(options);
+
+            if (result == null || testCase.expectErrorCode != null) {
+                return false;
+            }
+
+            return JunitRunner.validateQuads(testCase, options, result, false);
 
         } catch (IOException e) {
             throw new IllegalStateException(e);
@@ -85,11 +98,10 @@ public class EarlRunner {
         } catch (JsonLdException e) {
             return Objects.equals(e.code(), testCase.expectErrorCode);
 
-//        } catch (RdfConsumerException e) {
-//            if (e.getCause() instanceof JsonLdException) {
-//                return Objects.equals(((JsonLdException) e.getCause()).code(), testCase.expectErrorCode);
-//            }
+        } catch (Exception e) {
+            e.printStackTrace();
         }
-//        return false;
+        return false;
     }
+
 }

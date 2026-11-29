@@ -82,7 +82,7 @@ public class JunitRunner {
         }
 
         if (testCase.type.contains(Type.TO_RDF_TEST)) {
-            return execute(options -> {
+            return executeToRdf(options -> {
                 final var set = new LinkedHashSet<RdfQuad>();
                 JsonLd.toRdf(testCase.input, new QuadSetProvider(set)::quad, options);
                 return set;
@@ -116,7 +116,7 @@ public class JunitRunner {
         throw new IllegalStateException("An uknown test type to execute = " + testCase.type + ".");
     }
 
-    public boolean execute(final TestMethod method) {
+    public boolean execute(final TestMethod<?> method) {
 
         assertNotNull(testCase.baseUri);
         assertNotNull(testCase.input);
@@ -138,10 +138,6 @@ public class JunitRunner {
                 }
                 fail("Expected error [" + testCase.expectErrorCode + "] but got " + result + "");
                 return false;
-            }
-
-            if (testCase.type.contains(TestCase.Type.TO_RDF_TEST)) {
-                return validateQuads(testCase, options, (Set<RdfQuad>) result, true);
             }
 
             return validateJsonLd(
@@ -175,7 +171,7 @@ public class JunitRunner {
         return false;
     }
 
-    public boolean executeToRdf(final TestMethod method) {
+    public boolean executeToRdf(final TestMethod<Set<RdfQuad>> method) {
 
         assertNotNull(testCase.baseUri);
         assertNotNull(testCase.input);
@@ -185,11 +181,9 @@ public class JunitRunner {
         assertNotNull(options);
         assertNotNull(options.loader());
 
-        Object result = null;
-
         try {
 
-            result = method.invoke(options);
+            var result = method.invoke(options);
 
             assertNotNull(result, "A result is expected but got null");
 
@@ -201,7 +195,7 @@ public class JunitRunner {
                 return false;
             }
 
-            return validateQuads(testCase, options, (Set<RdfQuad>) result, true);
+            return validateQuads(testCase, options, result, true);
 
         } catch (IOException e) {
             fail(e);
@@ -417,7 +411,7 @@ public class JunitRunner {
         assertNotNull(set);
         return set;
     }
-    
+
     @SuppressWarnings("unchecked")
     public static final Map<String, ?> readMap(Class<?> base, final String name) throws JsonLdException, IOException {
         try (final var reader = new InputStreamReader(base.getResourceAsStream(name), StandardCharsets.UTF_8)) {
