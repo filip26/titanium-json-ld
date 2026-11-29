@@ -341,7 +341,7 @@ public final class JsonLdAdapter {
      * @return a non-null {@link Collection} representing the node's contents.
      */
 
-    public static SequencedCollection<? extends Object> asCollection(Object node) {
+    public static SequencedCollection<?> asCollection(Object node) {
         if (node == null) {
             var result = new ArrayList<>(1);
             result.add(null);
@@ -361,7 +361,10 @@ public final class JsonLdAdapter {
     }
 
     public static boolean isScalar(Object node) {
-        return node == null || node instanceof String || node instanceof Boolean || node instanceof Number;
+        return node == null
+                || node instanceof String
+                || node instanceof Boolean
+                || node instanceof Number;
     }
 
     public static boolean isEmptyOrNull(Object node) {

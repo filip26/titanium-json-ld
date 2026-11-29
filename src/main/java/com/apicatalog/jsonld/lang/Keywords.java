@@ -19,8 +19,7 @@ import java.util.Set;
 
 /**
  * JSON-LD 1.1 keywords, framing keywords, and experimental JSON-LD-star
- * keywords used during document parsing, expansion, compaction, flattening, and
- * framing.
+ * keywords used during JSON-LD transformations.
  *
  * @see <a href="https://www.w3.org/TR/json-ld11/#keywords">JSON-LD Keywords</a>
  */

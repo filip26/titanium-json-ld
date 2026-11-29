@@ -49,6 +49,64 @@ import com.apicatalog.jsonld.tordf.JsonLdToQuads.QuadConsumer;
  */
 public final class JsonLd {
 
+    /**
+     * Represents supported JSON-LD versions.
+     */
+    public enum Version {
+
+        /**
+         * JSON-LD 1.0 specification version.
+         */
+        V1_0("json-ld-1.0"),
+
+        /**
+         * JSON-LD 1.1 specification version.
+         */
+        V1_1("json-ld-1.1");
+
+        private final String text;
+
+        /**
+         * Creates a version constant with its string identifier.
+         *
+         * @param text version identifier string
+         */
+        Version(final String text) {
+            this.text = text;
+        }
+
+        /**
+         * Gets {@link Version} from a string value.
+         *
+         * @param version textual representation of the JSON-LD version
+         * @return the corresponding {@link Version}, or {@code null} if unrecognized
+         * @throws NullPointerException if {@code version} is null
+         */
+        public static Version from(String version) {
+
+            Objects.requireNonNull(version);
+
+            if ("1.1".equals(version) || V1_1.text.equalsIgnoreCase(version)) {
+                return V1_1;
+            }
+
+            if ("1.0".equals(version) || V1_0.text.equalsIgnoreCase(version)) {
+                return V1_0;
+            }
+            return null;
+        }
+
+        /**
+         * Returns the string form of this version.
+         *
+         * @return the JSON-LD version identifier
+         */
+        @Override
+        public String toString() {
+            return text;
+        }
+    }
+
     private JsonLd() {
         // Prevents instantiation of this utility class.
     }
@@ -219,6 +277,82 @@ public final class JsonLd {
                 runtime);
     }
 
+    /**
+     * Compacts a JSON-LD document provided as a {@link Collection} using a context
+     * provided as a {@link Collection}.
+     *
+     * @param document a {@link Collection} representing the JSON-LD document to
+     *                 compact
+     * @param context  a {@link Collection} representation of the context to use
+     * @param options  options to configure compaction
+     * @return the compacted JSON-LD document
+     * @throws JsonLdException if compaction fails
+     */
+    public static Map<String, ?> compact(
+            Collection<?> document,
+            Collection<?> context,
+            Options options) throws JsonLdException {
+
+        final var runtime = Execution.of(options);
+
+        return Compactor.compact(
+                Compactor.expand(document, options, runtime),
+                null,
+                context,
+                options,
+                runtime);
+    }
+
+    /**
+     * Compacts a JSON-LD document provided as a {@link Map} using a context
+     * provided as a {@link Map}.
+     *
+     * @param document a {@link Map} representing the JSON-LD document to compact
+     * @param context  a {@link Map} representation of the context to use
+     * @param options  options to configure compaction
+     * @return the compacted JSON-LD document
+     * @throws JsonLdException if compaction fails
+     */
+    public static Map<String, ?> compact(
+            Map<String, ?> document,
+            Map<String, ?> context,
+            Options options) throws JsonLdException {
+
+        final var runtime = Execution.of(options);
+
+        return Compactor.compact(
+                Compactor.expand(document, options, runtime),
+                null,
+                context,
+                options,
+                runtime);
+    }
+
+    /**
+     * Compacts a JSON-LD document provided as a {@link Map} using a context
+     * provided as a {@link Collection}.
+     *
+     * @param document a {@link Map} representing the JSON-LD document to compact
+     * @param context  a {@link Collection} representation of the context to use
+     * @param options  options to configure compaction
+     * @return the compacted JSON-LD document
+     * @throws JsonLdException if compaction fails
+     */
+    public static Map<String, ?> compact(
+            Map<String, ?> document,
+            Collection<?> context,
+            Options options) throws JsonLdException {
+
+        final var runtime = Execution.of(options);
+
+        return Compactor.compact(
+                Compactor.expand(document, options, runtime),
+                null,
+                context,
+                options,
+                runtime);
+    }
+
     /* --- FLATTEN -- */
 
     /**
@@ -257,6 +391,49 @@ public final class JsonLd {
                 context != null
                         ? Context.load(context, options.loader()).content()
                         : null,
+                options,
+                Execution.of(options));
+    }
+
+    /**
+     * Flattens the given input and compacts it using a context.
+     *
+     * @param document {@link Document} representing the JSON-LD document to flatten
+     * @param context  {@link URI} referencing the context to use when flattening
+     * @param options  options to configure flattening
+     * @return the flattened JSON-LD document; {@link Map} or {@link Collection}.
+     * @throws JsonLdException if flattening fails
+     */
+    public static Object flatten(
+            Document document,
+            URI context,
+            Options options) throws JsonLdException {
+        return Flattener.flatten(
+                document,
+                context != null
+                        ? Context.load(context, options.loader()).content()
+                        : null,
+                options,
+                Execution.of(options));
+    }
+
+    /**
+     * Flattens the given input and compacts it using a context.
+     *
+     * @param document {@link URI} referencing JSON-LD document to flatten
+     * @param context  {@link Document} representing the context to use when
+     *                 flattening
+     * @param options  options to configure flattening
+     * @return the flattened JSON-LD document; {@link Map} or {@link Collection}.
+     * @throws JsonLdException if flattening fails
+     */
+    public static Object flatten(
+            URI document,
+            Document context,
+            Options options) throws JsonLdException {
+        return Flattener.flatten(
+                Document.load(document, options),
+                context,
                 options,
                 Execution.of(options));
     }
@@ -318,7 +495,7 @@ public final class JsonLd {
             Options options) throws JsonLdException {
         return flatten(
                 document,
-                null,
+                (Map<String, ?>) null,
                 options);
     }
 
@@ -345,6 +522,28 @@ public final class JsonLd {
     }
 
     /**
+     * Flattens JSON-LD document and applies a context, both provided as
+     * {@link Map}.
+     *
+     * @param document a {@link Map} representation of the JSON-LD document to
+     *                 flatten
+     * @param context  a {@link Collection} representation of the context to apply
+     * @param options  options to configure flattening
+     * @return the flattened JSON-LD document; {@link Map} or {@link Collection}.
+     * @throws JsonLdException if flattening fails
+     */
+    public static Object flatten(
+            Map<String, ?> document,
+            Collection<?> context,
+            Options options) throws JsonLdException {
+        return Flattener.flatten(
+                document,
+                context,
+                options,
+                Execution.of(options));
+    }
+
+    /**
      * Flattens a JSON-LD document provided as a {@link Collection}.
      *
      * @param document a {@link Collection} representing the JSON-LD document to
@@ -357,7 +556,7 @@ public final class JsonLd {
             Collection<?> document,
             Options options) throws JsonLdException {
         return flatten(document,
-                null,
+                (Map<String, ?>) null,
                 options);
     }
 
@@ -383,6 +582,27 @@ public final class JsonLd {
                 Execution.of(options));
     }
 
+    /**
+     * Flattens a JSON-LD document provided as a {@link Collection} and applies a
+     * context.
+     *
+     * @param document a {@link Collection} representing the JSON-LD document to
+     *                 flatten
+     * @param context  a {@link Collection} representation of the context to apply
+     * @param options  options to configure flattening
+     * @return the flattened JSON-LD document; {@link Map} or {@link Collection}.
+     * @throws JsonLdException if flattening fails
+     */
+    public static Object flatten(
+            Collection<?> document,
+            Collection<?> context,
+            Options options) throws JsonLdException {
+        return Flattener.flatten(
+                document,
+                context,
+                options,
+                Execution.of(options));
+    }
     /* --- FRAME -- */
 
     /**
@@ -464,6 +684,40 @@ public final class JsonLd {
      */
     public static Map<String, ?> frame(
             Map<String, ?> document,
+            Map<String, ?> frame,
+            Options options) throws JsonLdException {
+
+        final var runtime = Execution.of(options);
+
+        final var contextNode = Frame.unwrapContext(frame);
+
+        return Context.inject(
+                Framer.frame(
+                        Framer.expand(document, options, runtime),
+                        Frame.create(frame, options, runtime),
+                        Framer.context(
+                                null,
+                                contextNode,
+                                options.base(),
+                                options,
+                                runtime),
+                        options),
+                contextNode);
+    }
+
+    /**
+     * Frames a JSON-LD document and frame provided as {@link Collection}
+     * representations.
+     *
+     * @param document a {@link Collection} representation of the JSON-LD document
+     *                 to frame
+     * @param frame    a {@link Map} representation of the JSON-LD frame to apply
+     * @param options  options to configure framing
+     * @return the framed JSON-LD document
+     * @throws JsonLdException if framing fails
+     */
+    public static Map<String, ?> frame(
+            Collection<?> document,
             Map<String, ?> frame,
             Options options) throws JsonLdException {
 
@@ -617,65 +871,5 @@ public final class JsonLd {
      */
     public static QuadsToJsonLd fromRdf(Options options) {
         return new QuadsToJsonLd().options(options);
-    }
-
-    /* --- TYPES --- */
-
-    /**
-     * Represents supported JSON-LD versions.
-     */
-    public enum Version {
-
-        /**
-         * JSON-LD 1.0 specification version.
-         */
-        V1_0("json-ld-1.0"),
-
-        /**
-         * JSON-LD 1.1 specification version.
-         */
-        V1_1("json-ld-1.1");
-
-        private final String text;
-
-        /**
-         * Creates a version constant with its string identifier.
-         *
-         * @param text version identifier string
-         */
-        Version(final String text) {
-            this.text = text;
-        }
-
-        /**
-         * Gets {@link Version} from a string value.
-         *
-         * @param version textual representation of the JSON-LD version
-         * @return the corresponding {@link Version}, or {@code null} if unrecognized
-         * @throws NullPointerException if {@code version} is null
-         */
-        public static Version from(String version) {
-
-            Objects.requireNonNull(version);
-
-            if ("1.1".equals(version) || V1_1.text.equalsIgnoreCase(version)) {
-                return V1_1;
-            }
-
-            if ("1.0".equals(version) || V1_0.text.equalsIgnoreCase(version)) {
-                return V1_0;
-            }
-            return null;
-        }
-
-        /**
-         * Returns the string form of this version.
-         *
-         * @return the JSON-LD version identifier
-         */
-        @Override
-        public String toString() {
-            return text;
-        }
     }
 }

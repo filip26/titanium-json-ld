@@ -49,28 +49,6 @@ import com.apicatalog.web.uri.BlankNode;
  */
 public final class Framer {
 
-    public static Map<String, ?> frame(
-            Document document,
-            Document frame,
-            Options options,
-            Execution runtime) throws JsonLdException {
-
-        final var contextNode = Frame.unwrapContext(frame.content());
-
-        return Context.inject(
-                Framer.frame(
-                        Framer.expand(document, options, runtime),
-                        Frame.create(frame, options, runtime),
-                        Framer.context(
-                                document.url(),
-                                contextNode,
-                                Frame.contextBase(frame, options),
-                                options,
-                                runtime),
-                        options),
-                contextNode);
-    }
-
     public static Context context(
             URI baseUrl,
             Object localContext,
@@ -110,6 +88,44 @@ public final class Framer {
                 options.base(),
                 Options.copyOf(options).ordered(false),
                 runtime);
+    }
+
+    public static Collection<?> expand(
+            Collection<?> document,
+            Options options,
+            Execution runtime) throws JsonLdException {
+        return Expander.expand(
+                document,
+                Expander.context(
+                        null,
+                        null,
+                        options,
+                        runtime),
+                options.base(),
+                Options.copyOf(options).ordered(false),
+                runtime);
+    }
+
+    public static Map<String, ?> frame(
+            Document document,
+            Document frame,
+            Options options,
+            Execution runtime) throws JsonLdException {
+
+        final var contextNode = Frame.unwrapContext(frame.content());
+
+        return Context.inject(
+                Framer.frame(
+                        Framer.expand(document, options, runtime),
+                        Frame.create(frame, options, runtime),
+                        Framer.context(
+                                document.url(),
+                                contextNode,
+                                Frame.contextBase(frame, options),
+                                options,
+                                runtime),
+                        options),
+                contextNode);
     }
 
     public static Map<String, ?> frame(
