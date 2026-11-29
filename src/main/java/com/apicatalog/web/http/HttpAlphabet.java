@@ -17,22 +17,46 @@ package com.apicatalog.web.http;
 
 import java.util.function.IntPredicate;
 
+/**
+ * Character classification predicates for HTTP header lexical tokens and quoted
+ * text.
+ */
 public final class HttpAlphabet {
-
+    /**
+     * Matches ASCII letters {@code A-Z} and {@code a-z}.
+     */
     public static final IntPredicate ALPHA = ch -> ch >= 'a' && ch <= 'z' || ch >= 'A' && ch <= 'Z';
 
+    /**
+     * Matches ASCII digits {@code 0-9}.
+     */
     public static final IntPredicate DIGIT = ch -> ch >= '0' && ch <= '9';
 
+    /**
+     * Matches HTTP whitespace: space ({@code 0x20}) and horizontal tab
+     * ({@code 0x09}).
+     */
     public static final IntPredicate WHITESPACE = ch -> ch == 0x20 || ch == 0x09;
 
+    /**
+     * Matches HTTP token characters ({@code tchar}) from RFC 7230/9110.
+     */
     public static final IntPredicate T_CHAR = ALPHA.or(
             DIGIT.or(
                     ch -> ch == '!' || ch == '#' || ch == '$' || ch == '%' || ch == '&' || ch == '\''
                             || ch == '*' || ch == '+' || ch == '-' || ch == '.' || ch == '^'
                             || ch == '_' || ch == '`' || ch == '|' || ch == '~'));
 
+    /**
+     * Matches obsolete text octets ({@code obs-text} in {@code 0x80..0xFF}).
+     */
     public static final IntPredicate OBS_TEXT = ch -> ch >= 0x80 && ch <= 0xff;
 
+    /**
+     * Matches characters allowed inside quoted strings ({@code qdtext}):
+     * whitespace, {@link #OBS_TEXT}, and printable ASCII except double quote
+     * ({@code 0x22}) and backslash ({@code 0x5C}).
+     */
     public static final IntPredicate QD_TEXT = OBS_TEXT.or(
             ch -> ch == 0x09
                     || ch == 0x20
@@ -41,5 +65,6 @@ public final class HttpAlphabet {
                     || ch >= 0x5d && ch <= 0x7e);
 
     private HttpAlphabet() {
+        // Prevents instantiation of this utility class.
     }
 }

@@ -237,7 +237,7 @@ public class MockServer implements AutoCloseable {
 
             String linkValue = testCase.options.httpLink.iterator().next();
 
-            Link link = Link.of(linkValue, URI.create(".")).iterator().next();
+            Link link = Link.from(linkValue, URI.create(".")).iterator().next();
 
             final MediaType contentType;
 

@@ -38,7 +38,7 @@ import java.util.Set;
  * </p>
  *
  * <h2>Examples</h2>
- * 
+ *
  * <pre>{@code
  * MediaType jsonLd = MediaType.JSON_LD;
  * MediaType html = MediaType.of("text/html");
@@ -46,6 +46,12 @@ import java.util.Set;
  * boolean matches = jsonLd.match(MediaType.of("application/ld+json"));
  * }</pre>
  *
+ * @param type       primary media type token (for example,
+ *                   {@code "application"} or {@code "text"})
+ * @param subtype    media subtype token (for example, {@code "json"} or
+ *                   {@code "ld+json"})
+ * @param parameters optional map of parameter names to parameter value lists,
+ *                   normalized to an immutable map
  * @see <a href=
  *      "https://datatracker.ietf.org/doc/html/rfc7231#section-3.1.1.1">RFC 7231
  *      §3.1.1.1</a>
@@ -89,6 +95,10 @@ public record MediaType(
     /** {@code application/yaml} */
     public static final MediaType YAML = new MediaType(TYPE_APPLICATION, "yaml");
 
+    /**
+     * Wildcard media type {@code *}{@code /}{@code *} matching any type and
+     * subtype.
+     */
     public static final MediaType ANY = new MediaType(WILDCARD, WILDCARD);
 
     /**
@@ -126,7 +136,7 @@ public record MediaType(
      * @throws NullPointerException if {@code value} is {@code null}
      * @see MediaTypeParser
      */
-    public static final MediaType from(final String value) {
+    public static final MediaType from(String value) {
         if (Objects.requireNonNull(value).isBlank()) {
             return null;
         }
@@ -140,7 +150,7 @@ public record MediaType(
      * @return {@code true} if both types and subtypes match, or if either uses a
      *         wildcard
      */
-    public boolean match(final MediaType mediaType) {
+    public boolean match(MediaType mediaType) {
         return mediaType != null && match(mediaType.type, mediaType.subtype);
     }
 
@@ -153,7 +163,7 @@ public record MediaType(
      * @return {@code true} if both type and subtype match according to wildcard
      *         rules
      */
-    public boolean match(final String type, final String subtype) {
+    public boolean match(String type, String subtype) {
         return (WILDCARD.equals(this.type)
                 || WILDCARD.equals(type)
                 || Objects.equals(this.type, type))
@@ -171,7 +181,9 @@ public record MediaType(
      * RFC&nbsp;7231&nbsp;Section&nbsp;3.1.1.1</a>.
      * </p>
      *
-     * <p>Examples</p>
+     * <p>
+     * Examples
+     * </p>
      * 
      * <pre>{@code
      * new MediaType("application", "ld+json").toString();
@@ -229,7 +241,7 @@ public record MediaType(
      * @return an unmodifiable list of parameter values, or an empty list if none
      *         exist
      */
-    public List<String> parameters(final String name) {
+    public List<String> parameters(String name) {
         return Optional.ofNullable(parameters.get(name)).map(List::copyOf).orElse(List.of());
     }
 
@@ -244,7 +256,7 @@ public record MediaType(
      * @return an {@link Optional} containing the first parameter value, or an empty
      *         {@code Optional} if no value is present
      */
-    public Optional<String> findFirstParameter(final String name) {
+    public Optional<String> findFirstParameter(String name) {
         return Optional.ofNullable(parameters.get(name)).map(p -> p.get(0));
     }
 }

@@ -120,7 +120,7 @@ public class EarlGenerator {
                 .stream()
                 .filter(TestCase.IS_NOT_V1_0) // skip specVersion == 1.0
                 .forEach(testCase -> printResult(writer, testCase.uri,
-                        (new EarlRunner(testCase)).execute(options -> {
+                        (new EarlRunner(testCase)).executeToRdf(options -> {
                             final var set = new LinkedHashSet<RdfQuad>();
                             JsonLd.toRdf(testCase.input, new QuadSetProvider(set)::quad, options);
                             return set;

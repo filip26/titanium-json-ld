@@ -25,14 +25,14 @@ public final class UriUtils {
     private UriUtils() {
     }
 
-    public static final boolean isURI(final String value) {
+    public static boolean isURI(final String value) {
         return value != null
                 && !value.isBlank()
                 && !Keywords.matchForm(value.strip())
                 && create(value.strip()) != null;
     }
 
-    public static final URI create(final String uri) {
+    public static URI create(final String uri) {
 
         var uriValue = Objects.requireNonNull(
                 uri, "The paramenter 'uri' cannot be null").strip();
@@ -66,23 +66,23 @@ public final class UriUtils {
      * @param uri to check
      * @return <code>true</code> if the provided URI ends with delimiter
      */
-    public static final boolean endsWithGenDelim(final String uri) {
+    public static boolean endsWithGenDelim(final String uri) {
         return uri.endsWith(":") || uri.endsWith("/") || uri.endsWith("?") || uri.endsWith("#") || uri.endsWith("[")
                 || uri.endsWith("]") || uri.endsWith("@");
     }
 
-    public static final boolean isNotURI(final String uri) {
+    public static boolean isNotURI(final String uri) {
         return uri == null
                 || uri.isBlank()
                 || Keywords.matchForm(uri.strip())
                 || create(uri.strip()) == null;
     }
 
-    public static final boolean isNotAbsoluteUri(final String uri, UriValidationPolicy policy) {
+    public static boolean isNotAbsoluteUri(final String uri, UriValidationPolicy policy) {
         return !isAbsoluteUri(uri, policy);
     }
 
-    public static final boolean isAbsoluteUri(final String uri, final UriValidationPolicy policy) {
+    public static boolean isAbsoluteUri(final String uri, final UriValidationPolicy policy) {
         return switch (policy) {
         case None -> true;
 
@@ -104,7 +104,7 @@ public final class UriUtils {
 
     }
 
-    private static final boolean startsWithScheme(final String uri) {
+    private static boolean startsWithScheme(final String uri) {
 
         if (uri == null
                 || uri.length() < 2 // a scheme must have at least one letter followed by ':'
@@ -128,7 +128,7 @@ public final class UriUtils {
         return false;
     }
 
-    protected static final String recompose(
+    static String recompose(
             final String scheme, 
             final String authority, 
             final String path, 

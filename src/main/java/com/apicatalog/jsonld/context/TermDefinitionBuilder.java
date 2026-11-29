@@ -418,7 +418,7 @@ public final class TermDefinitionBuilder {
             // 15.
         } else if (term.indexOf(':', 1) != -1) {
 
-            final CompactUri compactUri = CompactUri.of(term);
+            final CompactUri compactUri = CompactUri.from(term);
 
             // 15.1.
             if (compactUri != null

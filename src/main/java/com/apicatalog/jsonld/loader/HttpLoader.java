@@ -304,7 +304,7 @@ public class HttpLoader implements DocumentLoader {
                             final var baseUri = targetUri;
 
                             final var alternate = linkValues.stream()
-                                    .flatMap(l -> Link.of(l, baseUri).stream())
+                                    .flatMap(l -> Link.from(l, baseUri).stream())
                                     .filter(
                                             l -> l.relations().contains("alternate")
                                                     && MediaType.JSON_LD.match(l.type()))
@@ -325,7 +325,7 @@ public class HttpLoader implements DocumentLoader {
                             final var baseUri = targetUri;
 
                             final List<Link> contextUris = linkValues.stream()
-                                    .flatMap(l -> Link.of(l, baseUri).stream())
+                                    .flatMap(l -> Link.from(l, baseUri).stream())
                                     .filter(l -> l.relations().contains(Terms.PROFILE_CONTEXT))
                                     .collect(Collectors.toList());
 

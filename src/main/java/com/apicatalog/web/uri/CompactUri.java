@@ -24,6 +24,8 @@ import java.util.Objects;
  * {@code prefix} and a {@code suffix} separated by a colon (e.g.,
  * {@code "ex:resource"}).
  *
+ * @param prefix the CURIE prefix, which must not be {@code null}
+ * @param suffix the CURIE suffix, which must not be {@code null}
  * @see <a href="https://www.w3.org/TR/curie/">W3C CURIE Syntax 1.0</a>
  */
 public record CompactUri(
@@ -53,7 +55,7 @@ public record CompactUri(
      * @return a new {@code CompactUri} instance if the value is a valid CURIE, or
      *         {@code null} otherwise.
      */
-    public static CompactUri of(String value) {
+    public static CompactUri from(String value) {
 
         if (value == null || value.length() < 3) {
             return null;

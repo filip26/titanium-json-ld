@@ -17,12 +17,25 @@ package com.apicatalog.web.uri;
 
 import java.util.function.IntPredicate;
 
+/**
+ * Validates RDF/N-Quads blank node identifiers and prefixes.
+ */
 public final class BlankNode {
 
+    /**
+     * Matches ASCII letters {@code A-Z} and {@code a-z}.
+     */
     static final IntPredicate ASCII_ALPHA = ch -> 'a' <= ch && ch <= 'z' || 'A' <= ch && ch <= 'Z';
 
+    /**
+     * Matches ASCII digits {@code 0-9}.
+     */
     static final IntPredicate ASCII_DIGIT = ch -> '0' <= ch && ch <= '9';
 
+    /**
+     * Matches base character code points allowed at the start of local names per
+     * RDF/Turtle/N-Quads grammar.
+     */
     static final IntPredicate PN_CHARS_BASE = ASCII_ALPHA.or(ch -> (0x00C0 <= ch && ch <= 0x00D6)
             || (0x00D8 <= ch && ch <= 0x00F6)
             || (0x00F8 <= ch && ch <= 0x02FF)
@@ -36,36 +49,44 @@ public final class BlankNode {
             || (0xFDF0 <= ch && ch <= 0xFFFD)
             || (0x10000 <= ch && ch <= 0xEFFFF));
 
+    /**
+     * Matches {@link #PN_CHARS_BASE}, underscore ({@code _}), or colon ({@code :}).
+     */
     static final IntPredicate PN_CHARS_U = PN_CHARS_BASE.or(ch -> '_' == ch || ':' == ch);
 
+    /**
+     * Matches {@link #PN_CHARS_U}, {@link #ASCII_DIGIT}, hyphen ({@code -}), or
+     * combining/extender characters allowed in blank node labels.
+     */
     static final IntPredicate PN_CHARS = PN_CHARS_U.or(ASCII_DIGIT).or(ch -> '-' == ch
             || 0x00B7 == ch
             || (0x0300 <= ch && ch <= 0x036F)
             || (0x203F <= ch && ch <= 0x2040));
 
     private BlankNode() {
-
+        // Prevents instantiation of this utility class.
     }
 
     /**
-     * Returns <code>true</code> if the given value starts with a blank node prefix
-     * '<code>_:</code>'.
+     * Returns {@code true} if the given value starts with the blank node prefix
+     * {@code "_:"}.
      *
-     * @param value to check
-     * @return <code>true</code> if the give value has blank node prefix
+     * @param value string to check
+     * @return {@code true} if {@code value} starts with {@code "_:"}, {@code false}
+     *         otherwise
      */
     public static boolean hasPrefix(final String value) {
         return value.startsWith("_:");
     }
 
     /**
-     * BLANK_NODE_LABEL ::= '_:' (PN_CHARS_U | [0-9]) ((PN_CHARS | '.')* PN_CHARS)?
+     * Checks whether {@code blankNodeId} matches
+     * {@code BLANK_NODE_LABEL ::= '_:' (PN_CHARS_U | [0-9]) ((PN_CHARS | '.')* PN_CHARS)?}.
      *
+     * @param blankNodeId blank node identifier to validate
+     * @return {@code true} if {@code blankNodeId} is a well-formed blank node
+     *         identifier, {@code false} otherwise
      * @see <a href="https://www.w3.org/TR/n-quads/#sec-grammar">N-Quads Grammar</a>
-     *
-     * @param blankNodeId to check
-     * @return <code>true</code> if the provided string is well formed blank node
-     *         identifier
      */
     public static boolean isWellFormed(final String blankNodeId) {
 

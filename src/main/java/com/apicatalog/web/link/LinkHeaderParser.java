@@ -30,10 +30,11 @@ import com.apicatalog.web.media.MediaType;
 import com.apicatalog.web.uri.UriResolver;
 
 /**
+ * Stateful character-by-character parser for HTTP {@code Link} header fields
+ * implementing RFC 8288 Appendix B.
  *
  * @see <a href="https://tools.ietf.org/html/rfc8288#appendix-B">Appendix B.
  *      Algorithms for Parsing Link Header Fields</a>
- *
  */
 final class LinkHeaderParser {
 
@@ -43,6 +44,9 @@ final class LinkHeaderParser {
 
     private static final Pattern REL_SPLIT_RE = Pattern.compile("[\\s\\t]+");
 
+    /**
+     * Parser state machine states for scanning {@code Link} header syntax.
+     */
     private enum State {
         INIT, URI_REF, PARAMS, PARAM_NAME_BEGIN, PARAM_NAME, PARAM_NAME_END, PARAM_VALUE,
         STRING_VALUE, LITERAL_VALUE, ESCAPE, UNEXPECTED
@@ -61,11 +65,24 @@ final class LinkHeaderParser {
     private String attributeValue;
     private Map<String, List<Link.Attribute>> attributes;
 
-    public LinkHeaderParser(final URI baseUri) {
+    /**
+     * Creates a parser configured with an optional base URI for resolving relative
+     * target and anchor URIs.
+     *
+     * @param baseUri base URI used to resolve relative URIs, or {@code null}
+     */
+    public LinkHeaderParser(URI baseUri) {
         this.baseUri = baseUri;
         this.valueBuilder = new StringBuilder();
     }
 
+    /**
+     * Parses an HTTP {@code Link} header string into a list of {@link Link}
+     * objects.
+     *
+     * @param httpLink raw {@code Link} header string to parse
+     * @return list of parsed {@link Link} entries
+     */
     public List<Link> parse(String httpLink) {
 
         resetState(baseUri);
@@ -125,7 +142,12 @@ final class LinkHeaderParser {
         return sweep();
     }
 
-    private final List<Link> sweep() {
+    /**
+     * Finalizes any pending parameter or link at the end of the header input.
+     *
+     * @return list of parsed {@link Link} entries
+     */
+    private List<Link> sweep() {
         switch (state) {
         case PARAM_NAME_BEGIN:
         case PARAM_NAME:
@@ -154,7 +176,11 @@ final class LinkHeaderParser {
         return links;
     }
 
-    private final void addLink() {
+    /**
+     * Builds and appends a {@link Link} from the accumulated target URI and
+     * attributes if a link was found.
+     */
+    private void addLink() {
         if (foundLink) {
 
             Set<String> rel = Set.of();
@@ -183,7 +209,11 @@ final class LinkHeaderParser {
         }
     }
 
-    private final void addParameter() {
+    /**
+     * Records the current parameter name and optional value into {@code attributes}
+     * and resets parameter fields.
+     */
+    private void addParameter() {
         if (attributeName != null) {
             if (attributeValue != null) {
                 attributes
@@ -203,7 +233,13 @@ final class LinkHeaderParser {
         }
     }
 
-    private final void resetState(URI baseUri) {
+    /**
+     * Resets parser state and output collections before parsing a new header
+     * string.
+     *
+     * @param baseUri base URI to use for the parse run
+     */
+    private void resetState(URI baseUri) {
         this.baseUri = baseUri;
         this.links = new ArrayList<>();
         this.attributes = new LinkedHashMap<>();
@@ -215,7 +251,13 @@ final class LinkHeaderParser {
         this.attributeValue = null;
     }
 
-    private final void initParser(final char ch) {
+    /**
+     * Handles characters in {@link State#INIT}, expecting leading whitespace or
+     * {@code <} to start a URI reference.
+     *
+     * @param ch current character
+     */
+    private void initParser(char ch) {
         // skip white-spaces
         if (HttpAlphabet.WHITESPACE.test(ch)) {
             return;
@@ -228,7 +270,13 @@ final class LinkHeaderParser {
         state = State.UNEXPECTED;
     }
 
-    private final void parseTargetUri(final char ch) {
+    /**
+     * Handles characters in {@link State#URI_REF}, collecting the target URI until
+     * {@code >}.
+     *
+     * @param ch current character
+     */
+    private void parseTargetUri(char ch) {
         if (ch != '>') {
             // skip leading white-spaces
             if (valueBuilder.length() > 0 || HttpAlphabet.WHITESPACE.negate().test(ch)) {
@@ -241,7 +289,13 @@ final class LinkHeaderParser {
         state = State.PARAMS;
     }
 
-    private final void parseParameters(final char ch) {
+    /**
+     * Handles characters in {@link State#PARAMS}, expecting {@code ;} for another
+     * parameter or {@code ,} for the next link.
+     *
+     * @param ch current character
+     */
+    private void parseParameters(char ch) {
         // skip leading white-spaces
         if (HttpAlphabet.WHITESPACE.test(ch)) {
             return;
@@ -262,7 +316,13 @@ final class LinkHeaderParser {
         state = State.UNEXPECTED;
     }
 
-    private final void parseParamNameBegin(final char ch) {
+    /**
+     * Handles characters in {@link State#PARAM_NAME_BEGIN}, skipping whitespace
+     * until a token character starts a parameter name.
+     *
+     * @param ch current character
+     */
+    private void parseParamNameBegin(char ch) {
         // skip leading white-spaces
         if (HttpAlphabet.WHITESPACE.test(ch)) {
             return;
@@ -276,7 +336,13 @@ final class LinkHeaderParser {
         state = State.UNEXPECTED;
     }
 
-    private final void parseParamName(final char ch) {
+    /**
+     * Handles characters in {@link State#PARAM_NAME}, reading parameter name tokens
+     * or delimiters ({@code =}, {@code ;}, {@code ,}, whitespace).
+     *
+     * @param ch current character
+     */
+    private void parseParamName(char ch) {
         if (ch == '=') {
             attributeName = valueBuilder.toString();
             valueBuilder.setLength(0);
@@ -310,7 +376,13 @@ final class LinkHeaderParser {
         state = State.UNEXPECTED;
     }
 
-    private final void parseParamNameEnd(final char ch) {
+    /**
+     * Handles characters in {@link State#PARAM_NAME_END}, awaiting {@code =},
+     * {@code ;}, or {@code ,} after whitespace following a name.
+     *
+     * @param ch current character
+     */
+    private void parseParamNameEnd(char ch) {
         if (HttpAlphabet.WHITESPACE.test(ch)) {
             return;
         }
@@ -333,7 +405,13 @@ final class LinkHeaderParser {
         state = State.UNEXPECTED;
     }
 
-    private final void parseParamValue(final char ch) {
+    /**
+     * Handles characters in {@link State#PARAM_VALUE}, transitioning to quoted
+     * string or unquoted literal value parsing.
+     *
+     * @param ch current character
+     */
+    private void parseParamValue(char ch) {
         if (HttpAlphabet.WHITESPACE.test(ch)) {
             return;
         }
@@ -350,7 +428,13 @@ final class LinkHeaderParser {
         state = State.UNEXPECTED;
     }
 
-    private final void parseString(final char ch) {
+    /**
+     * Handles characters inside a double-quoted parameter value in
+     * {@link State#STRING_VALUE}.
+     *
+     * @param ch current character
+     */
+    private void parseString(char ch) {
         if (ch == '"') {
             attributeValue = valueBuilder.toString();
             addParameter();
@@ -369,7 +453,13 @@ final class LinkHeaderParser {
         state = State.UNEXPECTED;
     }
 
-    private final void parseLiteral(final char ch) {
+    /**
+     * Handles characters inside an unquoted token parameter value in
+     * {@link State#LITERAL_VALUE}.
+     *
+     * @param ch current character
+     */
+    private void parseLiteral(char ch) {
 
         if (ch == ';') {
             attributeValue = valueBuilder.toString();
@@ -399,7 +489,13 @@ final class LinkHeaderParser {
         state = State.UNEXPECTED;
     }
 
-    private final void escape(final char ch) {
+    /**
+     * Handles an escaped character after {@code \} in {@link State#ESCAPE} and
+     * returns to {@link State#STRING_VALUE}.
+     *
+     * @param ch escaped character
+     */
+    private void escape(char ch) {
         if (ch == 't') {
             valueBuilder.append('\t');
 
