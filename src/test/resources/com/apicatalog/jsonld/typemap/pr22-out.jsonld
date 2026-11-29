@@ -1,0 +1,5 @@
+{
+    "/": "http://example.com/Parent",
+    "/foo": "http://example.com/Child",
+    "/foo/foo": "@id"
+}

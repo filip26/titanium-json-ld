@@ -1,0 +1,4 @@
+{
+    "/statement/rdf:type/addedIn": "@id",
+    "/statement/rdf:type/term": "@vocab"
+}

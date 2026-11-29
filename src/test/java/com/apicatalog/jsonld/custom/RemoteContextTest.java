@@ -1,5 +1,5 @@
 /*
- * Copyright 2020 the original author or authors.
+ * Copyright 2020-2026 the original author or authors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -21,64 +21,59 @@ import static org.junit.jupiter.api.Assertions.assertTimeout;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
-import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.time.Duration;
+import java.util.Collection;
+import java.util.LinkedHashSet;
+import java.util.Map;
 
 import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 
+import com.apicatalog.jcs.Jcs;
 import com.apicatalog.jsonld.Comparison;
-import com.apicatalog.jsonld.JakartaTestSuite;
 import com.apicatalog.jsonld.JsonLd;
 import com.apicatalog.jsonld.JsonLdException;
 import com.apicatalog.jsonld.Options;
+import com.apicatalog.jsonld.TestComponents;
 import com.apicatalog.jsonld.loader.CacheLoader;
-import com.apicatalog.jsonld.loader.ClasspathLoader;
+import com.apicatalog.jsonld.test.JunitRunner;
 import com.apicatalog.rdf.RdfComparison;
-import com.apicatalog.rdf.api.RdfConsumerException;
-import com.apicatalog.rdf.model.RdfQuadSet;
+import com.apicatalog.rdf.model.RdfQuad;
 import com.apicatalog.rdf.nquads.NQuadsReader;
 import com.apicatalog.rdf.nquads.NQuadsReaderException;
-import com.apicatalog.rdf.primitive.flow.QuadAcceptor;
-import com.apicatalog.rdf.primitive.set.OrderedQuadDataset;
-import com.apicatalog.rdf.primitive.set.OrderedQuadSet;
-import com.apicatalog.tree.io.TreeIO;
-import com.apicatalog.tree.io.TreeIOException;
-import com.apicatalog.tree.io.java.NativeAdapter;
+import com.apicatalog.rdf.provider.QuadSetProvider;
 
 class RemoteContextTest {
-
-    static ClasspathLoader LOADER = ClasspathLoader
-            .newBuilder()
-            .defaultParser(JakartaTestSuite.PARSER)
-            .build();
 
     /**
      * @see <a href="https://github.com/filip26/titanium-json-ld/issues/61">Issue
      *      #61</a>
      */
     @Test
-    void testToRdfMissingTriples1() throws JsonLdException, IOException, NQuadsReaderException, RdfConsumerException, TreeIOException {
+    void testToRdfMissingTriples1() throws JsonLdException, IOException, NQuadsReaderException {
 
-        final var document = read("/com/apicatalog/jsonld/test/issue61-in.json");
-        final var context = read("/com/apicatalog/jsonld/test/issue61-context.json");
+        Map<String, ?> document = JunitRunner.read(getClass(), "/com/apicatalog/jsonld/test/issue61-in.json");
+        Map<String, ?> context = JunitRunner.read(getClass(), "/com/apicatalog/jsonld/test/issue61-context.json");
 
-        final OrderedQuadDataset result = new OrderedQuadDataset();
+        final var result = new LinkedHashSet<RdfQuad>();
 
         JsonLd.toRdf(
                 document,
-                new QuadAcceptor(result),
-                Options.newOptions()
-                        .expandContext(context));
+                new QuadSetProvider(result)::quad,
+                Options.create()
+                        .expandContext(context)
+                        .rdfJsonWriter(json -> new String(Jcs.canonize(json))));
 
         try (final var is = getClass().getResourceAsStream("/com/apicatalog/jsonld/test/issue61-out.nq")) {
 
             assertNotNull(is);
 
-            RdfQuadSet expected = new OrderedQuadDataset();
+            var expected = new LinkedHashSet<RdfQuad>();
 
-            new NQuadsReader(new InputStreamReader(is)).provide(new QuadAcceptor(expected));
+            try (var reader = new NQuadsReader(new InputStreamReader(is))) {
+                reader.read(new QuadSetProvider(expected)::quad);
+            }
 
             boolean match = RdfComparison.equals(result, expected);
 
@@ -91,25 +86,28 @@ class RemoteContextTest {
      *      #61</a>
      */
     @Test
-    void testToRdfMissingTriples2() throws JsonLdException, IOException, NQuadsReaderException, RdfConsumerException, TreeIOException {
+    void testToRdfMissingTriples2()
+            throws JsonLdException, IOException, NQuadsReaderException {
 
-        final var document = read("/com/apicatalog/jsonld/test/issue61-in.json");
-        final var context = read("/com/apicatalog/jsonld/test/issue61-context.json");
+        Map<String, ?> document = JunitRunner.read(getClass(), "/com/apicatalog/jsonld/test/issue61-in.json");
+        Map<String, ?> context = JunitRunner.read(getClass(), "/com/apicatalog/jsonld/test/issue61-context.json");
 
-        final OrderedQuadSet result = new OrderedQuadSet();
+        final var result = new LinkedHashSet<RdfQuad>();
 
         JsonLd.toRdf(
                 document,
-                new QuadAcceptor(result),
-                Options.newOptions().expandContext(context));
+                new QuadSetProvider(result)::quad,
+                Options.create().expandContext(context));
 
         try (final var is = getClass().getResourceAsStream("/com/apicatalog/jsonld/test/issue61-out.nq")) {
 
             assertNotNull(is);
 
-            final OrderedQuadSet expected = new OrderedQuadSet();
+            var expected = new LinkedHashSet<RdfQuad>();
 
-            new NQuadsReader(new InputStreamReader(is)).provide(new QuadAcceptor(expected));
+            try (var reader = new NQuadsReader(new InputStreamReader(is))) {
+                reader.read(new QuadSetProvider(expected));
+            }
 
             boolean match = RdfComparison.equals(result, expected);
 
@@ -122,26 +120,29 @@ class RemoteContextTest {
      *      #63</a>
      */
     @Test
-    void testRemoteContext() throws JsonLdException, IOException, NQuadsReaderException, RdfConsumerException, TreeIOException {
+    void testRemoteContext()
+            throws JsonLdException, IOException, NQuadsReaderException {
 
-        final var document = read("/com/apicatalog/jsonld/test/issue63-in.json");
+        Map<String, ?> document = JunitRunner.read(getClass(), "/com/apicatalog/jsonld/test/issue63-in.json");
 
-        final OrderedQuadSet result = new OrderedQuadSet();
+        final var result = new LinkedHashSet<RdfQuad>();
 
         JsonLd.toRdf(
                 document,
-                new QuadAcceptor(result),
-                Options.with(LOADER));
+                new QuadSetProvider(result)::quad,
+                Options.with(TestComponents.CLASSPATH_LOADER));
 
         assertNotNull(result);
 
-        try (final InputStream is = getClass().getResourceAsStream("/com/apicatalog/jsonld/test/issue63-out.nq")) {
+        try (final var is = getClass().getResourceAsStream("/com/apicatalog/jsonld/test/issue63-out.nq")) {
 
             assertNotNull(is);
 
-            final OrderedQuadSet expected = new OrderedQuadSet();
+            var expected = new LinkedHashSet<RdfQuad>();
 
-            new NQuadsReader(new InputStreamReader(is)).provide(new QuadAcceptor(expected));
+            try (var reader = new NQuadsReader(new InputStreamReader(is))) {
+                reader.read(new QuadSetProvider(expected));
+            }
 
             boolean match = RdfComparison.equals(result, expected);
 
@@ -152,28 +153,26 @@ class RemoteContextTest {
     /**
      * @see <a href="https://github.com/filip26/titanium-json-ld/issues/62">Issue
      *      #62</a>
-     *
-     * @throws JsonLdException
-     * @throws TreeIOException
-     * @throws IOException
      */
     @Test
     @Disabled
-    void testPerformance() throws JsonLdException, TreeIOException, IOException {
+    void testPerformance() throws JsonLdException, IOException {
 
-        final var document = read("/com/apicatalog/jsonld/test/issue62-in.json");
+        Map<String, ?> document = JunitRunner.read(getClass(), "/com/apicatalog/jsonld/test/issue62-in.json");
         assertNotNull(document);
 
-        final var expected = read("/com/apicatalog/jsonld/test/issue62-out.json");
+        Collection<?> expected = JunitRunner.read(getClass(), "/com/apicatalog/jsonld/test/issue62-out.json");
         assertNotNull(expected);
+
+        var loader = CacheLoader.create(TestComponents.HTTP_LOADER, 256);
 
         assertTimeout(ofMinutes(1), () -> {
 
             long start = System.nanoTime();
 
-            final var loader = new CacheLoader(JakartaTestSuite.HTTP_LOADER, 256);
-
-            final var result = JsonLd.expand(document, Options.with(loader));
+            var result = JsonLd.expand(
+                    document,
+                    Options.with(loader));
 
             System.out.println("Time elapsed: " + Duration.ofNanos(System.nanoTime() - start));
             System.out.println("Cached documents: " + loader.cache().size());
@@ -181,16 +180,10 @@ class RemoteContextTest {
             assertNotNull(result);
 
             boolean match = Comparison.equals(
-                    result, NativeAdapter.instance(),
-                    expected.node(), expected.adapter());
+                    result,
+                    expected);
 
             assertTrue(match);
         });
-    }
-
-    private final TreeIO read(final String name) throws JsonLdException, TreeIOException, IOException {
-        try (final var is = getClass().getResourceAsStream(name)) {
-            return JakartaTestSuite.PARSER.parse(is);
-        }
     }
 }

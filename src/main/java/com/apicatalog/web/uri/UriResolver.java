@@ -1,5 +1,5 @@
 /*
- * Copyright 2020 the original author or authors.
+ * Copyright 2020-2026 the original author or authors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -21,17 +21,28 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
+ * Resolves relative URI references against a base URI according to RFC 3986
+ * relative resolution rules.
  *
  * @see <a href="https://tools.ietf.org/html/rfc3986#section-5.2">Relative
  *      Resolution</a>
- *
  */
 public final class UriResolver {
 
     private UriResolver() {
+        // Prevents instantiation of this utility class.
     }
 
-    public static final String resolve(final URI base, final String relative) {
+    /**
+     * Resolves a relative URI string against a base {@link URI} and returns the
+     * resulting URI as a string.
+     *
+     * @param base     the base URI used for resolution, or {@code null}
+     * @param relative the relative URI string to resolve against {@code base}
+     * @return the resolved URI string, or {@code relative} when {@code base} is
+     *         {@code null}
+     */
+    public static String resolve(final URI base, final String relative) {
 
         if (base == null) {
             return relative;
@@ -40,7 +51,17 @@ public final class UriResolver {
         return resolve(base, UriUtils.create(relative));
     }
 
-    public static final String resolve(final URI base, final URI relative) {
+    /**
+     * Resolves a relative {@link URI} against a base {@link URI} and returns the
+     * recomposed URI string.
+     *
+     * @param base     the base URI used for resolution, or {@code null}
+     * @param relative the relative URI to resolve against {@code base}, or
+     *                 {@code null}
+     * @return the resolved URI string, or {@code null} if both inputs are
+     *         {@code null}
+     */
+    public static String resolve(final URI base, final URI relative) {
 
         if (relative == null) {
             return base != null ? base.toString() : null;
@@ -60,7 +81,16 @@ public final class UriResolver {
                 components[4]);
     }
 
-    public static final URI resolveAsUri(final URI base, final String relative) {
+    /**
+     * Resolves a relative URI string against a base {@link URI} and returns the
+     * result as a {@link URI}.
+     *
+     * @param base     the base URI used for resolution, or {@code null}
+     * @param relative the relative URI string to resolve against {@code base}
+     * @return the resolved {@link URI}, or {@code base} if {@code relative} is
+     *         {@code null} or blank
+     */
+    public static URI resolveAsUri(final URI base, final String relative) {
 
         if (relative == null || relative.isBlank()) {
             return base;
@@ -73,7 +103,19 @@ public final class UriResolver {
         return resolveAsUri(base, UriUtils.create(relative));
     }
 
-    public static final URI resolveAsUri(final URI base, final URI relative) {
+    /**
+     * Resolves a relative {@link URI} against a base {@link URI} and returns the
+     * result as a {@link URI}.
+     *
+     * @param base     the base URI used for resolution, or {@code null}
+     * @param relative the relative URI to resolve against {@code base}, or
+     *                 {@code null}
+     * @return the resolved {@link URI}, or {@code base} if {@code relative} is
+     *         {@code null}
+     * @throws IllegalStateException if the resolved components cannot form a valid
+     *                               {@link URI}
+     */
+    public static URI resolveAsUri(final URI base, final URI relative) {
 
         if (relative == null) {
             return base;
@@ -98,6 +140,15 @@ public final class UriResolver {
         }
     }
 
+    /**
+     * Computes target URI components (scheme, authority, path, query, and fragment)
+     * from a base and relative URI.
+     *
+     * @param base     the base URI
+     * @param relative the relative URI to resolve
+     * @return a 5-element array containing scheme, authority, normalized path,
+     *         query, and fragment
+     */
     private static final String[] resolveAsComponents(final URI base, final URI relative) {
 
         String basePath = base.getPath();
@@ -168,12 +219,14 @@ public final class UriResolver {
     }
 
     /**
+     * Removes {@code .} and {@code ..} path segments from a URI path according to
+     * RFC 3986.
      *
+     * @param path the path string to normalize, or {@code null}
+     * @return the path with dot segments removed, or {@code null} if {@code path}
+     *         is {@code null}
      * @see <a href="https://tools.ietf.org/html/rfc3986#section-5.2.4">Remove Dot
      *      Segments</a>
-     *
-     * @param path
-     * @return
      */
     private static final String removeDotSegments(final String path) {
 
@@ -236,13 +289,13 @@ public final class UriResolver {
     }
 
     /**
+     * Merges a relative path segment against a base URI path according to RFC 3986.
      *
+     * @param basePath the base URI path, or {@code null}
+     * @param path     the relative path to append
+     * @return the merged path string
      * @see <a href="https://tools.ietf.org/html/rfc3986#section-5.2.3">Merge
      *      Paths</a>
-     *
-     * @param basePath
-     * @param path
-     * @return
      */
     private static final String merge(String basePath, String path) {
 

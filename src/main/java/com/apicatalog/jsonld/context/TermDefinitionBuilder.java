@@ -1,5 +1,5 @@
 /*
- * Copyright 2020 the original author or authors.
+ * Copyright 2020-2026 the original author or authors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -17,41 +17,40 @@ package com.apicatalog.jsonld.context;
 
 import java.net.URI;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collection;
+import java.util.List;
 import java.util.Map;
-import java.util.Set;
-import java.util.function.Function;
+import java.util.SequencedCollection;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
 import com.apicatalog.jsonld.JsonLdException;
 import com.apicatalog.jsonld.JsonLdException.ErrorCode;
+import com.apicatalog.jsonld.context.Context.Direction;
 import com.apicatalog.jsonld.expansion.UriExpansion;
-import com.apicatalog.jsonld.lang.BlankNode;
-import com.apicatalog.jsonld.lang.CompactUri;
-import com.apicatalog.jsonld.lang.Direction;
+import com.apicatalog.jsonld.lang.JsonLdAdapter;
 import com.apicatalog.jsonld.lang.Keywords;
 import com.apicatalog.jsonld.loader.DocumentLoader;
 import com.apicatalog.jsonld.runtime.Execution;
-import com.apicatalog.tree.io.NodeType;
-import com.apicatalog.tree.io.TreeAdapter;
 import com.apicatalog.web.lang.LanguageTag;
+import com.apicatalog.web.uri.BlankNode;
+import com.apicatalog.web.uri.CompactUri;
 import com.apicatalog.web.uri.UriUtils;
 import com.apicatalog.web.uri.UriValidationPolicy;
 
 /**
+ * Builds {@link TermDefinition} entries for terms in an {@link ActiveContext}
+ * according to the JSON-LD 1.1 Create Term Definition algorithm.
  *
  * @see <a href=
  *      "https://www.w3.org/TR/json-ld11-api/#create-term-definition">Create
  *      Term Definition</a>
- *
  */
 public final class TermDefinitionBuilder {
 
     private static final Logger LOGGER = Logger.getLogger(TermDefinitionBuilder.class.getName());
 
-    private static final Collection<String> CONTAINER_KEYWORDS = Arrays.asList(
+    private static final Collection<String> CONTAINER_KEYWORDS = List.of(
             Keywords.GRAPH,
             Keywords.ID,
             Keywords.INDEX,
@@ -60,7 +59,7 @@ public final class TermDefinitionBuilder {
             Keywords.SET,
             Keywords.TYPE);
 
-    private static final Collection<String> PROTECTED_KEYWORDS = Arrays.asList(
+    private static final Collection<String> PROTECTED_KEYWORDS = List.of(
             Keywords.ID,
             Keywords.REVERSE,
             Keywords.CONTAINER,
@@ -76,8 +75,7 @@ public final class TermDefinitionBuilder {
     // mandatory
     private final ActiveContext activeContext;
 
-    private final Object localContext;
-    private final TreeAdapter adapter;
+    private final Map<String, ?> localContext;
 
     private final Map<String, Boolean> defined;
     private final DocumentLoader loader;
@@ -92,10 +90,14 @@ public final class TermDefinitionBuilder {
 
     private Collection<String> remoteContexts;
 
-    private TermDefinitionBuilder(ActiveContext activeContext, Object localContext, TreeAdapter adapter, Map<String, Boolean> defined, DocumentLoader loader, final Execution runtime) {
+    private TermDefinitionBuilder(
+            ActiveContext activeContext,
+            Map<String, ?> localContext,
+            Map<String, Boolean> defined,
+            DocumentLoader loader,
+            Execution runtime) {
         this.activeContext = activeContext;
         this.localContext = localContext;
-        this.adapter = adapter;
         this.defined = defined;
         this.loader = loader;
         this.runtime = runtime;
@@ -107,12 +109,36 @@ public final class TermDefinitionBuilder {
         this.remoteContexts = new ArrayList<>();
     }
 
-    public static final TermDefinitionBuilder with(ActiveContext activeContext, Object localContext, TreeAdapter adapter, Map<String, Boolean> defined, DocumentLoader loader,
-            final Execution runtime) {
-        return new TermDefinitionBuilder(activeContext, localContext, adapter, defined, loader, runtime);
+    /**
+     * Creates a new {@link TermDefinitionBuilder} configured with the required
+     * context and processing state.
+     *
+     * @param activeContext the active context being updated
+     * @param localContext  the local context map containing term definitions
+     * @param defined       tracking map of terms already defined or currently in
+     *                      progress
+     * @param loader        the document loader for resolving remote contexts
+     * @param runtime       the execution environment state
+     * @return a new {@link TermDefinitionBuilder} instance
+     */
+    public static TermDefinitionBuilder create(
+            ActiveContext activeContext,
+            Map<String, ?> localContext,
+            Map<String, Boolean> defined,
+            DocumentLoader loader,
+            Execution runtime) {
+        return new TermDefinitionBuilder(activeContext, localContext, defined, loader, runtime);
     }
 
-    public void create(final String term) throws JsonLdException {
+    /**
+     * Creates and registers a {@link TermDefinition} for the given term in the
+     * active context according to the JSON-LD 1.1 Create Term Definition algorithm.
+     *
+     * @param term the term to define
+     * @throws JsonLdException if the term definition is invalid, cyclic, or
+     *                         violates keyword or protection rules
+     */
+    public void addTerm(final String term) throws JsonLdException {
 
         if (term == null || term.isBlank()) {
             throw new JsonLdException(ErrorCode.INVALID_TERM_DEFINITION);
@@ -132,7 +158,7 @@ public final class TermDefinitionBuilder {
         defined.put(term, false);
 
         // 3.
-        var value = adapter.property(term, localContext);
+        var value = localContext.get(term);
 
         // 4.
         if (Keywords.TYPE.equals(term)) {
@@ -141,32 +167,30 @@ public final class TermDefinitionBuilder {
                 throw new JsonLdException(ErrorCode.KEYWORD_REDEFINITION);
             }
 
-            if (adapter.isMap(value)) {
+            if (value instanceof Map map) {
 
-                var container = adapter.property(Keywords.CONTAINER, value);
-                var protect = adapter.property(Keywords.PROTECTED, value);
+                var container = map.get(Keywords.CONTAINER);
+                var protect = map.get(Keywords.PROTECTED);
 
-                if (container != null && adapter.isSingleEntry(value)) {
+                if (container != null && map.size() == 1) {
 
-                    if (!adapter.isString(container) || !Keywords.SET.equals(adapter.stringValue(container))) {
+                    if (!Keywords.SET.equals(container)) {
                         throw new JsonLdException(ErrorCode.KEYWORD_REDEFINITION);
                     }
 
                 } else if (container != null
                         && protect != null
-                        && adapter.keys(value).size() == 2) {
+                        && map.size() == 2) {
 
-                    if (adapter.isString(container) && !Keywords.SET.equals(adapter.stringValue(container))
-                            || adapter.isCollection(container) && adapter.elementStream(container)
-                                    .map(adapter::asString)
-                                    .noneMatch(Keywords.SET::equals)
-                            || adapter.isMap(container) && adapter.keyStream(container)
-                                    .map(adapter::asString)
-                                    .noneMatch(Keywords.SET::equals)) {
+                    if (container instanceof String && !Keywords.SET.equals(container)
+                            || container instanceof Collection<?> containerCol
+                                    && !containerCol.contains(Keywords.SET)
+                            || container instanceof Map containerMap
+                                    && !containerMap.containsKey(Keywords.SET)) {
                         throw new JsonLdException(ErrorCode.KEYWORD_REDEFINITION);
                     }
 
-                } else if (protect == null || adapter.keys(value).size() != 1) {
+                } else if (protect == null || map.size() != 1) {
                     throw new JsonLdException(ErrorCode.KEYWORD_REDEFINITION);
                 }
 
@@ -176,7 +200,8 @@ public final class TermDefinitionBuilder {
 
         } else if (Keywords.contains(term)) {
             // 5.
-            throw new JsonLdException(ErrorCode.KEYWORD_REDEFINITION, "A keyword [" + term + "] redefinition has been detected.");
+            throw new JsonLdException(ErrorCode.KEYWORD_REDEFINITION,
+                    "A keyword [" + term + "] redefinition has been detected.");
 
         } else if (Keywords.matchForm(term)) {
             LOGGER.log(Level.WARNING, "Term [{0}] has form of a keyword. Keywords cannot be overridden.", term);
@@ -184,192 +209,177 @@ public final class TermDefinitionBuilder {
         }
 
         // 6.
-        final var previousDefinition = activeContext.removeTerm(term).orElse(null);
+        final var previousDefinition = activeContext.remove(term);
 
-        final Function<String, ?> propertyGetter;
-        final Collection<String> valueObjectKeys;
-        final boolean simpleTerm;
+        final Map<?, ?> valueObject;
+        final boolean isSimpleTerm;
         final Object idValue;
 
-        // 7.
-        if (adapter.isNull(value)) {
-            propertyGetter = x -> null;
-            valueObjectKeys = Set.of();
-            idValue = false;
-            simpleTerm = false;
-
-        } else if (adapter.isString(value)) {
-            // 8.
-            propertyGetter = x -> null;
-            valueObjectKeys = Set.of();
-            idValue = value;
-            simpleTerm = true;
-
-        } else if (adapter.isMap(value)) {
-            // 9.
-            propertyGetter = name -> adapter.property(name, value);
-            valueObjectKeys = adapter
-                    .keyStream(value)
-                    .map(adapter::stringValue)
-                    .toList();
-            idValue = adapter.property(Keywords.ID, value);
-            simpleTerm = false;
-
-        } else {
-            throw new JsonLdException(ErrorCode.INVALID_TERM_DEFINITION);
+        switch (value) {
+        case null -> {
+            valueObject = Map.of();
+            isSimpleTerm = false;
+            idValue = Keywords.NULL;
+        }
+        case String s -> {
+            valueObject = Map.of();
+            isSimpleTerm = true;
+            idValue = s;
+        }
+        case Map<?, ?> map -> {
+            valueObject = map;
+            isSimpleTerm = false;
+            idValue = map.containsKey(Keywords.ID)
+                    ? (map.get(Keywords.ID) != null ? map.get(Keywords.ID) : Keywords.NULL)
+                    : null;
+        }
+        default -> throw new JsonLdException(ErrorCode.INVALID_TERM_DEFINITION);
         }
 
         // 10.
         final var definition = new TermDefinition(false, protectedFlag, false);
 
         // 11.
-        final var protectedValue = propertyGetter.apply(Keywords.PROTECTED);
-
-        if (protectedValue != null) {
+        if (valueObject.containsKey(Keywords.PROTECTED)) {
 
             if (activeContext.isV10()) {
                 throw new JsonLdException(ErrorCode.INVALID_TERM_DEFINITION);
             }
 
-            if (!adapter.isBoolean(protectedValue)) {
+            if (valueObject.get(Keywords.PROTECTED) instanceof Boolean protectedBool) {
+                definition.protectedFlag(protectedBool);
+
+            } else {
                 throw new JsonLdException(ErrorCode.INVALID_KEYWORD_PROTECTED_VALUE);
             }
-
-            definition.setProtected(adapter.isTrue(protectedValue));
         }
 
         // 12.
-        final var typeValue = propertyGetter.apply(Keywords.TYPE);
+        if (valueObject.containsKey(Keywords.TYPE)) {
 
-        if (typeValue != null) {
+            if (valueObject.get(Keywords.TYPE) instanceof String typeString) {
 
-            if (!adapter.isString(typeValue)) {
+                // 12.2.
+                final var expandedTypeString = UriExpansion.with(activeContext, loader, runtime)
+                        .localContext(localContext)
+                        .defined(defined)
+                        .vocab(true)
+                        .expand(typeString);
+
+                if (expandedTypeString == null) {
+                    throw new JsonLdException(ErrorCode.INVALID_TYPE_MAPPING);
+                }
+
+                // 12.3.
+                if (((Keywords.JSON.equals(expandedTypeString) || Keywords.NONE.equals(expandedTypeString))
+                        && activeContext.isV10())
+                        // 12.4.
+                        || (Keywords.noneMatch(
+                                expandedTypeString,
+                                Keywords.ID,
+                                Keywords.JSON,
+                                Keywords.NONE,
+                                Keywords.VOCAB)
+                                && UriUtils.isNotAbsoluteUri(
+                                        expandedTypeString,
+                                        UriValidationPolicy.Full))) {
+                    throw new JsonLdException(ErrorCode.INVALID_TYPE_MAPPING);
+                }
+
+                // 12.5.
+                definition.typeMapping(expandedTypeString);
+
+            } else {
                 throw new JsonLdException(ErrorCode.INVALID_TYPE_MAPPING);
             }
-
-            // 12.2.
-            final String expandedTypeString = UriExpansion.with(activeContext, loader, runtime)
-                    .localContext(localContext, adapter)
-                    .defined(defined)
-                    .vocab(true)
-                    .expand(adapter.stringValue(typeValue));
-
-            if (expandedTypeString == null) {
-                throw new JsonLdException(ErrorCode.INVALID_TYPE_MAPPING);
-            }
-
-            // 12.3.
-            if (((Keywords.JSON.equals(expandedTypeString) || Keywords.NONE.equals(expandedTypeString))
-                    && activeContext.isV10())
-                    // 12.4.
-                    || (Keywords.noneMatch(expandedTypeString, Keywords.ID, Keywords.JSON, Keywords.NONE, Keywords.VOCAB)
-                            && UriUtils.isNotAbsoluteUri(expandedTypeString, UriValidationPolicy.Full))) {
-                throw new JsonLdException(ErrorCode.INVALID_TYPE_MAPPING);
-            }
-
-            // 12.5.
-            definition.setTypeMapping(expandedTypeString);
         }
 
         // 13.
-        final var reverseValue = propertyGetter.apply(Keywords.REVERSE);
-
-        if (reverseValue != null) {
-
+        if (valueObject.containsKey(Keywords.REVERSE)) {
             // 13.1.
-            if (valueObjectKeys.contains(Keywords.ID) || valueObjectKeys.contains(Keywords.NEST)) {
+            if (valueObject.containsKey(Keywords.ID) || valueObject.containsKey(Keywords.NEST)) {
                 throw new JsonLdException(ErrorCode.INVALID_REVERSE_PROPERTY);
             }
 
             // 13.2.
-            if (!adapter.isString(reverseValue)) {
-                throw new JsonLdException(ErrorCode.INVALID_IRI_MAPPING);
-            }
+            if (valueObject.get(Keywords.REVERSE) instanceof String reverseString) {
 
-            final String reverseString = adapter.stringValue(reverseValue);
-
-            // 13.3.
-            if (Keywords.matchForm(reverseString)) {
-                LOGGER.log(Level.WARNING, "The value [{0}] associated with @reverse cannot have form of a keyword.", reverseString);
-                return;
-            }
-
-            // 13.4.
-            definition.setUriMapping(
-                    UriExpansion.with(activeContext, loader, runtime)
-                            .localContext(localContext, adapter)
-                            .defined(defined)
-                            .vocab(true)
-                            .expand(reverseString));
-
-            if (UriUtils.isNotURI(definition.getUriMapping())) {
-                throw new JsonLdException(ErrorCode.INVALID_IRI_MAPPING);
-            }
-
-            // 13.5.
-            final var containerValue = propertyGetter.apply(Keywords.CONTAINER);
-
-            if (containerValue != null) {
-
-                if (!adapter.isString(containerValue) && !adapter.isNull(containerValue)) {
-                    throw new JsonLdException(ErrorCode.INVALID_REVERSE_PROPERTY);
-                }
-
-                if (adapter.isString(containerValue)) {
-
-                    final String containerString = adapter.stringValue(containerValue);
-
-                    if (Keywords.SET.equals(containerString) || Keywords.INDEX.equals(containerString)) {
-                        definition.addContainerMapping(containerString);
-
-                    } else {
-                        throw new JsonLdException(ErrorCode.INVALID_REVERSE_PROPERTY);
-                    }
-                }
-            }
-
-            // 13.6.
-            definition.setReverseProperty(true);
-
-            // 13.7.
-            activeContext.setTerm(term, definition);
-            defined.put(term, Boolean.TRUE);
-
-            // 14.
-        } else if (idValue != null
-                && (!adapter.isString(idValue)
-                        || !term.equals(adapter.stringValue(idValue)))) {
-
-            // 14.1.
-            if (!adapter.isNull(idValue) && !Boolean.FALSE.equals(idValue)) {
-
-                // 14.2.1
-                if (!adapter.isString(idValue)) {
-                    throw new JsonLdException(ErrorCode.INVALID_IRI_MAPPING);
-                }
-
-                final String idValueString = adapter.stringValue(idValue);
-
-                // 14.2.2
-                if (!Keywords.contains(idValueString) && Keywords.matchForm(idValueString)) {
-                    LOGGER.log(Level.WARNING, "The value [{0}] associated with @id has form of a keyword but is not keyword.", idValueString);
+                // 13.3.
+                if (Keywords.matchForm(reverseString)) {
+                    LOGGER.log(Level.WARNING, "The value [{0}] associated with @reverse cannot have form of a keyword.",
+                            reverseString);
                     return;
                 }
 
-                // 14.2.3
-                definition.setUriMapping(
+                // 13.4.
+                definition.uriMapping(
                         UriExpansion.with(activeContext, loader, runtime)
-                                .localContext(localContext, adapter)
+                                .localContext(localContext)
                                 .defined(defined)
                                 .vocab(true)
-                                .expand(idValueString));
+                                .expand(reverseString));
 
-                if (Keywords.CONTEXT.equals(definition.getUriMapping())) {
+                if (UriUtils.isNotURI(definition.uriMapping())) {
+                    throw new JsonLdException(ErrorCode.INVALID_IRI_MAPPING);
+                }
+
+                // 13.5.
+                final var containerValue = valueObject.get(Keywords.CONTAINER);
+
+                if (containerValue instanceof String containerString
+                        && (Keywords.SET.equals(containerString)
+                                || Keywords.INDEX.equals(containerString))) {
+                    definition.addContainerMapping(containerString);
+
+                } else if (valueObject.containsKey(Keywords.CONTAINER)) {
+                    throw new JsonLdException(ErrorCode.INVALID_REVERSE_PROPERTY,
+                            "The @reverse value=" + containerValue + " is invalid");
+                }
+
+                // 13.6.
+                definition.reverseProperty(true);
+
+                // 13.7.
+                activeContext.addTerm(term, definition);
+                defined.put(term, Boolean.TRUE);
+
+            } else {
+                throw new JsonLdException(ErrorCode.INVALID_IRI_MAPPING);
+            }
+
+            // 14.
+        } else if (idValue != null && !term.equals(idValue)) {
+
+            // 14.1.
+            if (!Keywords.NULL.equals(idValue)) {
+
+                if (idValue instanceof String idValueString) {
+
+                    // 14.2.2
+                    if (!Keywords.contains(idValueString) && Keywords.matchForm(idValueString)) {
+                        LOGGER.log(Level.WARNING,
+                                "The value [{0}] associated with @id has form of a keyword but is not keyword.",
+                                idValueString);
+                        return;
+                    }
+
+                    // 14.2.3
+                    definition.uriMapping(
+                            UriExpansion.with(activeContext, loader, runtime)
+                                    .localContext(localContext)
+                                    .defined(defined)
+                                    .vocab(true)
+                                    .expand(idValueString));
+                } else {
+                    throw new JsonLdException(ErrorCode.INVALID_IRI_MAPPING);
+                }
+
+                if (Keywords.CONTEXT.equals(definition.uriMapping())) {
                     throw new JsonLdException(ErrorCode.INVALID_KEYWORD_ALIAS);
                 }
 
-                if (!Keywords.contains(definition.getUriMapping()) && UriUtils.isNotURI(definition.getUriMapping())
-                        && !BlankNode.hasPrefix(definition.getUriMapping())) {
+                if (!Keywords.contains(definition.uriMapping()) && UriUtils.isNotURI(definition.uriMapping())
+                        && !BlankNode.hasPrefix(definition.uriMapping())) {
 
                     throw new JsonLdException(ErrorCode.INVALID_IRI_MAPPING);
                 }
@@ -382,115 +392,110 @@ public final class TermDefinitionBuilder {
 
                     // 14.2.4.2
                     final var expandedTerm = UriExpansion.with(activeContext, loader, runtime)
-                            .localContext(localContext, adapter)
+                            .localContext(localContext)
                             .defined(defined)
                             .vocab(true)
                             .expand(term);
 
-                    if (expandedTerm == null || !expandedTerm.equals(definition.getUriMapping())) {
+                    if (expandedTerm == null || !expandedTerm.equals(definition.uriMapping())) {
                         throw new JsonLdException(ErrorCode.INVALID_IRI_MAPPING);
                     }
                 }
 
                 // 14.2.5
                 if (definition.isNotPrefix()) {
-                    definition.setPrefix(!term.contains(":")
+                    definition.prefix(!term.contains(":")
                             && !term.contains("/")
-                            && simpleTerm
-                            && (definition.getUriMapping() != null
-                                    && ((UriUtils.endsWithGenDelim(definition.getUriMapping())
-                                            && UriUtils.isURI(definition.getUriMapping().substring(0, definition.getUriMapping().length() - 1)))
-                                            || BlankNode.hasPrefix(definition.getUriMapping()))));
+                            && isSimpleTerm
+                            && (definition.uriMapping() != null
+                                    && ((UriUtils.endsWithGenDelim(definition.uriMapping())
+                                            && UriUtils.isURI(definition.uriMapping().substring(0,
+                                                    definition.uriMapping().length() - 1)))
+                                            || BlankNode.hasPrefix(definition.uriMapping()))));
                 }
             }
 
             // 15.
         } else if (term.indexOf(':', 1) != -1) {
 
-            final CompactUri compactUri = CompactUri.of(term);
+            final CompactUri compactUri = CompactUri.from(term);
 
             // 15.1.
             if (compactUri != null
                     && compactUri.isNotBlank()
-                    && adapter.keys(localContext).contains(compactUri.prefix())) {
-
-                activeContext
-                        .newTerm(
-                                compactUri.prefix(),
-                                localContext,
-                                adapter,
-                                defined,
-                                loader,
-                                runtime);
+                    && localContext.containsKey(compactUri.prefix())) {
+                addTerm(compactUri.prefix());
             }
             // 15.2.
-            if (compactUri != null 
-                    && compactUri.isNotBlank() 
+            if (compactUri != null
+                    && compactUri.isNotBlank()
                     && activeContext.containsTerm(compactUri.prefix())) {
 
-                definition.setUriMapping(
-                        activeContext
-                                .findTerm(compactUri.prefix())
-                                .map(TermDefinition::getUriMapping)
-                                .map(u -> u + compactUri.suffix())
-                                .orElse(null));
+                definition.uriMapping(activeContext
+                        .findTerm(compactUri.prefix())
+                        .map(TermDefinition::uriMapping)
+                        .map(u -> u + compactUri.suffix())
+                        .orElse(null));
 
                 // 15.3.
             } else if (UriUtils.isURI(term) || BlankNode.hasPrefix(term)) {
-                definition.setUriMapping(term);
+                definition.uriMapping(term);
             }
 
             // 16.
         } else if (term.contains("/")) {
 
-            definition.setUriMapping(
+            definition.uriMapping(
                     UriExpansion.with(activeContext, loader, runtime)
-                            .localContext(localContext, adapter)
+                            .localContext(localContext)
                             .defined(defined)
                             .vocab(true)
                             .expand(term));
 
-            if (UriUtils.isNotURI(definition.getUriMapping())) {
+            if (UriUtils.isNotURI(definition.uriMapping())) {
                 throw new JsonLdException(ErrorCode.INVALID_IRI_MAPPING);
             }
 
             // 17.
         } else if (Keywords.TYPE.equals(term)) {
-            definition.setUriMapping(Keywords.TYPE);
+            definition.uriMapping(Keywords.TYPE);
 
             // 18.
-        } else if (activeContext.getVocabularyMapping() == null) {
+        } else if (activeContext.vocabularyMapping() == null) {
             throw new JsonLdException(ErrorCode.INVALID_IRI_MAPPING);
 
         } else {
-            definition.setUriMapping(activeContext.getVocabularyMapping().concat(term));
+            definition.uriMapping(activeContext.vocabularyMapping() + term);
         }
 
         // 19.
-        var containerValue = propertyGetter.apply(Keywords.CONTAINER);
+        if (valueObject.containsKey(Keywords.CONTAINER)) {
 
-        if (containerValue != null) {
+            var containerValue = valueObject.get(Keywords.CONTAINER);
 
             if (!validateContainer(containerValue)) {
                 throw new JsonLdException(ErrorCode.INVALID_CONTAINER_MAPPING);
             }
 
             // 19.3.
-            adapter.asStream(containerValue)
-                    .filter(adapter::isString)
-                    .map(adapter::stringValue)
-                    .forEach(definition::addContainerMapping);
+            for (var mapping : JsonLdAdapter.asCollection(containerValue)) {
+                if (mapping instanceof String mappingString) {
+                    definition.addContainerMapping(mappingString);
+                } else {
+                    throw new IllegalStateException("TODO");
+                }
+            }
 
             // 19.4.
-            if (definition.getContainerMapping().contains(Keywords.TYPE)) {
+            if (definition.containerMapping().contains(Keywords.TYPE)) {
 
                 // 19.4.1.
-                if (definition.getTypeMapping() == null) {
-                    definition.setTypeMapping(Keywords.ID);
+                if (definition.typeMapping() == null) {
+                    definition.typeMapping(Keywords.ID);
                 }
 
-                if (!Keywords.ID.equals(definition.getTypeMapping())
-                        && !Keywords.VOCAB.equals(definition.getTypeMapping())) {
+                if (!Keywords.ID.equals(definition.typeMapping())
+                        && !Keywords.VOCAB.equals(definition.typeMapping())) {
 
                     throw new JsonLdException(ErrorCode.INVALID_TYPE_MAPPING);
                 }
@@ -498,80 +503,75 @@ public final class TermDefinitionBuilder {
         }
 
         // 20.
-        if (valueObjectKeys.contains(Keywords.INDEX)) {
+        if (valueObject.containsKey(Keywords.INDEX)) {
 
             // 20.1.
-            if (activeContext.isV10() || !definition.getContainerMapping().contains(Keywords.INDEX)) {
+            if (activeContext.isV10() || !definition.containerMapping().contains(Keywords.INDEX)) {
                 throw new JsonLdException(ErrorCode.INVALID_TERM_DEFINITION);
             }
 
             // 20.2.
-            final var index = propertyGetter.apply(Keywords.INDEX);
+            if (valueObject.get(Keywords.INDEX) instanceof String indexString) {
 
-            if (!adapter.isString(index)) {
+                final var expandedIndex = UriExpansion.with(activeContext, loader, runtime)
+                        .localContext(localContext)
+                        .defined(defined)
+                        .vocab(true)
+                        .expand(indexString);
+
+                if (expandedIndex == null || UriUtils.isNotURI(expandedIndex)) {
+                    throw new JsonLdException(ErrorCode.INVALID_TERM_DEFINITION);
+                }
+
+                definition.indexMapping(indexString);
+
+            } else {
                 throw new JsonLdException(ErrorCode.INVALID_TERM_DEFINITION);
             }
-
-            final var indexString = adapter.stringValue(index);
-
-            final var expandedIndex = UriExpansion.with(activeContext, loader, runtime)
-                    .localContext(localContext, adapter)
-                    .defined(defined)
-                    .vocab(true)
-                    .expand(indexString);
-
-            if (expandedIndex == null || UriUtils.isNotURI(expandedIndex)) {
-                throw new JsonLdException(ErrorCode.INVALID_TERM_DEFINITION);
-            }
-
-            definition.setIndexMapping(indexString);
         }
 
         // 21.
-        final var contextValue = propertyGetter.apply(Keywords.CONTEXT);
-
-        if (contextValue != null) {
+        if (valueObject.containsKey(Keywords.CONTEXT)) {
 
             // 21.1.
             if (activeContext.isV10()) {
                 throw new JsonLdException(ErrorCode.INVALID_TERM_DEFINITION);
             }
 
+            final var contextValue = valueObject.get(Keywords.CONTEXT);
+
             // 21.3.
             try {
-                activeContext
-                        .newContext(loader, runtime)
+                ContextBuilder.create(loader, runtime)
                         .overrideProtected(true)
-                        .remoteContexts(new ArrayList<>(remoteContexts))
+                        .remoteContexts(remoteContexts)
                         .validateScopedContext(false)
-                        .build(contextValue, adapter, baseUrl);
+                        .build(activeContext, contextValue, baseUrl);
 
-            } catch (JsonLdException e) {
+            } catch (Exception e) {
                 throw new JsonLdException(ErrorCode.INVALID_SCOPED_CONTEXT, e);
             }
 
             // 21.4.
-            definition.setLocalContext(contextValue, adapter);
-            definition.setBaseUrl(baseUrl);
+            definition.localContext(contextValue);
+            definition.baseUrl(baseUrl);
         }
 
         // 22.
-        final var languageValue = propertyGetter.apply(Keywords.LANGUAGE);
+        if (valueObject.containsKey(Keywords.LANGUAGE) && !valueObject.containsKey(Keywords.TYPE)) {
 
-        if (languageValue != null && !valueObjectKeys.contains(Keywords.TYPE)) {
+            final var languageValue = valueObject.get(Keywords.LANGUAGE);
 
-            if (adapter.isNull(languageValue)) {
-                definition.setLanguageMapping(Keywords.NULL);
+            if (languageValue == null) {
+                definition.languageMapping(Keywords.NULL);
 
-            } else if (adapter.isString(languageValue)) {
-
-                final var language = adapter.stringValue(languageValue);
+            } else if (languageValue instanceof String language) {
 
                 if (!LanguageTag.isWellFormed(language)) {
                     LOGGER.log(Level.WARNING, "Language tag [{0}] is not well formed.", language);
                 }
 
-                definition.setLanguageMapping(language);
+                definition.languageMapping(language);
 
             } else {
                 throw new JsonLdException(ErrorCode.INVALID_LANGUAGE_MAPPING);
@@ -579,86 +579,62 @@ public final class TermDefinitionBuilder {
         }
 
         // 23.
-        final var directionValue = propertyGetter.apply(Keywords.DIRECTION);
-
-        if (directionValue != null
-                && !valueObjectKeys.contains(Keywords.TYPE)) {
-
-            if (adapter.isNull(directionValue)) {
-                definition.setDirectionMapping(Direction.NULL);
-
-            } else if (adapter.isString(directionValue)) {
-
-                var directionString = adapter.stringValue(directionValue);
-
-                if ("ltr".equals(directionString)) {
-                    definition.setDirectionMapping(Direction.LTR);
-
-                } else if ("rtl".equals(directionString)) {
-                    definition.setDirectionMapping(Direction.RTL);
-
-                } else {
-                    throw new JsonLdException(ErrorCode.INVALID_BASE_DIRECTION);
-                }
-
-            } else {
-                throw new JsonLdException(ErrorCode.INVALID_BASE_DIRECTION);
+        if (valueObject.containsKey(Keywords.DIRECTION) && !valueObject.containsKey(Keywords.TYPE)) {
+            switch (valueObject.get(Keywords.DIRECTION)) {
+            case null -> definition.directionMapping(Direction.NULL);
+            case String directionValue -> definition.directionMapping(switch (directionValue) {
+            case "ltr" -> Direction.LTR;
+            case "rtl" -> Direction.RTL;
+            default -> throw new JsonLdException(ErrorCode.INVALID_BASE_DIRECTION);
+            });
+            default -> throw new JsonLdException(ErrorCode.INVALID_BASE_DIRECTION);
             }
         }
 
         // 24.
-        final var nestValue = propertyGetter.apply(Keywords.NEST);
-
-        if (nestValue != null) {
+        if (valueObject.containsKey(Keywords.NEST)) {
 
             // 24.1
             if (activeContext.isV10()) {
                 throw new JsonLdException(ErrorCode.INVALID_TERM_DEFINITION);
             }
 
-            if (!adapter.isString(nestValue)) {
+            if (valueObject.get(Keywords.NEST) instanceof String nestString) {
+
+                if (Keywords.contains(nestString) && !Keywords.NEST.equals(nestString)) {
+                    throw new JsonLdException(ErrorCode.INVALID_KEYWORD_NEST_VALUE);
+                }
+
+                definition.nestValue(nestString);
+
+            } else {
                 throw new JsonLdException(ErrorCode.INVALID_KEYWORD_NEST_VALUE);
             }
-
-            var nestString = adapter.stringValue(nestValue);
-
-            if (Keywords.contains(nestString) && !Keywords.NEST.equals(nestString)) {
-                throw new JsonLdException(ErrorCode.INVALID_KEYWORD_NEST_VALUE);
-            }
-
-            definition.setNestValue(nestString);
         }
 
         // 25.
-        final var prefixValue = propertyGetter.apply(Keywords.PREFIX);
-
-        if (prefixValue != null) {
+        if (valueObject.containsKey(Keywords.PREFIX)) {
 
             // 25.1.
             if (activeContext.isV10() || term.contains(":") || term.contains("/")) {
                 throw new JsonLdException(ErrorCode.INVALID_TERM_DEFINITION);
             }
 
-            final var prefixType = adapter.type(prefixValue);
-
-            if (prefixType == NodeType.TRUE) {
-                definition.setPrefix(true);
-
-            } else if (prefixType == NodeType.FALSE) {
-                definition.setPrefix(false);
+            if (valueObject.get(Keywords.PREFIX) instanceof Boolean prefix) {
+                definition.prefix(prefix);
 
             } else {
                 throw new JsonLdException(ErrorCode.INVALID_KEYWORD_PREFIX_VALUE);
             }
 
             // 25.3
-            if (definition.isPrefix() && Keywords.contains(definition.getUriMapping())) {
+            if (definition.isPrefix() && Keywords.contains(definition.uriMapping())) {
                 throw new JsonLdException(ErrorCode.INVALID_TERM_DEFINITION);
             }
         }
 
         // 26.
-        if (!PROTECTED_KEYWORDS.containsAll(valueObjectKeys)) {
+        if (!PROTECTED_KEYWORDS.containsAll(valueObject.keySet())) {
             throw new JsonLdException(ErrorCode.INVALID_TERM_DEFINITION);
         }
 
@@ -671,68 +647,105 @@ public final class TermDefinitionBuilder {
             }
 
             // 27.2.
-            activeContext.setTerm(term, previousDefinition);
+            activeContext.addTerm(term, previousDefinition);
 
         } else {
-            activeContext.setTerm(term, definition);
+            activeContext.addTerm(term, definition);
         }
 
         defined.put(term, true);
     }
 
+    /**
+     * Sets the base URL used when resolving scoped contexts.
+     *
+     * @param baseUrl the base {@link URI}
+     * @return this builder instance
+     */
     public TermDefinitionBuilder baseUrl(URI baseUrl) {
         this.baseUrl = baseUrl;
         return this;
     }
 
+    /**
+     * Sets the default protected flag applied to newly created term definitions.
+     *
+     * @param protectedFlag {@code true} if terms should be protected by default
+     * @return this builder instance
+     */
     public TermDefinitionBuilder protectedFlag(boolean protectedFlag) {
         this.protectedFlag = protectedFlag;
         return this;
     }
 
-    public TermDefinitionBuilder overrideProtectedFlag(boolean overrideProtectedFlag) {
-        this.overrideProtectedFlag = overrideProtectedFlag;
+    /**
+     * Sets whether protected term definitions may be overridden.
+     *
+     * @param enable {@code true} to allow overriding protected terms
+     * @return this builder instance
+     */
+    public TermDefinitionBuilder overrideProtectedFlag(boolean enable) {
+        this.overrideProtectedFlag = enable;
         return this;
     }
 
+    /**
+     * Sets the collection of remote context IRIs already loaded for cycle
+     * detection.
+     *
+     * @param remoteContexts collection of remote context IRIs
+     * @return this builder instance
+     */
     public TermDefinitionBuilder remoteContexts(Collection<String> remoteContexts) {
         this.remoteContexts = remoteContexts;
         return this;
     }
 
-    private final boolean validateContainer(final Object value) {
+    /**
+     * Validates a {@code @container} mapping value against the active JSON-LD
+     * context.
+     *
+     * @param value the container value to validate
+     * @return {@code true} if the container value is valid, {@code false} otherwise
+     */
+    private boolean validateContainer(final Object value) {
 
-        if (adapter.isNull(value)) {
+        if (value == null) {
             return false;
         }
 
         var container = value;
 
         if (activeContext.isV10()) {
-            return adapter.isString(container)
+            return container instanceof String containerString
                     && Keywords.noneMatch(
-                            adapter.stringValue(container),
+                            containerString,
                             Keywords.GRAPH,
                             Keywords.ID,
                             Keywords.TYPE);
         }
 
-        if (adapter.isSingleElement(container)) {
-            container = adapter.singleElement(container);
+        // unwrap single element
+        if (container instanceof SequencedCollection<?> col && col.size() == 1) {
+            container = col.getFirst();
         }
 
-        if (adapter.isString(container)) {
-            return CONTAINER_KEYWORDS.contains(adapter.stringValue(container));
+        if (container instanceof String containerString) {
+            return CONTAINER_KEYWORDS.contains(containerString);
         }
 
-        return adapter.isCollection(container)
-                && validateContainerArray(adapter.elementStream(container)
-                        .filter(adapter::isString)
-                        .map(adapter::stringValue)
-                        .toList());
+        return container instanceof Collection col
+                && validateContainerArray(col);
     }
 
-    private static final boolean validateContainerArray(final Collection<String> containers) {
+    /**
+     * Validates a collection of {@code @container} keywords for JSON-LD 1.1.
+     *
+     * @param containers the collection of container keywords
+     * @return {@code true} if the container keyword combination is valid,
+     *         {@code false} otherwise
+     */
+    private static boolean validateContainerArray(final Collection<?> containers) {
 
         if (containers.size() > 3) {
             return false;

@@ -1,0 +1,5 @@
+{
+    "/@graph/0/authored": "@id",
+    "/@graph/2/contains": "@id",
+    "/@graph/2/contains/contains": "@id"
+}

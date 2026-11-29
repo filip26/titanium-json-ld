@@ -1,0 +1,4 @@
+{
+    "/": "http://example/Foo",
+    "/bar/baz": "@vocab"
+}

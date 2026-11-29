@@ -1,5 +1,5 @@
 /*
- * Copyright 2020 the original author or authors.
+ * Copyright 2020-2026 the original author or authors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -20,17 +20,15 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Optional;
 
 import com.apicatalog.jsonld.JsonLdException;
 import com.apicatalog.jsonld.JsonLdException.ErrorCode;
 import com.apicatalog.jsonld.Options;
 import com.apicatalog.jsonld.context.Context;
 import com.apicatalog.jsonld.context.TermDefinition;
-import com.apicatalog.jsonld.lang.BlankNode;
+import com.apicatalog.jsonld.lang.JsonLdAdapter;
 import com.apicatalog.jsonld.lang.Keywords;
-import com.apicatalog.jsonld.lang.LdAdapter;
-import com.apicatalog.tree.io.java.NativeAdapter;
+import com.apicatalog.web.uri.BlankNode;
 import com.apicatalog.web.uri.UriRelativizer;
 
 /**
@@ -77,13 +75,7 @@ public final class UriCompaction {
             return null;
         }
 
-        // 2.
-        if (context.getInverseContext() == null) {
-            context.createInverseContext();
-        }
-
-        // 3.
-        var inverseContext = context.getInverseContext();
+        final var inverseContext = context.createInverseContext();
 
         var node = value;
 
@@ -91,18 +83,18 @@ public final class UriCompaction {
         if (vocab && inverseContext.contains(variable)) {
 
             // 4.1.
-            String defaultLanguage = Keywords.NONE;
+            var defaultLanguage = Keywords.NONE;
 
-            if (context.getDefaultLanguage() != null) {
+            if (context.defaultLanguage() != null) {
 
-                defaultLanguage = context.getDefaultLanguage().toLowerCase();
+                defaultLanguage = context.defaultLanguage().toLowerCase();
 
-                if (context.getDefaultBaseDirection() != null) {
-                    defaultLanguage += "_".concat(context.getDefaultBaseDirection().name().toLowerCase());
+                if (context.defaultDirection() != null) {
+                    defaultLanguage += "_" + context.defaultDirection().name().toLowerCase();
                 }
 
-            } else if (context.getDefaultBaseDirection() != null) {
-                defaultLanguage = "_".concat(context.getDefaultBaseDirection().name().toLowerCase());
+            } else if (context.defaultDirection() != null) {
+                defaultLanguage = "_" + context.defaultDirection().name().toLowerCase();
             }
 
             // 4.2.
@@ -111,7 +103,7 @@ public final class UriCompaction {
                 final var preserve = map.get(Keywords.PRESERVE);
 
                 if (preserve != null) {
-                    node = NativeAdapter.asCollection(preserve).iterator().next();
+                    node = JsonLdAdapter.asCollection(preserve).getFirst();
                 }
             }
 
@@ -119,15 +111,16 @@ public final class UriCompaction {
             final var containers = new ArrayList<String>();
 
             // 4.4.
-            String typeLanguage = Keywords.LANGUAGE;
-            String typeLanguageValue = Keywords.NULL;
+            var typeLanguage = Keywords.LANGUAGE;
+            var typeLanguageValue = Keywords.NULL;
 
             // 4.5.
-            if (node instanceof Map<?, ?> map && map.containsKey(Keywords.INDEX)
-                    && LdAdapter.isNotGraph(map)) { // TODO was !Gra...isGraph
+            if (node instanceof Map<?, ?> map
+                    && map.containsKey(Keywords.INDEX)
+                    && JsonLdAdapter.isNotGraph(map)) {
 
                 containers.add(Keywords.INDEX);
-                containers.add(Keywords.INDEX.concat(Keywords.SET));
+                containers.add(Keywords.INDEX + Keywords.SET);
             }
 
             // 4.6.
@@ -139,7 +132,7 @@ public final class UriCompaction {
                 containers.add(Keywords.SET);
 
                 // 4.7.
-            } else if (node instanceof Map valueMap && LdAdapter.isList(valueMap)) {
+            } else if (node instanceof Map valueMap && JsonLdAdapter.isList(valueMap)) {
 
                 // 4.7.1.
                 if (!valueMap.containsKey(Keywords.INDEX)) {
@@ -174,7 +167,7 @@ public final class UriCompaction {
                                 itemLanguage = langString.toLowerCase();
                             }
 
-                            itemLanguage += "_".concat(dirString.toLowerCase());
+                            itemLanguage += "_" + dirString.toLowerCase();
 
                         } else if (map.get(Keywords.LANGUAGE) instanceof String langString) {
                             // 4.7.4.2.2.
@@ -188,18 +181,18 @@ public final class UriCompaction {
                             // 4.7.4.2.4.
                             itemLanguage = Keywords.NULL;
                         }
-
-                    } else {
-                        // 4.7.4.3.
+                    }
+                    // 4.7.4.3.
+                    else {
                         itemType = Keywords.ID;
                     }
 
                     // 4.7.4.4.
                     if (commonLanguage == null) {
                         commonLanguage = itemLanguage;
-
-                        // 4.7.4.5.
-                    } else if (!Objects.equals(itemLanguage, commonLanguage)
+                    }
+                    // 4.7.4.5.
+                    else if (!Objects.equals(itemLanguage, commonLanguage)
                             && item instanceof Map itemMap
                             && itemMap.containsKey(Keywords.VALUE)) {
                         commonLanguage = Keywords.NONE;
@@ -208,9 +201,9 @@ public final class UriCompaction {
                     // 4.7.4.6.
                     if (commonType == null) {
                         commonType = itemType;
-
-                        // 4.7.4.7.
-                    } else if (!Objects.equals(itemType, commonType)) {
+                    }
+                    // 4.7.4.7.
+                    else if (!Objects.equals(itemType, commonType)) {
                         commonType = Keywords.NONE;
                     }
 
@@ -234,58 +227,57 @@ public final class UriCompaction {
                 if (!Keywords.NONE.equals(commonType)) {
                     typeLanguage = Keywords.TYPE;
                     typeLanguageValue = commonType;
-
-                    // 4.7.8.
-                } else {
+                }
+                // 4.7.8.
+                else {
                     typeLanguageValue = commonLanguage;
                 }
 
                 // 4.8.
-            } else if (node instanceof Map<?, ?> map && LdAdapter.isGraph(map)) {
+            } else if (node instanceof Map<?, ?> map && JsonLdAdapter.isGraph(map)) {
 
                 // 4.8.1.
                 if (map.containsKey(Keywords.INDEX)) {
-                    containers.add(Keywords.GRAPH.concat(Keywords.INDEX));
-                    containers.add(Keywords.GRAPH.concat(Keywords.INDEX).concat(Keywords.SET));
+                    containers.add(Keywords.GRAPH + Keywords.INDEX);
+                    containers.add(Keywords.GRAPH + Keywords.INDEX + Keywords.SET);
                 }
 
                 // 4.8.2.
                 if (map.containsKey(Keywords.ID)) {
-                    containers.add(Keywords.GRAPH.concat(Keywords.ID));
-                    containers.add(Keywords.GRAPH.concat(Keywords.ID).concat(Keywords.SET));
+                    containers.add(Keywords.GRAPH + Keywords.ID);
+                    containers.add(Keywords.GRAPH + Keywords.ID + Keywords.SET);
                 }
 
                 // 4.8.3.
                 containers.add(Keywords.GRAPH);
-                containers.add(Keywords.GRAPH.concat(Keywords.SET));
+                containers.add(Keywords.GRAPH + Keywords.SET);
                 containers.add(Keywords.SET);
 
                 // 4.8.4.
                 if (!map.containsKey(Keywords.INDEX)) {
-                    containers.add(Keywords.GRAPH.concat(Keywords.INDEX));
-                    containers.add(Keywords.GRAPH.concat(Keywords.INDEX).concat(Keywords.SET));
+                    containers.add(Keywords.GRAPH + Keywords.INDEX);
+                    containers.add(Keywords.GRAPH + Keywords.INDEX + Keywords.SET);
                 }
 
                 // 4.8.5.
                 if (!map.containsKey(Keywords.ID)) {
-                    containers.add(Keywords.GRAPH.concat(Keywords.ID));
-                    containers.add(Keywords.GRAPH.concat(Keywords.ID).concat(Keywords.SET));
+                    containers.add(Keywords.GRAPH + Keywords.ID);
+                    containers.add(Keywords.GRAPH + Keywords.ID + Keywords.SET);
                 }
 
                 // 4.8.6.
                 containers.add(Keywords.INDEX);
-                containers.add(Keywords.INDEX.concat(Keywords.SET));
+                containers.add(Keywords.INDEX + Keywords.SET);
 
                 // 4.8.7.
                 typeLanguage = Keywords.TYPE;
                 typeLanguageValue = Keywords.ID;
 
-                // 4.9.
-            } else {
-
+            }
+            // 4.9.
+            else {
                 // 4.9.1.
-                if (node instanceof Map map && LdAdapter.isValueNode(map)) {
-
+                if (node instanceof Map map && JsonLdAdapter.isValueNode(map)) {
                     // 4.9.1.1.
                     if (map.containsKey(Keywords.DIRECTION)
                             && !map.containsKey(Keywords.INDEX)) {
@@ -297,14 +289,14 @@ public final class UriCompaction {
                         }
 
                         if (map.get(Keywords.DIRECTION) instanceof String dirString) {
-                            typeLanguageValue += "_".concat(dirString.toLowerCase());
+                            typeLanguageValue += "_" + dirString.toLowerCase();
                         }
 
                         containers.add(Keywords.LANGUAGE);
-                        containers.add(Keywords.LANGUAGE.concat(Keywords.SET));
-
-                        // 4.9.1.2.
-                    } else if (map.containsKey(Keywords.LANGUAGE)
+                        containers.add(Keywords.LANGUAGE + Keywords.SET);
+                    }
+                    // 4.9.1.2.
+                    else if (map.containsKey(Keywords.LANGUAGE)
                             && !map.containsKey(Keywords.INDEX)) {
 
                         if (map.get(Keywords.LANGUAGE) instanceof String langString) {
@@ -312,41 +304,36 @@ public final class UriCompaction {
                         }
 
                         containers.add(Keywords.LANGUAGE);
-                        containers.add(Keywords.LANGUAGE.concat(Keywords.SET));
-
-                        // 4.9.1.3.
-                    } else if (map.containsKey(Keywords.TYPE)) {
-
+                        containers.add(Keywords.LANGUAGE + Keywords.SET);
+                    }
+                    // 4.9.1.3.
+                    else if (map.containsKey(Keywords.TYPE)) {
                         typeLanguage = Keywords.TYPE;
                         typeLanguageValue = (String) map.get(Keywords.TYPE);
                     }
-
-                    // 4.9.2.
-                } else {
-
+                }
+                // 4.9.2.
+                else {
                     typeLanguage = Keywords.TYPE;
                     typeLanguageValue = Keywords.ID;
 
                     containers.add(Keywords.ID);
-                    containers.add(Keywords.ID.concat(Keywords.SET));
+                    containers.add(Keywords.ID + Keywords.SET);
                     containers.add(Keywords.TYPE);
-                    containers.add(Keywords.SET.concat(Keywords.TYPE));
+                    containers.add(Keywords.SET + Keywords.TYPE);
                 }
-
                 // 4.9.3.
                 containers.add(Keywords.SET);
             }
-
             // 4.10.
             containers.add(Keywords.NONE);
 
             // 4.11.
             if (!context.isV10()
-                    && (!(node instanceof Map map)
-                            || !map.containsKey(Keywords.INDEX))) {
+                    && (!(node instanceof Map map) || !map.containsKey(Keywords.INDEX))) {
 
                 containers.add(Keywords.INDEX);
-                containers.add(Keywords.INDEX.concat(Keywords.SET));
+                containers.add(Keywords.INDEX + Keywords.SET);
             }
 
             // 4.12.
@@ -356,7 +343,7 @@ public final class UriCompaction {
                     && map.containsKey(Keywords.VALUE)) {
 
                 containers.add(Keywords.LANGUAGE);
-                containers.add(Keywords.LANGUAGE.concat(Keywords.SET));
+                containers.add(Keywords.LANGUAGE + Keywords.SET);
             }
 
             // 4.13.
@@ -365,7 +352,7 @@ public final class UriCompaction {
             }
 
             // 4.14.
-            Collection<String> preferredValues = new ArrayList<>();
+            final var preferredValues = new ArrayList<String>();
 
             // 4.15.
             if (Keywords.REVERSE.equals(typeLanguageValue)) {
@@ -380,7 +367,7 @@ public final class UriCompaction {
                 final var idValue = valueMap.get(Keywords.ID);
 
                 // JSON-LD-star
-                if (options.isRdfStar() && LdAdapter.isEmbedded(idValue)) {
+                if (options.isRdfStar() && JsonLdAdapter.isEmbedded(idValue)) {
                     preferredValues.add(Keywords.ID);
                     preferredValues.add(Keywords.VOCAB);
 
@@ -392,7 +379,7 @@ public final class UriCompaction {
                     final var compactedIdValueTermDefinition = context.findTerm(compactedIdValue);
 
                     if (compactedIdValueTermDefinition
-                            .map(TermDefinition::getUriMapping)
+                            .map(TermDefinition::uriMapping)
                             .filter(idString::equals)
                             .isPresent()) {
                         preferredValues.add(Keywords.VOCAB);
@@ -405,7 +392,8 @@ public final class UriCompaction {
                     }
 
                 } else {
-                    throw new JsonLdException(ErrorCode.INVALID_KEYWORD_ID_VALUE, "An @id entry was encountered whose value was not a string but [" + idValue + "].");
+                    throw new JsonLdException(ErrorCode.INVALID_KEYWORD_ID_VALUE,
+                            "An @id entry was encountered whose value was not a string but [" + idValue + "].");
                 }
 
                 preferredValues.add(Keywords.NONE);
@@ -416,7 +404,7 @@ public final class UriCompaction {
                 preferredValues.add(Keywords.NONE);
 
                 if (node instanceof Map<?, ?> map
-                        && LdAdapter.isList(map)
+                        && JsonLdAdapter.isList(map)
                         && map.get(Keywords.LIST) instanceof Collection<?> array
                         && array.isEmpty()) {
 
@@ -428,7 +416,7 @@ public final class UriCompaction {
             preferredValues.add(Keywords.ANY);
 
             // 4.19.
-            for (final String preferredValue : new ArrayList<>(preferredValues)) {
+            for (final var preferredValue : new ArrayList<>(preferredValues)) {
 
                 int index = preferredValue.indexOf('_');
 
@@ -440,20 +428,20 @@ public final class UriCompaction {
             }
 
             // 4.20.
-            final Optional<String> term = context.selectTerm(preferredValues, variable, containers, typeLanguage);
+            final var term = context.selectTerm(preferredValues, variable, containers, typeLanguage);
 
             // 4.21.
-            if (term.isPresent()) {
-                return term.get();
+            if (term != null) {
+                return term;
             }
         }
 
         // 5., 5.1.
-        if ((vocab && context.getVocabularyMapping() != null)
-                && (variable.startsWith(context.getVocabularyMapping())
-                        && variable.length() > context.getVocabularyMapping().length())) {
+        if ((vocab && context.vocabularyMapping() != null)
+                && (variable.startsWith(context.vocabularyMapping())
+                        && variable.length() > context.vocabularyMapping().length())) {
 
-            String suffix = variable.substring(context.getVocabularyMapping().length());
+            String suffix = variable.substring(context.vocabularyMapping().length());
 
             if (!context.containsTerm(suffix)) {
                 return suffix;
@@ -464,29 +452,29 @@ public final class UriCompaction {
         String compactUri = null;
 
         // 7.
-        for (final var termEntry : context.getTermsMapping().entrySet()) {
+        for (final var termEntry : context.terms().entrySet()) {
 
             final var termDefinition = termEntry.getValue();
 
             // 7.1.
-            if (termDefinition.getUriMapping() == null
-                    || variable.equals(termDefinition.getUriMapping())
-                    || !variable.startsWith(termDefinition.getUriMapping())
+            if (termDefinition.uriMapping() == null
+                    || variable.equals(termDefinition.uriMapping())
+                    || !variable.startsWith(termDefinition.uriMapping())
                     || termDefinition.isNotPrefix()) {
                 continue;
             }
 
             // 7.2.
             final var compactUriCandidate = termEntry.getKey()
-                    .concat(":")
-                    .concat(variable.substring(termDefinition.getUriMapping().length()));
+                    + ":"
+                    + variable.substring(termDefinition.uriMapping().length());
 
             // 7.3.
             if (((compactUri == null || (compactUriCandidate.compareTo(compactUri) < 0))
                     && !context.containsTerm(compactUriCandidate))
                     || (context
                             .findTerm(compactUriCandidate)
-                            .map(TermDefinition::getUriMapping)
+                            .map(TermDefinition::uriMapping)
                             .filter(u -> u.equals(variable))
                             .isPresent()
                             && node == null)) {
@@ -515,12 +503,12 @@ public final class UriCompaction {
 
         // 10.
         if (!vocab
-                && context.getBaseUri() != null
+                && context.baseUri() != null
                 && !BlankNode.hasPrefix(variable)) {
 
-            final var relativeUri = UriRelativizer.relativize(context.getBaseUri(), variable);
+            final var relativeUri = UriRelativizer.relativize(context.baseUri(), variable);
 
-            return Keywords.matchForm(relativeUri) ? "./".concat(relativeUri) : relativeUri;
+            return Keywords.matchForm(relativeUri) ? "./" + relativeUri : relativeUri;
         }
 
         // 11.

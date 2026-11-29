@@ -1,5 +1,5 @@
 /*
- * Copyright 2020 the original author or authors.
+ * Copyright 2020-2026 the original author or authors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -15,6 +15,7 @@
  */
 package com.apicatalog.jsonld.loader;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -26,16 +27,15 @@ import java.net.URL;
 import org.junit.jupiter.api.Test;
 
 import com.apicatalog.jsonld.Document;
-import com.apicatalog.jsonld.JakartaTestSuite;
-import com.apicatalog.jsonld.JsonLdException;
+import com.apicatalog.jsonld.TestComponents;
 import com.apicatalog.web.media.MediaType;
 
 class FileLoaderTest {
 
-    public static FileLoader FILE_LOADER = new FileLoader(JakartaTestSuite.PARSER);
+    public static FileLoader FILE_LOADER = FileLoader.create(TestComponents::read);
 
     @Test
-    void testLoadJson() throws URISyntaxException, JsonLdException {
+    void testLoadJson() throws URISyntaxException, LoaderException {
 
         URL fileUrl = getClass().getResource("document.json");
 
@@ -49,7 +49,7 @@ class FileLoaderTest {
     }
 
     @Test
-    void testLoadJsonLd() throws URISyntaxException, JsonLdException {
+    void testLoadJsonLd() throws URISyntaxException, LoaderException {
 
         URL fileUrl = getClass().getResource("document.jsonld");
 
@@ -64,16 +64,20 @@ class FileLoaderTest {
     @Test
     void testLoadHtml() throws URISyntaxException {
 
-        URL fileUrl = getClass().getResource("document.html");
+        var fileUrl = getClass().getResource("document.html");
 
         assertNotNull(fileUrl);
 
-        assertThrows(JsonLdException.class, () -> FILE_LOADER.loadDocument(fileUrl.toURI(), DocumentLoader.defaultOptions()));
+        var ex = assertThrows(LoaderException.class,
+                () -> FILE_LOADER.loadDocument(fileUrl.toURI(), DocumentLoader.defaultOptions()));
+        assertEquals(LoaderException.ErrorCode.UNSUPPORTED_CONTENT_TYPE, ex.code());
     }
 
     @Test
     void testUnsupportedScheme() throws URISyntaxException {
-        assertThrows(JsonLdException.class, () -> FILE_LOADER.loadDocument(URI.create("https://github.com/"), DocumentLoader.defaultOptions()));
+        var ex = assertThrows(LoaderException.class,
+                () -> FILE_LOADER.loadDocument(URI.create("https://github.com/"), DocumentLoader.defaultOptions()));
+        assertEquals(LoaderException.ErrorCode.UNSUPPORTED_SCHEME, ex.code());
     }
 
 }

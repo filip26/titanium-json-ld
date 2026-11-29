@@ -1,5 +1,5 @@
 /*
- * Copyright 2020 the original author or authors.
+ * Copyright 2020-2026 the original author or authors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -22,20 +22,14 @@ import java.util.stream.Stream;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
-import com.apicatalog.jsonld.JakartaTestSuite;
 import com.apicatalog.jsonld.JsonLdException;
-import com.apicatalog.jsonld.loader.ClasspathLoader;
+import com.apicatalog.jsonld.TestComponents;
 import com.apicatalog.jsonld.test.JunitRunner;
 import com.apicatalog.jsonld.test.TestCase;
 import com.apicatalog.jsonld.test.TestManifest;
 
 public class CustomTest {
 
-    static ClasspathLoader LOADER = ClasspathLoader
-            .newBuilder()
-            .defaultParser(JakartaTestSuite.PARSER)
-            .build();
-    
     @ParameterizedTest(name = "{0}")
     @MethodSource("data")
     void testCustom(TestCase testCase) {
@@ -45,9 +39,9 @@ public class CustomTest {
     static final Stream<TestCase> data() throws JsonLdException {
         return TestManifest
                 .load(
-                        "classpath:/com/apicatalog/jsonld/test/", 
-                        "manifest.json", 
-                        LOADER)
+                        "classpath:/com/apicatalog/jsonld/test/",
+                        "manifest.json",
+                        TestComponents.CLASSPATH_LOADER)
                 .stream()
                 .filter(TestCase.IS_NOT_V1_0) // skip specVersion == 1.0
                 .filter(test -> !"#t0008".equals(test.id)) // requires mock server

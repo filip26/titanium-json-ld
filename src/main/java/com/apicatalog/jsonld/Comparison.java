@@ -1,5 +1,5 @@
 /*
- * Copyright 2020 the original author or authors.
+ * Copyright 2020-2026 the original author or authors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -15,13 +15,13 @@
  */
 package com.apicatalog.jsonld;
 
+import java.math.BigDecimal;
+import java.math.BigInteger;
 import java.util.ArrayList;
-import java.util.Objects;
+import java.util.Collection;
+import java.util.Map;
 
 import com.apicatalog.jsonld.lang.Keywords;
-import com.apicatalog.tree.io.NodeType;
-import com.apicatalog.tree.io.TreeAdapter;
-import com.apicatalog.tree.io.TreeIO;
 
 /**
  * Structural equality for JSON-LD values as defined by the
@@ -29,18 +29,18 @@ import com.apicatalog.tree.io.TreeIO;
  * Comparison</a> algorithm.
  * <p>
  * The comparison does not rely on Java {@link Object#equals(Object)}. Instead,
- * it determines whether two nodes represent the same logical JSON-LD value
- * regardless of serialization differences or adapter implementations.
+ * it determines whether two nodes represent the same logical JSON-LD value.
  * </p>
  *
  * <h2>Comparison semantics</h2>
  * <ul>
- * <li><b>Scalars</b> ({@code null}, {@code true}, {@code false}, strings,
- * numbers, binary values) are compared by value.</li>
- * <li><b>Maps</b> are compared recursively by key and value. Key order is
+ * <li>Scalars ({@code null}, {@code true}, {@code false}, and {@link String}
+ * are compared by value.</li>
+ * <li>Numeric scalar values ({@link Number}) are compared as big decimals.</li>
+ * <li>{@link Map} is compared recursively by key and value. Key order is
  * ignored.</li>
- * <li><b>Arrays</b> are compared as unordered collections, except when the
- * array is the value of an {@code @list} property, in which case order
+ * <li>{@link Collection} is compared as an unordered collection, except when
+ * the collection is the value of an {@code @list} property, in which case order
  * matters.</li>
  * </ul>
  *
@@ -57,109 +57,66 @@ public final class Comparison {
     }
 
     /**
-     * Compares two nodes using the same {@link TreeAdapter}.
+     * Compares two node for JSON-LD equality.
      *
+     * @param a the first node to be compared
+     * @param b the second node to be compared
      * @return {@code true} if both nodes are JSON-LD equivalent
      */
-    public static final boolean equals(
-            final Object value1,
-            final Object value2,
-            final TreeAdapter adapter) {
-
-        return equals(value1, adapter, value2, adapter, null);
+    public static final boolean equals(final Object a, final Object b) {
+        return equals(a, b, null);
     }
 
-    /**
-     * Compares two nodes that may use different {@link TreeAdapter}s.
-     *
-     * @return {@code true} if both nodes are JSON-LD equivalent
-     */
-    public static final boolean equals(
-            final Object value1, final TreeAdapter adapter1,
-            final Object value2, final TreeAdapter adapter2) {
+    private static boolean equals(
+            final Object a,
+            final Object b,
+            final Object parentProperty) {
 
-        return equals(value1, adapter1, value2, adapter2, null);
-    }
-
-    private static final boolean equals(
-            final Object value1, final TreeAdapter adapter1,
-            final Object value2, final TreeAdapter adapter2,
-            final String parentProperty) {
-
-        final var type1 = adapter1.type(value1);
-
-        if (type1 == NodeType.TREE_IO) {
-
-            return equals(
-                    ((TreeIO) value1).node(), ((TreeIO) value1).adapter(),
-                    value2, adapter2,
-                    parentProperty);
+        if (a == b) {
+            return true;
         }
 
-        final var type2 = adapter2.type(value2);
-
-        if (type2 == NodeType.TREE_IO) {
-            return equals(
-                    value1, adapter1,
-                    ((TreeIO) value2).node(), ((TreeIO) value2).adapter(),
-                    parentProperty);
-        }
-
-        if (type1 != type2) {
+        if (a == null || b == null) {
             return false;
         }
 
-        final var nativeEquals = adapter1.isCompatibleWith(adapter2);
+        if (a instanceof Number numberA && b instanceof Number numberB) {
+            return toBigDecimal(numberA).equals(toBigDecimal(numberB));
+        }
 
-        return switch (type1) {
-        case NULL, TRUE, FALSE -> true;
+        if (a instanceof Map mapA && b instanceof Map mapB) {
+            return objectEquals(mapA, mapB);
+        }
 
-        case STRING -> nativeEquals
-                ? Objects.equals(value1, value2)
-                : Objects.equals(
-                        adapter1.stringValue(value1),
-                        adapter2.stringValue(value2));
+        if (a instanceof Collection colA && b instanceof Collection colB) {
+            return arrayEquals(colA, colB, parentProperty);
+        }
 
-        case NUMBER -> nativeEquals
-                ? Objects.equals(value1, value2)
-                : Objects.equals(
-                        adapter1.numericValue(value1),
-                        adapter2.numericValue(value2));
+        if (a instanceof String && b instanceof String
+                || b instanceof Boolean && b instanceof Boolean) {
+            return a.equals(b);
+        }
 
-        case BINARY -> nativeEquals
-                ? Objects.equals(value1, value2)
-                : Objects.equals(
-                        adapter1.binaryValue(value1),
-                        adapter2.binaryValue(value2));
-
-        case COLLECTION -> arrayEquals(value1, adapter1, value2, adapter2, parentProperty);
-
-        case MAP -> objectEquals(value1, adapter1, value2, adapter2);
-
-        case TREE_IO -> throw new IllegalStateException();
-
-        default -> false;
-
-        };
+        return false;
     }
 
-    private static final boolean objectEquals(
-            final Object map1, final TreeAdapter adapter1,
-            final Object map2, final TreeAdapter adapter2) {
+    private static boolean objectEquals(
+            final Map<?, ?> mapA,
+            final Map<?, ?> mapB) {
 
-        final var it1 = adapter1.entryStream(map1).toList();
-
-        if (it1.size() != adapter2.keyStream(map2).count()) {
+        if (mapA.size() != mapB.size()) {
             return false;
         }
 
-        for (final var entry1 : it1) {
+        if (mapA.isEmpty()) {
+            return true;
+        }
 
-            final var prop2 = adapter2.property(entry1.getKey(), adapter1, map2);
+        for (final var entryA : mapA.entrySet()) {
             if (!equals(
-                    entry1.getValue(), adapter1,
-                    prop2, adapter2,
-                    adapter1.asString(entry1.getKey()))) {
+                    entryA.getValue(),
+                    mapB.get(entryA.getKey()),
+                    entryA.getKey())) {
                 return false;
             }
         }
@@ -167,56 +124,53 @@ public final class Comparison {
     }
 
     private static final boolean arrayEquals(
-            final Object array1, final TreeAdapter adapter1,
-            final Object array2, final TreeAdapter adapter2,
-            final String parentProperty) {
+            final Collection<?> arrayA,
+            final Collection<?> arrayB,
+            final Object parentProperty) {
+
+        if (arrayA.size() != arrayB.size()) {
+            return false;
+        }
+
+        if (arrayA.isEmpty()) {
+            return true;
+        }
 
         // For values of @list, the order of these items is significant
         if (Keywords.LIST.equals(parentProperty)) {
 
-            final var it1 = adapter1.elements(array1).iterator();
-            final var it2 = adapter2.elements(array2).iterator();
+            final var itA = arrayA.iterator();
+            final var itB = arrayB.iterator();
 
-            while (it1.hasNext() && it2.hasNext()) {
-                if (!equals(it1.next(), adapter1, it2.next(), adapter2)) {
+            while (itA.hasNext() && itB.hasNext()) {
+                if (!equals(itA.next(), itB.next())) {
                     return false;
                 }
             }
 
-            return !it1.hasNext() && !it2.hasNext();
+            return !itA.hasNext() && !itB.hasNext();
         }
 
-        return arraysEqualsUnordered(array1, adapter1, array2, adapter2);
+        return arraysEqualsUnordered(arrayA, arrayB);
     }
 
     // JSON arrays are generally compared with no regard to order
     private static final boolean arraysEqualsUnordered(
-            final Object array1, final TreeAdapter adapter1,
-            final Object array2, final TreeAdapter adapter2) {
+            final Collection<?> arrayA,
+            final Collection<?> arrayB) {
 
-        var list1 = adapter1.elementStream(array1).toList();
-        var list2 = adapter2.elementStream(array2).toList();
+        final var remaining = new ArrayList<>(arrayB);
 
-        if (list1.size() != list2.size()) {
-            return false;
-        }
-
-        if (list1.isEmpty()) {
-            return true;
-        }
-
-        final var remaining = new ArrayList<>(list2);
-
-        for (final var item1 : list1) {
+        for (final var itemA : arrayA) {
 
             boolean found = false;
 
-            for (final var item2 : remaining) {
+            for (final var itemB : remaining) {
 
-                found = equals(item1, adapter1, item2, adapter2);
+                found = equals(itemA, itemB);
 
                 if (found) {
-                    remaining.remove(item2);
+                    remaining.remove(itemB);
                     break;
                 }
             }
@@ -227,5 +181,19 @@ public final class Comparison {
         }
 
         return remaining.isEmpty();
+    }
+
+    private static BigDecimal toBigDecimal(Number number) {
+        return switch (number) {
+        case BigDecimal bd -> bd;
+        case BigInteger bi -> new BigDecimal(bi);
+        case Float f -> BigDecimal.valueOf(f.doubleValue());
+        case Double d -> BigDecimal.valueOf(d);
+        case Long l -> BigDecimal.valueOf(l);
+        case Integer i -> BigDecimal.valueOf(i);
+        case Short s -> BigDecimal.valueOf(s);
+        case Byte b -> BigDecimal.valueOf(b);
+        default -> new BigDecimal(number.toString());
+        };
     }
 }

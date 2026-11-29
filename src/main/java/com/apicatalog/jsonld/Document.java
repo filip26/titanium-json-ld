@@ -1,5 +1,5 @@
 /*
- * Copyright 2020 the original author or authors.
+ * Copyright 2020-2026 the original author or authors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -15,182 +15,131 @@
  */
 package com.apicatalog.jsonld;
 
+import java.io.Reader;
 import java.net.URI;
+import java.util.Collection;
+import java.util.Map;
 import java.util.Objects;
-import java.util.Optional;
 
 import com.apicatalog.jsonld.JsonLdException.ErrorCode;
 import com.apicatalog.jsonld.loader.DocumentLoader;
-import com.apicatalog.tree.io.TreeIO;
+import com.apicatalog.jsonld.loader.LoaderException;
 import com.apicatalog.web.media.MediaType;
 
 /**
  * A JSON-LD document that can be processed by the processor.
  * 
- * Holds tree alike data structure as a content. Library, serialization format
- * agnostic {@link TreeIO}.
+ * Holds tree alike data structure as a content and represents JSON-LD
+ * documents, contexts, or frames.
+ * 
+ * @param url        {@link URI} of the loaded document or <code>null</code> if
+ *                   not available
+ * @param content    {@link Map} or {@link Collection} representing materialized
+ *                   document content
+ * @param contenType The <a href=
+ *                   "https://tools.ietf.org/html/rfc2045#section-5">Content-Type</a>
+ *                   of the loaded document, exclusive of any optional
+ *                   parameters, or <code>null</code> if not available
+ * @param profile    The value of any <code>profile</code> parameter retrieved
+ *                   as part of the original {@link #contentType()} or
+ *                   <code>null</code> if not available
+ * @param context    {@link URI} referencing document context which is attached
+ *                   to the HTTP Link header when profile attribute matches
+ *                   <code>http://www.w3.org/ns/json-ld#context</code> or
+ *                   <code>null</code> if not available
  *
  */
-public class Document {
+public record Document(
+        URI url,
+        Object content,
+        MediaType contentType,
+        String profile,
+        URI context) {
 
-    protected final MediaType contentType;
-    protected final String profile;
-    protected final TreeIO content;
-
-    protected final URI documentUrl;
-    protected final URI contextUrl;
-
-    protected Document(
-            final TreeIO content,
-            final MediaType contentType,
-            final String profile,
-            final URI documentUrl,
-            final URI contextUrl) {
-        this.content = Objects.requireNonNull(content);
-        this.contentType = contentType;
-        this.profile = profile;
-        this.documentUrl = documentUrl;
-        this.contextUrl = contextUrl;
+    @FunctionalInterface
+    public interface ContentReader {
+        Object read(MediaType type, Reader is);
     }
 
+    public Document {
+
+        content = Objects.requireNonNull(content);
+
+        if (!(content instanceof Map) && !(content instanceof Collection)) {
+            throw new IllegalArgumentException(
+                    "Unsupported content type: expected Map or Collection, but got " + content);
+        }
+
+        profile = profile == null && contentType != null
+                ? contentType.findFirstParameter("profile").orElse(null)
+                : profile;
+
+        contentType = contentType != null
+                ? new MediaType(contentType.type(), contentType.subtype())
+                : null;
+    }
+
+    /* --- REMOTE DOCUMENT -- */
+
     /**
-     * Create a new document from {@link TreeIO} node.
-     * as the content type.
+     * Loads a remote {@link Document} using the loader and script-extraction
+     * setting from {@code options}.
      *
-     * @param content representing a tree
-     * @return {@link Document} representing a tree content
+     * @param url     {@link URI} of the remote document to load
+     * @param options options providing the document loader and script-extraction
+     *                setting
+     * @return the loaded {@link Document}
+     * @throws JsonLdException if loading fails or no document loader is configured
      */
-    public static Document of(final TreeIO content) {
-        return of(content, null, null, null, null);
-    }
-
-    public static Document of(final TreeIO content, final URI documentUrl) {
-        return of(content, null, null, documentUrl, null);
-    }
-
-    public static Document of(final TreeIO content, final URI documentUrl, URI contextUrl) {
-        return of(content, null, null, documentUrl, contextUrl);
+    public static Document load(URI url, Options options) throws JsonLdException {
+        return load(url, options.loader(), options.isExtractAllScripts());
     }
 
     /**
-     * Create a new document from {@link TreeIO} node.
-     * 
-     * @param content     representing a tree
-     * @param contentType reflecting the provided tree, e.g.
-     *                    {@link MediaType#JSON_LD}
-     * @return {@link Document} representing the tree content
+     * Loads a remote {@link Document} using the given {@link DocumentLoader}.
+     *
+     * @param url               {@link URI} of the remote document to load
+     * @param loader            loader used to retrieve the document
+     * @param extractAllScripts whether to extract all script elements when loading
+     *                          HTML documents
+     * @return the loaded {@link Document}
+     * @throws JsonLdException if {@code loader} is {@code null}, loading fails, or
+     *                         the loaded document is {@code null}
      */
-    public static Document of(final TreeIO content, MediaType contentType) {
-        return of(content, contentType, null, null, null);
-    }
-
-    public static Document of(final TreeIO content, String profile) {
-        return of(content, null, profile, null, null);
-    }
-
-    public static Document of(final TreeIO content, MediaType contentType, String profile) {
-        return of(content, contentType, profile, null, null);
-    }
-
-    public static Document of(final TreeIO content, MediaType contentType, URI documentUrl) {
-        return of(content, contentType, null, documentUrl, null);
-    }
-
-    public static Document of(final TreeIO content, MediaType contentType, URI documentUrl, URI contextUrl) {
-        return of(content, contentType, null, documentUrl, contextUrl);
-    }
-
-    public static Document of(final TreeIO content, MediaType contentType, String profile, URI documentUrl) {
-        return of(content, contentType, profile, documentUrl, null);
-    }
-
-    public static Document of(final TreeIO content, MediaType contentType, String profile, URI documentUrl, URI contextUrl) {
-        return new Document(
-                Objects.requireNonNull(content),
-                contentType != null
-                        ? new MediaType(contentType.type(), contentType.subtype())
-                        : null,
-                profile == null && contentType != null
-                        ? contentType.findFirstParameter("profile").orElse(null)
-                        : profile,
-                documentUrl,
-                contextUrl);
-    }
-
-    public static final Document load(URI url, DocumentLoader loader) throws JsonLdException {
-        return load(url, loader, false);
-    }
-
-    public static final Document load(URI url, DocumentLoader loader, boolean extractAllScripts) throws JsonLdException {
+    public static Document load(
+            URI url,
+            DocumentLoader loader,
+            boolean extractAllScripts) throws JsonLdException {
 
         Objects.requireNonNull(url);
 
         if (loader == null) {
             throw new JsonLdException(
                     ErrorCode.LOADING_DOCUMENT_FAILED,
-                    "Document loader is null. Cannot fetch [" + url + "].");
+                    "Document loader is null, url=" + url);
         }
 
-        return Optional.ofNullable(
-                loader.loadDocument(
-                        url,
-                        new DocumentLoader.Options(
-                                extractAllScripts,
-                                null,
-                                null)))
-                .orElseThrow(() -> new JsonLdException(
+        try {
+            final var document = loader.loadDocument(
+                    url,
+                    new DocumentLoader.Options(
+                            extractAllScripts,
+                            null,
+                            null));
+
+            if (document == null) {
+                throw new JsonLdException(
                         ErrorCode.LOADING_DOCUMENT_FAILED,
-                        "Returned document is null [" + url + "]."));
-    }
+                        "Returned remote document is null, url=" + url);
+            }
 
-    /**
-     * The <a href="https://tools.ietf.org/html/rfc2045#section-5">Content-Type</a>
-     * of the loaded document, exclusive of any optional parameters.
-     *
-     * @return <code>Content-Type</code> of the loaded document, never
-     *         <code>null</code>
-     */
-    public MediaType contentType() {
-        return contentType;
-    }
+            return document;
 
-    /**
-     * The value of the HTTP Link header when profile attribute matches
-     * <code>http://www.w3.org/ns/json-ld#context</code>.
-     *
-     * @return attached {@link URI} referencing document context or
-     *         <code>null</code> if not available
-     */
-    public URI context() {
-        return contextUrl;
-    }
-
-    /**
-     * The final {@link URI} of the loaded document.
-     *
-     * @return {@link URI} of the loaded document or <code>null</code> if not
-     *         available
-     */
-    public URI url() {
-        return documentUrl;
-    }
-
-    /**
-     * The value of any <code>profile</code> parameter retrieved as part of the
-     * original {@link #contentType()}.
-     *
-     * @return document profile or {@link Optional#empty()}
-     */
-    public String profile() {
-        return profile;
-    }
-
-    /**
-     * Get the document parsed content.
-     *
-     * @return {@link TreeIO} representing materialized document content
-     */
-    public TreeIO content() {
-        return content;
+        } catch (LoaderException e) {
+            throw new JsonLdException(
+                    ErrorCode.LOADING_DOCUMENT_FAILED,
+                    "Loading remote document failed, url=" + url,
+                    e);
+        }
     }
 }

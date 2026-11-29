@@ -1,5 +1,5 @@
 /*
- * Copyright 2020 the original author or authors.
+ * Copyright 2020-2026 the original author or authors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -72,7 +72,7 @@ class LanguageTagTest {
         assertEquals(region, languageTag.region());
     }
 
-    static final Stream<Arguments> data() {
+    static Stream<Arguments> data() {
         return Stream.of(
                 arguments("", false),
                 arguments("   ", false),
@@ -121,7 +121,7 @@ class LanguageTagTest {
                 arguments("zh-min-nan", true));
     }
 
-    static final Stream<Arguments> validTags() {
+    static Stream<Arguments> validTags() {
         return Stream.of(
                 arguments("cs", "cs", List.of(), null, null),
                 arguments("cs-CZ", "cs", List.of(), null, "CZ"),
