@@ -13,21 +13,20 @@ An implementation of the [JSON-LD 1.1](https://www.w3.org/TR/json-ld/) (JSON-bas
 
 ### ✨ Features
 
-- Secure, stable, high-performance implementation backed by ~1,900 automated tests
-- Full conformance with the W3C JSON-LD 1.1 specification  
-- No vibe coding. No generated code. Just deliberate engineering
-- Clean, intuitive, and customizable API
+- Secure, stable, high-performance implementation backed by ~1,900 automated tests.
+- Full conformance with the W3C JSON-LD 1.1 specification.
+- No vibe coding. No generated code. Just deliberate engineering.
+- Clean, intuitive, and customizable API.
 
 ### 🚀 Coming in v2.0
 
 - Generalized processing utilizing native `Map`, `Collection`, `String`, `Number`, `Boolean`.
-- Processing policies for undefined terms, dropped values, time/space constraints, invalid statements, disallowed keywords, and more
-- Built-in loaders: HTTPS, file, classpath, scheme router, URI rewriter, URI filter, LRU cache, in-memory
-- RDF 1.2 directional language tagged string support (`rdf:dirLangString`) 
-- 💯 ZERO external dependencies
-
-- JSON-LD-star expansion (🧬 Experimental)
-- Generated term and type maps (🧬 Experimental)
+- Processing policies for undefined terms, dropped values, time/space constraints, invalid statements, disallowed keywords, and more.
+- Built-in loaders: HTTPS, file, classpath, scheme router, URI rewriter, URI filter, LRU cache, in-memory.
+- RDF 1.2 directional language tagged string support (`rdf:dirLangString`). 
+- ZERO external dependencies. 
+- `🧬 Experimental:` JSON-LD-star expansion 
+- `🧬 Experimental:` Generated term and type maps
 
 ### 🧩 Libraries & Tools
 
