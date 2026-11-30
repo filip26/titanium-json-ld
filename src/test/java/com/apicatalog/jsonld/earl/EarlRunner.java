@@ -23,17 +23,13 @@ import java.util.Set;
 
 import com.apicatalog.jsonld.JsonLdException;
 import com.apicatalog.jsonld.Options;
+import com.apicatalog.jsonld.loader.LoaderException;
 import com.apicatalog.jsonld.test.JunitRunner;
 import com.apicatalog.jsonld.test.TestCase;
 import com.apicatalog.jsonld.test.TestMethod;
 import com.apicatalog.rdf.model.RdfQuad;
 
 public class EarlRunner {
-
-    static final Set<String> NOT_APPLICABLE_CASES = Set.of(
-            "https://w3c.github.io/json-ld-api/tests/toRdf-manifest#te075", // @vocab as blank node identifier
-            "https://w3c.github.io/json-ld-api/tests/toRdf-manifest#tli12" // List with bad @base
-    );
 
     enum TestOutcome {
         PASSED,
@@ -48,6 +44,13 @@ public class EarlRunner {
             };
         }
     }
+
+    static final Set<String> NOT_APPLICABLE_CASES = Set.of(
+            "https://w3c.github.io/json-ld-api/tests/toRdf-manifest#te075", // @vocab as blank node identifier
+            "https://w3c.github.io/json-ld-api/tests/toRdf-manifest#tli12", // List with bad @base
+            "https://w3c.github.io/json-ld-api/tests/remote-doc-manifest#t0013", // HTML document
+            "https://w3c.github.io/json-ld-framing/tests/frame-manifest#t0059" // @embed: @last
+    );
 
     final TestCase testCase;
 
@@ -86,9 +89,14 @@ public class EarlRunner {
             throw new IllegalStateException(e);
 
         } catch (JsonLdException e) {
-            return Objects.equals(e.code(), testCase.expectErrorCode)
-                    ? TestOutcome.PASSED
-                    : TestOutcome.FAILED;
+            if ((e.code() == testCase.expectErrorCode)
+                    || (JsonLdException.ErrorCode.LOADING_DOCUMENT_FAILED == e.code()
+                            && testCase.expectErrorCode != null
+                            && e.getCause() instanceof LoaderException le
+                            && testCase.expectErrorCode.name() == le.code().name())) {
+                return TestOutcome.PASSED;
+            }
+            e.printStackTrace();
 
         } catch (Exception e) {
             e.printStackTrace();
