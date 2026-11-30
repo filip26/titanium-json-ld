@@ -29,7 +29,7 @@ import java.util.zip.ZipFile;
 import com.apicatalog.jsonld.Document;
 import com.apicatalog.jsonld.loader.LoaderException.ErrorCode;
 
-public class ZipResourceLoader implements DocumentLoader {
+public final class ZipResourceLoader implements DocumentLoader {
 
     private final Document.ContentReader parser;
 
@@ -40,8 +40,11 @@ public class ZipResourceLoader implements DocumentLoader {
     @Override
     public Document loadDocument(URI uri, Options options) throws LoaderException {
 
-        if (!"zip".equals(uri.getScheme())) {
-            throw new LoaderException(ErrorCode.UNSUPPORTED_SCHEME, uri);
+        if (!"zip".equalsIgnoreCase(uri.getScheme())) {
+            throw new LoaderException(
+                    ErrorCode.UNSUPPORTED_SCHEME,
+                    uri,
+                    "Unsupported URL scheme [" + uri.getScheme() + "]. Only zip: scheme is accepted, url=" + uri);
         }
 
         URL zipFileUrl = getClass().getResource("/" + uri.getAuthority());
@@ -109,7 +112,6 @@ public class ZipResourceLoader implements DocumentLoader {
             }
 
             try (final var is = zip.getInputStream(zipEntry)) {
-
                 return is.readAllBytes();
             }
 

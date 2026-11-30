@@ -26,7 +26,11 @@ import java.util.function.Function;
 
 import com.apicatalog.jsonld.JsonLd.Version;
 import com.apicatalog.jsonld.framing.Frame.Embed;
+import com.apicatalog.jsonld.fromrdf.QuadsToJsonLd;
+import com.apicatalog.jsonld.fromrdf.QuadsToJsonLd.RdfLiteralParser;
 import com.apicatalog.jsonld.loader.DocumentLoader;
+import com.apicatalog.jsonld.tordf.JsonLdToQuads;
+import com.apicatalog.jsonld.tordf.JsonLdToQuads.RdfLiteralSerializer;
 import com.apicatalog.web.uri.UriValidationPolicy;
 
 /**
@@ -150,7 +154,8 @@ public final class Options {
 
     private boolean useRdfType;
 
-    private Function<Object, String> rdfJsonLiteralWriter;
+    private RdfLiteralParser rdfLiteralParser;
+    private RdfLiteralSerializer rdfLiteralSerializer;
 
     // Framing https://www.w3.org/TR/json-ld11-framing/#jsonldoptions
 
@@ -199,7 +204,7 @@ public final class Options {
         this.rdfDirection = null;
         this.useNativeTypes = false;
         this.useRdfType = false;
-        this.rdfJsonLiteralWriter = null;
+        this.rdfLiteralSerializer = null;
 
         // framing defaults
         this.embed = Embed.ONCE;
@@ -233,7 +238,7 @@ public final class Options {
         this.rdfDirection = options.rdfDirection;
         this.useNativeTypes = options.useNativeTypes;
         this.useRdfType = options.useRdfType;
-        this.rdfJsonLiteralWriter = options.rdfJsonLiteralWriter;
+        this.rdfLiteralSerializer = options.rdfLiteralSerializer;
 
         // framing
         this.embed = options.embed;
@@ -408,13 +413,14 @@ public final class Options {
     }
 
     /**
-     * Returns the writer used when converting {@code @json} type <strong>to
+     * Returns the serializer used when converting native Java object into
+     * corresponding typed RDF literals. e.g. {@code @json} type <strong>to
      * RDF</strong> to serialize JSON as {@code rdf:JSON}.
      *
-     * @return the configured writer, might be {@code null}.
+     * @return the configured serializer, might be {@code null}.
      */
-    public Function<Object, String> rdfJsonWriter() {
-        return rdfJsonLiteralWriter;
+    public RdfLiteralSerializer rdfLiteralSerializer() {
+        return rdfLiteralSerializer;
     }
 
     /**
@@ -595,21 +601,16 @@ public final class Options {
     }
 
     /**
-     * Sets the function used to serialize JSON values as RDF {@code rdf:JSON}
-     * literals.
-     *
+     * Sets the function used to serialize Java values as RDF typed literals.
      * <p>
      * The JSON-LD specification requires JSON Canonicalization Scheme (JCS)
-     * serialization for {@code rdf:JSON} literals. The supplied writer is
-     * responsible for producing the required serialized representation.
-     * </p>
+     * serialization for {@code rdf:JSON} literals.
      *
-     * @param writer the JSON literal serialization function, must not be
-     *               {@code null}
+     * @param serializer the typed JSON-LD object literal serializer
      * @return this {@link Options} instance, for method chaining
      */
-    public Options rdfJsonWriter(Function<Object, String> writer) {
-        this.rdfJsonLiteralWriter = Objects.requireNonNull(writer);
+    public Options literalSerializer(RdfLiteralSerializer serializer) {
+        this.rdfLiteralSerializer = serializer;
         return this;
     }
 
@@ -623,15 +624,15 @@ public final class Options {
      * responsible for producing the required serialized representation.
      * </p>
      *
-     * @param writer  the JSON literal serialization function, must not be
-     *                {@code null}
-     * @param charset the character set used to decode the resulting byte array
+     * @param serializer the JSON literal serialization function, must not be
+     *                   {@code null}
+     * @param charset    the character set used to decode the resulting byte array
      * @return this {@link Options} instance, for method chaining
      */
-    public Options rdfJsonWriter(Function<Object, byte[]> writer, Charset charset) {
-        Objects.requireNonNull(writer);
+    public Options rdfJsonSerializer(Function<Object, byte[]> serializer, Charset charset) {
+        Objects.requireNonNull(serializer);
         Objects.requireNonNull(charset);
-        this.rdfJsonLiteralWriter = json -> new String(writer.apply(json), charset);
+        this.rdfLiteralSerializer = (json, type) -> JsonLdToQuads.toRdfJson(serializer, charset, json, type);
         return this;
     }
 
@@ -1030,6 +1031,38 @@ public final class Options {
      */
     public Options droppedNodes(ProcessingPolicy policy) {
         this.droppedNodes = policy;
+        return this;
+    }
+
+    /**
+     * Configures the parser used for selected typed RDF literals.
+     * <p>
+     * The parser determines which datatypes it supports through
+     * {@link RdfLiteralParser#datatypes()}. Supported literals are passed to
+     * {@link RdfLiteralParser#parse(String, String)} when the processing mode is
+     * not JSON-LD 1.0.
+     * </p>
+     * <p>
+     * When parsing fails, the exception is recorded in {@link #error} and
+     * propagated to the caller.
+     * </p>
+     *
+     * @param literalParser the literal parser, or {@code null} to disable custom
+     *                      literal parsing
+     * @return this {@link Options} instance, for method chaining
+     * @since 2.0.0
+     */
+    public Options rdfLiteralParser(RdfLiteralParser parser) {
+        this.rdfLiteralParser = parser;
+        return this;
+    }
+
+    public RdfLiteralParser rdfLiteralParser() {
+        return rdfLiteralParser;
+    }
+
+    public Options rdfJsonParser(Function<String, ?> jsonParser) {
+        this.rdfLiteralParser = (literal, datatype) -> QuadsToJsonLd.toJson(jsonParser, literal, datatype);
         return this;
     }
 }

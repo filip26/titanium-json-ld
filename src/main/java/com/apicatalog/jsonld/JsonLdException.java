@@ -227,6 +227,11 @@ public final class JsonLdException extends Exception {
         INVALID_JSON_LITERAL("An invalid JSON literal was detected"),
 
         /**
+         * An invalid literal was detected.
+         */
+        INVALID_TYPED_LITERAL("An invalid typed literal was detected"),
+
+        /**
          * An invalid keyword alias definition has been encountered.
          */
         INVALID_KEYWORD_ALIAS("An invalid keyword alias definition has been encountered"),

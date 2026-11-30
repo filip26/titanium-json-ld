@@ -93,7 +93,7 @@ public class JunitRunner {
 
                 final var toLd = JsonLd
                         .fromRdf(options)
-                        .rdfJsonReader(TestComponents::read);
+                        .rdfJsonParser(TestComponents::parseJson);
 
                 try {
                     QuadEmitter.create(toLd::quad).emit(readQuads(testCase, testCase.input));
