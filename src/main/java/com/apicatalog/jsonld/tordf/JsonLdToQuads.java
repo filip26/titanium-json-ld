@@ -321,13 +321,19 @@ public final class JsonLdToQuads {
     public JsonLdToQuads rdfJsonSerializer(Function<Object, byte[]> serializer, Charset charset) {
         Objects.requireNonNull(serializer);
         Objects.requireNonNull(charset);
-        this.literalSerializer = (json, type) -> {
-            if (!Terms.RDF_JSON.equals(type)) {
-                throw new IllegalArgumentException("Only rdf:JSON is supported by this serializer");
-            }
-            return Map.entry(new String(serializer.apply(json), charset), Terms.RDF_JSON);
-        };
+        this.literalSerializer = (json, type) -> toRdfJson(serializer, charset, json, type);
         return this;
+    }
+
+    public static Entry<String, String> toRdfJson(
+            Function<Object, byte[]> serializer,
+            Charset charset,
+            Object json,
+            String datatype) {
+        if (!Terms.RDF_JSON.equals(datatype)) {
+            throw new IllegalArgumentException("Only rdf:JSON is supported by this serializer but got " + datatype);
+        }
+        return Map.entry(new String(serializer.apply(json), charset), Terms.RDF_JSON);
     }
 
     /**

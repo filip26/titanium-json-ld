@@ -28,8 +28,8 @@ import com.apicatalog.jsonld.JsonLd.Version;
 import com.apicatalog.jsonld.framing.Frame.Embed;
 import com.apicatalog.jsonld.fromrdf.QuadsToJsonLd;
 import com.apicatalog.jsonld.fromrdf.QuadsToJsonLd.RdfLiteralParser;
-import com.apicatalog.jsonld.lang.Terms;
 import com.apicatalog.jsonld.loader.DocumentLoader;
+import com.apicatalog.jsonld.tordf.JsonLdToQuads;
 import com.apicatalog.jsonld.tordf.JsonLdToQuads.RdfLiteralSerializer;
 import com.apicatalog.web.uri.UriValidationPolicy;
 
@@ -632,12 +632,7 @@ public final class Options {
     public Options rdfJsonSerializer(Function<Object, byte[]> serializer, Charset charset) {
         Objects.requireNonNull(serializer);
         Objects.requireNonNull(charset);
-        this.rdfLiteralSerializer = (json, type) -> {
-            if (!Terms.RDF_JSON.equals(type)) {
-                throw new IllegalArgumentException("Only rdf:JSON is supported by this serializer");
-            }
-            return Map.entry(new String(serializer.apply(json), charset), Terms.RDF_JSON);
-        };
+        this.rdfLiteralSerializer = (json, type) -> JsonLdToQuads.toRdfJson(serializer, charset, json, type);
         return this;
     }
 
