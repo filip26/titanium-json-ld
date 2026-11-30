@@ -17,7 +17,6 @@ package com.apicatalog.jsonld.fromrdf;
 
 import java.io.Reader;
 import java.io.StringReader;
-import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
@@ -80,9 +79,9 @@ public final class QuadsToJsonLd {
     public static final Map<String, Function<String, Object>> DEFAULT_NATIVE_ADAPTERS = Map.of(
             Terms.XSD_STRING, s -> s,
             Terms.XSD_BOOLEAN, QuadsToJsonLd::toBoolean,
-            Terms.XSD_INT, QuadsToJsonLd::toLong,
-            Terms.XSD_INTEGER, QuadsToJsonLd::toLong,
-            Terms.XSD_LONG, QuadsToJsonLd::toLong,
+            Terms.XSD_INT, Long::parseLong,
+            Terms.XSD_INTEGER, Long::parseLong,
+            Terms.XSD_LONG, Long::parseLong,
             Terms.XSD_FLOAT, QuadsToJsonLd::toDouble,
             Terms.XSD_DOUBLE, QuadsToJsonLd::toDouble);
 
@@ -532,8 +531,8 @@ public final class QuadsToJsonLd {
                 graphMap.set(graphName, subject, predicate, list);
             }
 
-            // 5.7.8.
         } else {
+            // 5.7.8.
             graphMap.set(graphName, subject, predicate, List.of(value));
         }
 
@@ -546,69 +545,39 @@ public final class QuadsToJsonLd {
                     predicate,
                     value));
 
-            // 5.7.10.
         } else if (referenceOnce.containsKey(object)) {
-
+            // 5.7.10.
             referenceOnce.put(object, null);
 
-            // 5.7.11.
         } else if (isBlank(object)) {
-
+            // 5.7.11.
             referenceOnce.put(object, new Reference(
                     graphName,
                     subject,
                     predicate,
                     value));
         }
-
     }
 
     public JsonLdException error() {
         return error;
     }
 
-    public static Boolean toBoolean(String value) {
-
-        if ("true".equals(value) || "1".equals(value)) {
+    public static Boolean toBoolean(String literal) {
+        if ("true".equals(literal) || "1".equals(literal)) {
             return true;
 
-        } else if ("false".equals(value) || "0".equals(value)) {
+        } else if ("false".equals(literal) || "0".equals(literal)) {
             return false;
         }
         return null;
     }
 
-    public static Long toLong(String value) {
+    public static Double toDouble(String literal) {
+        final Double number = Double.parseDouble(literal);
 
-        try {
-
-            return Long.parseLong(value);
-
-        } catch (NumberFormatException e) {
-
-        }
-        return null;
-    }
-
-    public static Double toDouble(String value) {
-        try {
-            final Double number = Double.parseDouble(value);
-
-            if (!number.isInfinite() && !number.isNaN()) {
-                return number;
-            }
-
-        } catch (NumberFormatException e) {
-        }
-        return null;
-    }
-
-    public static BigDecimal toDecimal(String value) {
-
-        try {
-            return new BigDecimal(value);
-
-        } catch (NumberFormatException e) {
+        if (!number.isInfinite() && !number.isNaN()) {
+            return number;
         }
         return null;
     }
@@ -628,15 +597,21 @@ public final class QuadsToJsonLd {
             final var convertor = nativeTypes.get(datatype);
 
             if (convertor != null) {
-                convertedValue = convertor.apply(object);
+                try {
+                    convertedValue = convertor.apply(object);
 
-                if (convertedValue != null) {
-                    return Map.of(Keywords.VALUE, convertedValue);
+                    if (convertedValue != null) {
+                        return Map.of(Keywords.VALUE, convertedValue);
+                    }
+
+                } catch (Exception e) {
+                    // ignored, fall back to typed literal
                 }
             }
+
             return Map.of(
                     Keywords.VALUE, object,
-                    Keywords.TYPE, datatype);//
+                    Keywords.TYPE, datatype);
         }
 
         // 2.5.
