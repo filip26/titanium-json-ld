@@ -636,7 +636,7 @@ public final class Options {
             if (!Terms.RDF_JSON.equals(type)) {
                 throw new IllegalArgumentException("Only rdf:JSON is supported by this serializer");
             }
-            return new String(serializer.apply(json), charset);
+            return Map.entry(new String(serializer.apply(json), charset), Terms.RDF_JSON);
         };
         return this;
     }

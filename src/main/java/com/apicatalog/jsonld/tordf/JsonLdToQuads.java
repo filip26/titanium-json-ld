@@ -16,6 +16,7 @@
 package com.apicatalog.jsonld.tordf;
 
 import java.math.BigDecimal;
+import java.nio.charset.Charset;
 import java.text.DecimalFormat;
 import java.text.DecimalFormatSymbols;
 import java.util.ArrayList;
@@ -23,8 +24,10 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Map.Entry;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.Function;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -145,10 +148,11 @@ public final class JsonLdToQuads {
          *
          * @param value    the Java value to serialize
          * @param datatype the datatype IRI of the RDF literal
-         * @return the lexical representation of the literal; may be {@code null}
+         * @return the lexical representation of the literal and datatype; must not be
+         *         {@code null}
          * @throws Exception if serialization fails
          */
-        String serialize(Object value, String datatype);
+        Entry<String, String> serialize(Object value, String datatype);
 
         /**
          * Returns the datatype IRIs supported by this serializer.
@@ -296,6 +300,33 @@ public final class JsonLdToQuads {
      */
     public JsonLdToQuads literalSerializer(RdfLiteralSerializer serializer) {
         this.literalSerializer = serializer;
+        return this;
+    }
+
+    /**
+     * Sets the function used to serialize JSON values as RDF {@code rdf:JSON}
+     * literals.
+     *
+     * <p>
+     * The JSON-LD specification requires JSON Canonicalization Scheme (JCS)
+     * serialization for {@code rdf:JSON} literals. The supplied writer is
+     * responsible for producing the required serialized representation.
+     * </p>
+     *
+     * @param serializer the JSON literal serialization function, must not be
+     *                   {@code null}
+     * @param charset    the character set used to decode the resulting byte array
+     * @return this converter instance, for method chaining
+     */
+    public JsonLdToQuads rdfJsonSerializer(Function<Object, byte[]> serializer, Charset charset) {
+        Objects.requireNonNull(serializer);
+        Objects.requireNonNull(charset);
+        this.literalSerializer = (json, type) -> {
+            if (!Terms.RDF_JSON.equals(type)) {
+                throw new IllegalArgumentException("Only rdf:JSON is supported by this serializer");
+            }
+            return Map.entry(new String(serializer.apply(json), charset), Terms.RDF_JSON);
+        };
         return this;
     }
 
@@ -509,8 +540,9 @@ public final class JsonLdToQuads {
                         "rdf:JSON literal writer is not set but JSON-LD @type has been found.");
             }
 
-            literal = literalSerializer.serialize(value, Terms.RDF_JSON);
-            datatype = Terms.RDF_JSON;
+            var entry = literalSerializer.serialize(value, Terms.RDF_JSON);
+            literal = entry.getKey();
+            datatype = entry.getValue();
 
         } else if (Boolean.TRUE.equals(value)) {
             // 9.
@@ -559,7 +591,9 @@ public final class JsonLdToQuads {
                 && literalSerializer != null
                 && literalSerializer.datatypes().contains(datatype)) {
 
-            literal = literalSerializer.serialize(value, datatype);
+            var entry = literalSerializer.serialize(value, datatype);
+            literal = entry.getKey();
+            datatype = entry.getValue();
         }
 
         if (literal == null) {

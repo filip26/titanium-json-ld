@@ -104,7 +104,7 @@ public final class QuadsToJsonLd {
          *
          * @param literal  the lexical representation of the RDF literal
          * @param datatype the datatype IRI identifying the literal's type
-         * @return the parsed JSON-LD representation; may not be {@code null}
+         * @return the parsed JSON-LD representation; might be {@code null}
          * @throws Exception if parsing fails
          */
         Map<String, Object> parse(String literal, String datatype);
@@ -891,7 +891,11 @@ public final class QuadsToJsonLd {
                 && literalParser.datatypes().contains(datatype)) {
 
             try {
-                return literalParser.parse(object, datatype);
+                var valueObject = literalParser.parse(object, datatype);
+
+                if (valueObject != null) {
+                    return valueObject;
+                }
 
             } catch (Exception e) {
                 this.error = new JsonLdException(
