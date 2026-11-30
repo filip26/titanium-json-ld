@@ -59,7 +59,7 @@ import com.apicatalog.web.uri.UriValidationPolicy;
  * <li>Language-tagged and direction-tagged string values.</li>
  * <li>Native Java representations for supported XML Schema datatypes.</li>
  * <li>Custom parsing of selected typed literals through
- * {@link LiteralParser}.</li>
+ * {@link RdfLiteralParser}.</li>
  * <li>Conversion of RDF {@code rdf:type} statements into JSON-LD {@code @type}
  * entries.</li>
  * </ul>
@@ -76,7 +76,7 @@ import com.apicatalog.web.uri.UriValidationPolicy;
  *
  * @since 1.7.0
  * @see Options
- * @see LiteralParser
+ * @see RdfLiteralParser
  */
 public final class QuadsToJsonLd {
 
@@ -97,7 +97,7 @@ public final class QuadsToJsonLd {
      * </p>
      */
     @FunctionalInterface
-    public interface LiteralParser {
+    public interface RdfLiteralParser {
 
         /**
          * Parses a typed RDF literal.
@@ -161,7 +161,7 @@ public final class QuadsToJsonLd {
     private UriValidationPolicy uriValidation;
     private Version processingMode;
 
-    private LiteralParser literalParser;
+    private RdfLiteralParser literalParser;
     private Map<String, Function<String, Object>> nativeTypes;
 
     // runtime
@@ -292,7 +292,7 @@ public final class QuadsToJsonLd {
      * Sets the JSON-LD processing version.
      * <p>
      * The processing mode influences version-dependent literal handling, including
-     * whether the configured {@link LiteralParser} is invoked.
+     * whether the configured {@link RdfLiteralParser} is invoked.
      * </p>
      *
      * @param processingMode the JSON-LD processing version
@@ -318,8 +318,8 @@ public final class QuadsToJsonLd {
      * Configures the parser used for selected typed RDF literals.
      * <p>
      * The parser determines which datatypes it supports through
-     * {@link LiteralParser#datatypes()}. Supported literals are passed to
-     * {@link LiteralParser#parse(String, String)} when the processing mode is not
+     * {@link RdfLiteralParser#datatypes()}. Supported literals are passed to
+     * {@link RdfLiteralParser#parse(String, String)} when the processing mode is not
      * JSON-LD 1.0.
      * </p>
      * <p>
@@ -331,7 +331,7 @@ public final class QuadsToJsonLd {
      *                      literal parsing
      * @return this converter instance
      */
-    public QuadsToJsonLd literalParser(LiteralParser literalParser) {
+    public QuadsToJsonLd literalParser(RdfLiteralParser literalParser) {
         this.literalParser = literalParser;
         return this;
     }
@@ -618,7 +618,7 @@ public final class QuadsToJsonLd {
      * <p>
      * Literal conversion considers the datatype, language, and direction
      * information, together with the configured native datatype converters and
-     * custom {@link LiteralParser}.
+     * custom {@link RdfLiteralParser}.
      * </p>
      * <p>
      * Resource-valued RDF type statements may be mapped to JSON-LD {@code @type}.
@@ -810,7 +810,7 @@ public final class QuadsToJsonLd {
      * </p>
      * <ol>
      * <li>Configured native datatype converters.</li>
-     * <li>The configured {@link LiteralParser}, when the processing mode is not
+     * <li>The configured {@link RdfLiteralParser}, when the processing mode is not
      * JSON-LD 1.0 and the datatype is supported by the parser.</li>
      * <li>RDF internationalized-string datatype handling.</li>
      * <li>Generic typed, language-tagged, or direction-tagged literal

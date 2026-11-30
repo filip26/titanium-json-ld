@@ -24,7 +24,7 @@ import java.util.Collections;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
-import java.util.function.Function;
+import java.util.Set;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -96,6 +96,48 @@ public final class JsonLdToQuads {
                 String graph);
     }
 
+    /**
+     * Serializes selected Java objects into their corresponding typed RDF literals.
+     * <p>
+     * Implementations can specify the datatypes they support through
+     * {@link #datatypes()}. Only literals whose datatype is included in that set
+     * are passed to {@link #serialize(Object, String)}.
+     * </p>
+     * <p>
+     * By default, the serializer handles {@code rdf:JSON} literals. Implementations
+     * may override {@link #datatypes()} to support additional typed literals.
+     * </p>
+     */
+    @FunctionalInterface
+    public interface RdfLiteralSerializer {
+
+        /**
+         * Serializes Java object into a typed RDF literal.
+         *
+         * @param object   the Java object
+         * @param datatype the datatype IRI identifying the literal's type
+         * @return the serialized RDF literal representation; may be {@code null}
+         * @throws Exception if fails
+         */
+        String serialize(Object value, String datatype);
+
+        /**
+         * Returns the datatype IRIs supported by this serializer.
+         * <p>
+         * Only literals whose datatype is contained in the returned set are passed to
+         * {@link #serialize(Object, String)}.
+         * </p>
+         * <p>
+         * The default implementation supports {@code rdf:JSON}.
+         * </p>
+         *
+         * @return the set of supported datatype IRIs; never {@code null}
+         */
+        default Set<String> datatypes() {
+            return Set.of(Terms.RDF_JSON);
+        }
+    }
+
     private static final Logger LOGGER = Logger.getLogger(JsonLdToQuads.class.getName());
 
     private static final DecimalFormat xsdDecimalFormat = new DecimalFormat("0.0##############E0",
@@ -112,7 +154,7 @@ public final class JsonLdToQuads {
     private boolean useGeneralizedRdf;
     private RdfDirection rdfDirection;
     private UriValidationPolicy uriValidation;
-    private Function<Object, String> jsonWriter;
+    private RdfLiteralSerializer literalSerializer;
     private ProcessingPolicy statementPolicy;
 
     private JsonLdToQuads(NodeMap nodeMap) {
@@ -121,7 +163,7 @@ public final class JsonLdToQuads {
         this.useGeneralizedRdf = false;
         this.rdfDirection = null;
         this.uriValidation = Options.DEFAULT_URI_VALIDATION;
-        this.jsonWriter = null;
+        this.literalSerializer = null;
         this.statementPolicy = ProcessingPolicy.Warn;
     }
 
@@ -191,17 +233,16 @@ public final class JsonLdToQuads {
     }
 
     /**
-     * Sets the function used to serialize {@code @json} values as {@code rdf:JSON}
-     * literals.
+     * Sets the function used to serialize Java values as RDF typed literals.
      * <p>
      * The JSON-LD specification requires JSON Canonicalization Scheme (JCS)
      * serialization for {@code rdf:JSON} literals.
      *
-     * @param writer the JSON literal writer
+     * @param serializer the typed JSON-LD object literal serializer
      * @return this {@link JsonLdToQuads} instance, for method chaining
      */
-    public JsonLdToQuads jsonWriter(Function<Object, String> jsonWriter) {
-        this.jsonWriter = jsonWriter;
+    public JsonLdToQuads literalSerializer(RdfLiteralSerializer serializer) {
+        this.literalSerializer = serializer;
         return this;
     }
 
@@ -366,41 +407,51 @@ public final class JsonLdToQuads {
         }
 
         // 7.
-        if (item.containsKey(Keywords.LANGUAGE)
-                && (!(item.get(Keywords.LANGUAGE) instanceof String langString)
-                        || !LanguageTag.isWellFormed(langString))) {
-            enforcePolicy(
-                    "Language tag [{0}] is not well formed string and value is skipped.",
-                    item.get(Keywords.LANGUAGE));
-            return;
+        String language = null;
+
+        if (item.containsKey(Keywords.LANGUAGE)) {
+            if (item.get(Keywords.LANGUAGE) instanceof String langString
+                    && LanguageTag.isWellFormed(langString)) {
+                language = langString.toLowerCase();
+
+            } else {
+                enforcePolicy(
+                        "Language tag [{0}] is not well formed string and value is skipped.",
+                        item.get(Keywords.LANGUAGE));
+                return;
+            }
         }
 
-        String valueString = null;
+        String literal = null;
 
         // 8.
         if (Keywords.JSON.equals(datatype)) {
-            Objects.requireNonNull(jsonWriter, "rdf:JSON literal writer is not set but JSON-LD @type has been found.");
-            valueString = jsonWriter.apply(value);
+            if (literalSerializer == null || !literalSerializer.datatypes().contains(Terms.RDF_JSON)) {
+                Objects.requireNonNull(literalSerializer,
+                        "rdf:JSON literal writer is not set but JSON-LD @type has been found.");
+            }
+
+            literal = literalSerializer.serialize(value, Terms.RDF_JSON);
             datatype = Terms.RDF_JSON;
 
-            // 9.
         } else if (Boolean.TRUE.equals(value)) {
-            valueString = "true";
+            // 9.
+            literal = "true";
 
             if (datatype == null) {
                 datatype = Terms.XSD_BOOLEAN;
             }
 
         } else if (Boolean.FALSE.equals(value)) {
-            valueString = "false";
+            // 9.
+            literal = "false";
 
             if (datatype == null) {
                 datatype = Terms.XSD_BOOLEAN;
             }
 
-            // 10. - 11.
         } else if (value instanceof Number number) {
-
+            // 10. - 11.
             if (Terms.XSD_DOUBLE.equals(datatype)
                     || Terms.XSD_FLOAT.equals(datatype)
 //                    || (!JavaAdapter.instance().isIntegral(number) && number.doubleValue() % -1 != 0)
@@ -412,25 +463,32 @@ public final class JsonLdToQuads {
                     || (number instanceof Double decimal && decimal >= 1e21)
                     || (number instanceof Float decimal && decimal >= 1e21f)) {
 
-                valueString = xsdDecimalFormat.format(number.doubleValue());
+                literal = xsdDecimalFormat.format(number.doubleValue());
 
                 if (datatype == null) {
                     datatype = Terms.XSD_DOUBLE;
                 }
 
             } else {
-                valueString = Long.toString(number.longValue());
+                literal = Long.toString(number.longValue());
 
                 if (datatype == null) {
                     datatype = Terms.XSD_INTEGER;
                 }
             }
+
+        } else if (datatype != null
+                && literalSerializer != null
+                && literalSerializer.datatypes().contains(datatype)) {
+
+            literal = literalSerializer.serialize(value, datatype);
+
         }
 
-        if (valueString == null) {
+        if (literal == null) {
 
             if (value instanceof String valueAsString) {
-                valueString = valueAsString;
+                literal = valueAsString;
 
             } else {
                 enforcePolicy(
@@ -455,22 +513,16 @@ public final class JsonLdToQuads {
                     consumer.triple(
                             blankNodeId,
                             Terms.RDF_VALUE,
-                            valueString,
+                            literal,
                             Terms.XSD_STRING);
 
                     // 13.3.3.
-                    final var language = item.get(Keywords.LANGUAGE);
-
-                    if (language instanceof String langString) {
+                    if (language != null) {
                         consumer.triple(
                                 blankNodeId,
                                 Terms.RDF_LANGUAGE,
-                                langString.toLowerCase(),
+                                language,
                                 Terms.XSD_STRING);
-                    } else {
-                        enforcePolicy(
-                                "Language tag [{0}] is invalid and valie is skipped for compound literal.",
-                                language);
                     }
 
                     // 13.3.4.
@@ -484,24 +536,11 @@ public final class JsonLdToQuads {
                     return;
                 }
 
-                String language = null;
-
-                if (item.containsKey(Keywords.LANGUAGE)) {
-                    if (item.get(Keywords.LANGUAGE) instanceof String langString) {
-                        language = langString.toLowerCase();
-
-                    } else {
-                        enforcePolicy(
-                                "Language tag [{0}] is invalid and value is omitted for datatype [{1}].",
-                                language, datatype);
-                    }
-                }
-
                 if (RdfDirection.I18N_DATATYPE == rdfDirection) {
                     consumer.triple(
                             subject,
                             predicate,
-                            valueString,
+                            literal,
                             Terms.RDF_I18N_BASE,
                             language,
                             direction);
@@ -512,7 +551,7 @@ public final class JsonLdToQuads {
                     consumer.triple(
                             subject,
                             predicate,
-                            valueString,
+                            literal,
                             Terms.RDF_DIR_LANG_STRING,
                             language,
                             direction);
@@ -530,32 +569,23 @@ public final class JsonLdToQuads {
             }
         }
 
-        if (item.containsKey(Keywords.LANGUAGE)) {
-
-            final var langValue = item.get(Keywords.LANGUAGE);
-
-            if (langValue instanceof String langString) {
-                consumer.triple(
-                        subject,
-                        predicate,
-                        valueString,
-                        datatype != null
-                                ? datatype
-                                : Terms.RDF_LANG_STRING,
-                        langString,
-                        null);
-                return;
-            }
-
-            enforcePolicy(
-                    "Language tag [{0}] is invalid and value is omitted.",
-                    langValue);
+        if (language != null) {
+            consumer.triple(
+                    subject,
+                    predicate,
+                    literal,
+                    datatype != null
+                            ? datatype
+                            : Terms.RDF_LANG_STRING,
+                    language,
+                    null);
+            return;
         }
 
         consumer.triple(
                 subject,
                 predicate,
-                valueString,
+                literal,
                 datatype != null
                         ? datatype
                         : Terms.XSD_STRING);

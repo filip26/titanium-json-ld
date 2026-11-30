@@ -211,7 +211,7 @@ public class TestOptions {
                 .ifPresent(options::useRdfType);
 
         if (useJcs != null) {
-            options.rdfJsonWriter(Jcs::canonize, StandardCharsets.UTF_8);
+            options.rdfJsonSerializer(Jcs::canonize, StandardCharsets.UTF_8);
         }
 
         Optional.ofNullable(omitGraph)

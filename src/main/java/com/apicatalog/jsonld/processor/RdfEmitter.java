@@ -100,7 +100,7 @@ public final class RdfEmitter {
                 .generalizedRdf(options.isProduceGeneralizedRdf())
                 .rdfDirection(options.rdfDirection())
                 .uriValidation(options.uriValidation())
-                .jsonWriter(options.rdfJsonWriter())
+                .literalSerializer(options.rdfLiteralSerializer())
                 .emit(consumer);
     }
 }

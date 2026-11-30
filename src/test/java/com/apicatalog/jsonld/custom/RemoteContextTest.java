@@ -22,6 +22,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
 import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.Collection;
 import java.util.LinkedHashSet;
@@ -63,7 +64,7 @@ class RemoteContextTest {
                 new QuadSetProvider(result)::quad,
                 Options.create()
                         .expandContext(context)
-                        .rdfJsonWriter(json -> new String(Jcs.canonize(json))));
+                        .rdfJsonSerializer(Jcs::canonize, StandardCharsets.UTF_8));
 
         try (final var is = getClass().getResourceAsStream("/com/apicatalog/jsonld/test/issue61-out.nq")) {
 
