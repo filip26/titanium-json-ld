@@ -275,6 +275,9 @@ public class EarlGenerator {
         String person = """
                         <https://github.com/filip26> a earl:Assertor, foaf:Person ;
                           foaf:name "Filip Kolařík" ;
+                          foaf:mbox <mailto:filip26@gmail.com> ;
+                          foaf:made <https://github.com/filip26/titanium-json-ld> ;
+                          foaf:workInfoHomepage <https://apicatalog.com> ;
                           foaf:homepage <https://github.com/filip26> .
                         """;
 
