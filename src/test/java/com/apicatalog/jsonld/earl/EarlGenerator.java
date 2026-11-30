@@ -46,7 +46,7 @@ public class EarlGenerator {
     static final String RELEASE_DATE = "2026-11-30";
 
     public static void main(String[] args) throws JsonLdException, IOException {
-        (new EarlGenerator()).generate(Paths.get(FILE_NAME));
+        new EarlGenerator().generate(Paths.get(FILE_NAME));
     }
 
     public void generate(final Path path) throws JsonLdException, IOException {
@@ -71,7 +71,7 @@ public class EarlGenerator {
                 .stream()
                 .filter(TestCase.IS_NOT_V1_0) // skip specVersion == 1.0
                 .forEach(testCase -> printResult(writer, testCase.uri,
-                        (new EarlRunner(testCase))
+                        new EarlRunner(testCase)
                                 .execute(options -> JsonLd.expand(
                                         testCase.input, options))));
     }
@@ -92,7 +92,6 @@ public class EarlGenerator {
     }
 
     public void testFlatten(final PrintWriter writer) throws JsonLdException {
-
         TestManifest
                 .load(
                         TestManifest.JSON_LD_API_BASE,
@@ -117,7 +116,7 @@ public class EarlGenerator {
                 .stream()
                 .filter(TestCase.IS_NOT_V1_0) // skip specVersion == 1.0
                 .forEach(testCase -> printResult(writer, testCase.uri,
-                        (new EarlRunner(testCase)).executeToRdf(options -> {
+                        new EarlRunner(testCase).executeToRdf(options -> {
                             final var set = new LinkedHashSet<RdfQuad>();
                             JsonLd.toRdf(testCase.input, new QuadSetProvider(set)::quad, options);
                             return set;
@@ -133,7 +132,7 @@ public class EarlGenerator {
                 .stream()
                 .filter(TestCase.IS_NOT_V1_0) // skip specVersion == 1.0
                 .forEach(testCase -> printResult(writer, testCase.uri,
-                        (new EarlRunner(testCase)).execute(options -> {
+                        new EarlRunner(testCase).execute(options -> {
 
                             final var toLd = JsonLd
                                     .fromRdf(options)
@@ -162,12 +161,11 @@ public class EarlGenerator {
                 .stream()
                 .filter(TestCase.IS_NOT_V1_0) // skip specVersion == 1.0
                 .forEach(testCase -> printResult(writer, testCase.uri,
-                        (new EarlRunner(testCase))
+                        new EarlRunner(testCase)
                                 .execute(options -> JsonLd.frame(testCase.input, testCase.frame, options))));
     }
 
     public void testRemote(PrintWriter writer) throws JsonLdException {
-
         try (var server = new MockServer(TestManifest.TESTS_BASE, TestManifest.JSON_LD_API_BASE)) {
 
             server.start();
@@ -181,32 +179,29 @@ public class EarlGenerator {
                     .filter(TestCase.IS_NOT_V1_0) // skip specVersion == 1.0
                     .forEach(testCase -> {
 
-                        var outcome = TestOutcome.FAILED;
-
                         try {
                             server.setup(testCase);
-
-                            outcome = (new EarlRunner(testCase)).execute(options -> {
-
-                                final var expandOptions = Options.copyOf(options);
-
-                                expandOptions.loader(
-                                        UriRewriter.builder(TestComponents.HTTP_LOADER)
-                                                .rebase(TestManifest.TESTS_BASE,
-                                                        server.baseUrl())
-                                                .build());
-
-                                return JsonLd.expand(
-                                        testCase.input,
-                                        expandOptions);
-                            });
-
                         } catch (LoaderException e) {
-                            e.printStackTrace();
-                            outcome = TestOutcome.FAILED;
+                            throw new IllegalStateException(e);
                         }
 
-                        printResult(writer, testCase.uri, outcome);
+                        printResult(
+                                writer,
+                                testCase.uri,
+                                new EarlRunner(testCase).execute(options -> {
+
+                                    final var expandOptions = Options.copyOf(options);
+
+                                    expandOptions.loader(
+                                            UriRewriter.builder(TestComponents.HTTP_LOADER)
+                                                    .rebase(TestManifest.TESTS_BASE,
+                                                            server.baseUrl())
+                                                    .build());
+
+                                    return JsonLd.expand(
+                                            testCase.input,
+                                            expandOptions);
+                                }));
                     });
         }
     }
