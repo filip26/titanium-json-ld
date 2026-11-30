@@ -95,8 +95,7 @@ public final class RdfEmitter {
             QuadConsumer consumer,
             Options options,
             Execution runtime) throws JsonLdException {
-        JsonLdToQuads
-                .with(new NodeMapBuilder(expanded, new NodeMap()).build())
+        new JsonLdToQuads(new NodeMapBuilder(expanded, new NodeMap()).build())
                 .generalizedRdf(options.isProduceGeneralizedRdf())
                 .rdfDirection(options.rdfDirection())
                 .uriValidation(options.uriValidation())
