@@ -25,8 +25,8 @@ An implementation of the [JSON-LD 1.1](https://www.w3.org/TR/json-ld/) (JSON-bas
 - Built-in loaders: HTTPS, file, classpath, scheme router, URI rewriter, URI filter, LRU cache, in-memory.
 - RDF 1.2 directional language tagged string support (`rdf:dirLangString`). 
 - ZERO external dependencies. 
-- `🧬 Experimental:` JSON-LD-star expansion 
-- `🧬 Experimental:` Generated term and type maps
+- `🧬 Experimental` JSON-LD-star expansion 
+- `🧬 Experimental` Generated term and type maps
 
 ### 🧩 Libraries & Tools
 
