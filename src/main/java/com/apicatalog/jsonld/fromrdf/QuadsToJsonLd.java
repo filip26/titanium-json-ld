@@ -188,8 +188,8 @@ public final class QuadsToJsonLd {
         return this;
     }
 
-    public QuadsToJsonLd jsonReader(JsonLiteralReader jsonReader) {
-        this.jsonReader = jsonReader;
+    public QuadsToJsonLd rdfJsonReader(JsonLiteralReader rdfJsonReader) {
+        this.jsonReader = rdfJsonReader;
         return this;
     }
 

@@ -54,6 +54,7 @@ import com.apicatalog.jsonld.lang.Keywords;
 public final class Comparison {
 
     private Comparison() {
+        // Prevents instantiation of this utility class.
     }
 
     /**

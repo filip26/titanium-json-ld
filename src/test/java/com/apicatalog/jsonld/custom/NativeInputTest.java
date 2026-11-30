@@ -200,7 +200,7 @@ class NativeInputTest {
                             "@type", "xsd:dateTime")),
             "ical:location", "New Orleans Arena, New Orleans, Louisiana, USA");
 
-    public static Set<RdfQuad> readNQuads(String name)
+    static Set<RdfQuad> readNQuads(String name)
             throws NQuadsReaderException, JsonLdException, IOException {
         try (final var reader = new NQuadsReader(
                 new InputStreamReader(NativeInputTest.class.getResourceAsStream(name)))) {

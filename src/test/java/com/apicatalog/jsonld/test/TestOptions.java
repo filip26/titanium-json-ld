@@ -16,6 +16,7 @@
 package com.apicatalog.jsonld.test;
 
 import java.net.URI;
+import java.nio.charset.StandardCharsets;
 import java.util.Collection;
 import java.util.Map;
 import java.util.Optional;
@@ -128,7 +129,7 @@ public class TestOptions {
                 break;
 
             case "rdfDirection":
-                options.rdfDirection = (String)entry.getValue();
+                options.rdfDirection = (String) entry.getValue();
                 break;
 
             case "useNativeTypes":
@@ -144,11 +145,11 @@ public class TestOptions {
                 break;
 
             case "undefinedTermPolicy":
-                options.undefinedTerms = ProcessingPolicy.valueOf((String)entry.getValue());
+                options.undefinedTerms = ProcessingPolicy.valueOf((String) entry.getValue());
                 break;
 
             case "droppedNodePolicy":
-                options.droppedNodes = ProcessingPolicy.valueOf((String)entry.getValue());
+                options.droppedNodes = ProcessingPolicy.valueOf((String) entry.getValue());
                 break;
 
             case "useJCS":
@@ -210,7 +211,7 @@ public class TestOptions {
                 .ifPresent(options::useRdfType);
 
         if (useJcs != null) {
-            options.rdfJsonCanonizer(Jcs::canonize);
+            options.rdfJsonWriter(Jcs::canonize, StandardCharsets.UTF_8);
         }
 
         Optional.ofNullable(omitGraph)

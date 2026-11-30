@@ -91,10 +91,11 @@ public class JunitRunner {
         if (testCase.type.contains(Type.FROM_RDF_TEST)) {
             return execute(options -> {
 
-                final var toLd = JsonLd.fromRdf(options).jsonReader(TestComponents::read);
+                final var toLd = JsonLd
+                        .fromRdf(options)
+                        .rdfJsonReader(TestComponents::read);
 
                 try {
-
                     QuadEmitter.create(toLd::quad).emit(readQuads(testCase, testCase.input));
 
                 } catch (Exception e) {
@@ -391,7 +392,7 @@ public class JunitRunner {
         return match;
     }
 
-    static Set<RdfQuad> readQuads(TestCase testCase, URI uri)
+    public static Set<RdfQuad> readQuads(TestCase testCase, URI uri)
             throws NQuadsReaderException, LoaderException, IOException {
 
         Set<RdfQuad> set = Set.of();

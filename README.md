@@ -9,43 +9,42 @@
 [![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](https://opensource.org/licenses/Apache-2.0)
 [![NO VIBE CODING AI](https://raw.githubusercontent.com/nuxy/no-ai-badge/master/badge.svg)](https://github.com/nuxy/no-ai-badge)
 
-An implementation of the [JSON-LD 1.1](https://www.w3.org/TR/json-ld/) (JSON-based Serialization for Linked Data) specification in Java.
+An implementation of the W3C [JSON-LD 1.1](https://www.w3.org/TR/json-ld/) (JSON-based Serialization for Linked Data) specification in Java.
 
 ### ✨ Features
 
-- Secure, stable, high-performance implementation backed by ~1,900 automated tests
-- Full conformance with the W3C JSON-LD 1.1 specification  
-- No vibe coding. No generated code. Just deliberate engineering
-- Clean, intuitive, and customizable API
+- Secure, stable, high-performance implementation backed by ~1,900 automated tests.
+- Full conformance with the W3C JSON-LD 1.1 specification.
+- No vibe coding. No generated code. Just deliberate engineering.
+- Clean, intuitive, and customizable API.
 
 ### 🚀 Coming in v2.0
 
 - Generalized processing utilizing native `Map`, `Collection`, `String`, `Number`, `Boolean`.
-- Processing policies for undefined terms, dropped values, time/space constraints, invalid statements, disallowed keywords, and more
-- Built-in loaders: HTTPS, file, classpath, scheme router, URI rewriter, URI filter, LRU cache, in-memory
-- RDF 1.2 directional language tagged string support (`rdf:dirLangString`) 
-- 💯 ZERO external dependencies
-
-- JSON-LD-star expansion (🧬 Experimental)
-- Generated term and type maps (🧬 Experimental)
+- Processing policies for undefined terms, dropped values, time/space constraints, invalid statements, disallowed keywords, and more.
+- Built-in loaders: HTTPS, file, classpath, scheme router, URI rewriter, URI filter, LRU cache, in-memory.
+- RDF 1.2 directional language tagged string support (`rdf:dirLangString`). 
+- ZERO external dependencies. 
+- `🧬 Experimental` JSON-LD-star expansion 
+- `🧬 Experimental` Generated term and type maps
 
 ### 🧩 Libraries & Tools
 
 - [LD-CLI](https://github.com/filip26/ld-cli) - A native command line utility for Ubuntu, Mac, and Windows
+- [Titanium JCS](https://github.com/filip26/titanium-jcs) - RFC 8785 JSON Canonicalization Scheme (JCS)
 - [Titanium RDFC](https://github.com/filip26/titanium-rdfc) - W3C Standard RDF Dataset Canonicalization
 - [Titanium N-QUADS](https://github.com/filip26/titanium-rdf-n-quads) - W3C RDF 1.1 N-Quads
-- [Titanium JCS](https://github.com/filip26/titanium-jcs) - RFC 8785 JSON Canonicalization Scheme (JCS)
 - [Iridium CBOR-LD](https://github.com/filip26/iridium-cbor-ld) - CBOR-based Processor for Linked Data
 
 ## ✅ Conformance
 
 | Feature | Tests | Pass | Pass Rate | Notes |
 | :-- | --: | --: | --: | :-- |
-| [Expansion](https://www.w3.org/TR/json-ld/#expanded-document-form) | 376 | 376 | 100% | |
-| [Compaction](https://www.w3.org/TR/json-ld/#compacted-document-form) | 244 | 244 | 100% | |
+| [Expansion](https://www.w3.org/TR/json-ld/#expanded-document-form) | 380 | 380 | 100% | |
+| [Compaction](https://www.w3.org/TR/json-ld/#compacted-document-form) | 245 | 245 | 100% | |
 | [Flattening](https://www.w3.org/TR/json-ld/#flattened-document-form) | 55 | 55 | 100% | |
-| [JSON-LD to RDF](https://www.w3.org/TR/json-ld/#relationship-to-rdf) | 456 | 454 | 99.6% | <ul><li>[te075 - @vocab as blank node identifier](https://w3c.github.io/json-ld-api/tests/toRdf-manifest#te075)</li><li>[tli12 - List with bad @base](https://w3c.github.io/json-ld-api/tests/toRdf-manifest#tli12)</li></ul> |
-| [RDF to JSON-LD](https://www.w3.org/TR/json-ld/#relationship-to-rdf) | 52 | 52 | 100% | |
+| [JSON-LD to RDF](https://www.w3.org/TR/json-ld/#relationship-to-rdf) | 457 | 455 | 99.6% | <ul><li>[te075 - @vocab as blank node identifier](https://w3c.github.io/json-ld-api/tests/toRdf-manifest#te075)</li><li>[tli12 - List with bad @base](https://w3c.github.io/json-ld-api/tests/toRdf-manifest#tli12)</li></ul> |
+| [RDF to JSON-LD](https://www.w3.org/TR/json-ld/#relationship-to-rdf) | 53 | 53 | 100% | |
 | [Framing](https://www.w3.org/TR/json-ld11-framing/#framing) | 91 | 90 | 98.9% | <ul><li>[t0059 - @embed: @last](https://w3c.github.io/json-ld-framing/tests/frame-manifest#t0059)</li></ul> |
 | [Remote Document and Context Retrieval](https://www.w3.org/TR/json-ld11-api/#remote-document-and-context-retrieval) | 18 | 17 | 94.4% | <ul><li>[t0013 - HTML document](https://w3c.github.io/json-ld-api/tests/remote-doc-manifest#t0013)</li></ul> |
 
@@ -173,7 +172,7 @@ JsonLd.expand(document)
 Convert JSON-LD written in plain Java into RDF using a custom static document loader and UUID URN space.
 
 ```javascript
-static DocumentLoader loader = StaticLoader.newBuilder()
+static DocumentLoader loader = StaticLoader.builder()
     .document(
         "urn:uuid:133e236f-e96a-400b-a009-6f8e08618b99",
         Map.of(
@@ -200,11 +199,11 @@ var writer = new StringWriter();
 try (var nquadsWriter = new NQuadsWriter(writer)) {
     JsonLd.toRdf(
         document, 
-        nquadsWriter, 
+        nquadsWriter::quad, 
         Options.with(loader));
 }
 
-System.out.println(writer.toString());
+IO.println(writer.toString());
 // prints
 // _:b0 <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://xmlns.com/foaf/0.1/Person> .
 // _:b0 <http://xmlns.com/foaf/0.1/name> "Filip Kolařík" .
