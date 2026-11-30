@@ -45,6 +45,61 @@ public class EarlGenerator {
     static final String VERSION = "2.0.0";
     static final String RELEASE_DATE = "2026-11-30";
 
+    static final String EARL_PREFIXES = """
+                                        @prefix dc: <http://purl.org/dc/terms/> .
+                                        @prefix doap: <http://usefulinc.com/ns/doap#> .
+                                        @prefix foaf: <http://xmlns.com/foaf/0.1/> .
+                                        @prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+                                        @prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+                                        @prefix earl: <http://www.w3.org/ns/earl#> .
+                                        """;
+
+    static final String EARL_TOPIC = """
+                                     <> foaf:primaryTopic <https://github.com/filip26/titanium-json-ld> ;
+                                       dc:issued "%s"^^xsd:dateTime ;
+                                       foaf:maker <https://github.com/filip26> .
+                                     """;
+
+    static final String EARL_PROJECT = """
+                                       <https://github.com/filip26/titanium-json-ld> a earl:TestSubject, doap:Project, earl:Software ;
+                                         dc:title "Titanium" ;
+                                         dc:creator <https://github.com/filip26> ;
+                                         doap:name "Titanium" ;
+                                         doap:description "A JSON-LD 1.1 Processor & API for Java" ;
+                                         doap:developer <https://github.com/filip26> ;
+                                         doap:homepage <https://github.com/filip26/titanium-json-ld> ;
+                                         doap:license <https://github.com/filip26/titanium-json-ld/blob/main/LICENSE> ;
+                                         doap:release [
+                                           doap:name "Titanium v%s" ;
+                                           doap:revision "%s" ;
+                                           doap:created "%s"^^xsd:date
+                                         ] ;
+                                         doap:programming-language "Java" .
+                                       """;
+
+    static final String EARL_PERSON = """
+                                      <https://github.com/filip26> a earl:Assertor, foaf:Person ;
+                                        foaf:name "Filip Kolařík" ;
+                                        foaf:mbox <mailto:filip26@gmail.com> ;
+                                        foaf:made <https://github.com/filip26/titanium-json-ld> ;
+                                        foaf:workInfoHomepage <https://apicatalog.com> ;
+                                        foaf:homepage <https://github.com/filip26> .
+                                      """;
+
+    static final String EARL_ASSERTION = """
+                                         [ a earl:Assertion ;
+                                           earl:assertedBy <https://github.com/filip26> ;
+                                           earl:subject <https://github.com/filip26/titanium-json-ld> ;
+                                           earl:test <%s> ;
+                                           earl:result [
+                                             a earl:TestResult ;
+                                             earl:outcome %s ;
+                                             dc:date "%s"^^xsd:dateTime
+                                           ] ;
+                                           earl:mode earl:automatic
+                                         ] .
+                                         """;
+
     public static void main(String[] args) throws JsonLdException, IOException {
         new EarlGenerator().generate(Paths.get(FILE_NAME));
     }
@@ -212,78 +267,18 @@ public class EarlGenerator {
             System.out.println("Failed: " + testUri);
         }
 
-        var timestamp = DateTimeFormatter.ISO_INSTANT
-                .format(Instant.now().truncatedTo(ChronoUnit.SECONDS));
-
-        String report = """
-                        [ a earl:Assertion ;
-                          earl:assertedBy <https://github.com/filip26> ;
-                          earl:subject <https://github.com/filip26/titanium-json-ld> ;
-                          earl:test <%s> ;
-                          earl:result [
-                            a earl:TestResult ;
-                            earl:outcome %s ;
-                            dc:date "%s"^^xsd:dateTime
-                          ] ;
-                          earl:mode earl:automatic
-                        ] .
-                        """.formatted(
+        writer.println(EARL_ASSERTION.formatted(
                 testUri,
                 outcome.toRdf(),
-                timestamp);
-
-        writer.println(report);
+                DateTimeFormatter.ISO_INSTANT
+                        .format(Instant.now().truncatedTo(ChronoUnit.SECONDS))));
     }
 
     void printHeader(PrintWriter writer) {
-
-        var timestamp = DateTimeFormatter.ISO_INSTANT
-                .format(Instant.now().truncatedTo(ChronoUnit.SECONDS));
-
-        String prefixes = """
-                          @prefix dc: <http://purl.org/dc/terms/> .
-                          @prefix doap: <http://usefulinc.com/ns/doap#> .
-                          @prefix foaf: <http://xmlns.com/foaf/0.1/> .
-                          @prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
-                          @prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
-                          @prefix earl: <http://www.w3.org/ns/earl#> .
-                          """;
-
-        String primaryTopic = """
-                              <> foaf:primaryTopic <https://github.com/filip26/titanium-json-ld> ;
-                                dc:issued "%s"^^xsd:dateTime ;
-                                foaf:maker <https://github.com/filip26> .
-                              """.formatted(timestamp);
-
-        String project = """
-                         <https://github.com/filip26/titanium-json-ld> a earl:TestSubject, doap:Project, earl:Software ;
-                           dc:title "Titanium" ;
-                           dc:creator <https://github.com/filip26> ;
-                           doap:name "Titanium" ;
-                           doap:description "A JSON-LD 1.1 Processor & API for Java" ;
-                           doap:developer <https://github.com/filip26> ;
-                           doap:homepage <https://github.com/filip26/titanium-json-ld> ;
-                           doap:license <https://github.com/filip26/titanium-json-ld/blob/main/LICENSE> ;
-                           doap:release [
-                             doap:name "Titanium v%s" ;
-                             doap:revision "%s" ;
-                             doap:created "%s"^^xsd:date
-                           ] ;
-                           doap:programming-language "Java" .
-                         """.formatted(VERSION, VERSION, RELEASE_DATE);
-
-        String person = """
-                        <https://github.com/filip26> a earl:Assertor, foaf:Person ;
-                          foaf:name "Filip Kolařík" ;
-                          foaf:mbox <mailto:filip26@gmail.com> ;
-                          foaf:made <https://github.com/filip26/titanium-json-ld> ;
-                          foaf:workInfoHomepage <https://apicatalog.com> ;
-                          foaf:homepage <https://github.com/filip26> .
-                        """;
-
-        writer.println(prefixes);
-        writer.println(primaryTopic);
-        writer.println(project);
-        writer.println(person);
+        writer.println(EARL_PREFIXES);
+        writer.println(EARL_TOPIC.formatted(
+                DateTimeFormatter.ISO_INSTANT.format(Instant.now().truncatedTo(ChronoUnit.SECONDS))));
+        writer.println(EARL_PROJECT.formatted(VERSION, VERSION, RELEASE_DATE));
+        writer.println(EARL_PERSON);
     }
 }
