@@ -15,8 +15,6 @@
  */
 package com.apicatalog.jsonld;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-
 import java.io.IOException;
 import java.io.Reader;
 import java.io.UncheckedIOException;
@@ -24,7 +22,6 @@ import java.net.http.HttpClient;
 import java.net.http.HttpClient.Redirect;
 import java.time.Duration;
 
-import com.apicatalog.jsonld.lang.Terms;
 import com.apicatalog.jsonld.loader.ClasspathLoader;
 import com.apicatalog.jsonld.loader.DocumentLoader;
 import com.apicatalog.jsonld.loader.HttpLoader;
@@ -66,11 +63,8 @@ public final class TestComponents {
         }
     }
 
-    public static Object parseLiteral(String literal, String datatype) {
-
-        assertEquals(Terms.RDF_JSON, datatype);
-
-        try (var parser = new Jackson2Parser(JSON_FACTORY.createParser(literal))) {
+    public static Object parseJson(String json) {
+        try (var parser = new Jackson2Parser(JSON_FACTORY.createParser(json))) {
             return Tree.read(parser);
 
         } catch (IOException e) {

@@ -104,10 +104,10 @@ public final class QuadsToJsonLd {
          *
          * @param literal  the lexical representation of the RDF literal
          * @param datatype the datatype IRI identifying the literal's type
-         * @return the parsed Java representation; may be {@code null}
+         * @return the parsed JSON-LD representation; may not be {@code null}
          * @throws Exception if parsing fails
          */
-        Object parse(String literal, String datatype);
+        Map<String, Object> parse(String literal, String datatype);
 
         /**
          * Returns the datatype IRIs supported by this parser.
@@ -319,8 +319,8 @@ public final class QuadsToJsonLd {
      * <p>
      * The parser determines which datatypes it supports through
      * {@link RdfLiteralParser#datatypes()}. Supported literals are passed to
-     * {@link RdfLiteralParser#parse(String, String)} when the processing mode is not
-     * JSON-LD 1.0.
+     * {@link RdfLiteralParser#parse(String, String)} when the processing mode is
+     * not JSON-LD 1.0.
      * </p>
      * <p>
      * When parsing fails, the exception is recorded in {@link #error} and
@@ -803,6 +803,30 @@ public final class QuadsToJsonLd {
         return null;
     }
 
+    public static Map<String, Object> toJson(Function<String, ?> parser, String literal, String datatype) {
+
+        if (!Terms.RDF_JSON.equals(datatype)) {
+            throw new IllegalArgumentException("Only rdf:JSON is supported by this parser.");
+        }
+
+        var json = parser.apply(literal);
+
+        if (json == null) {
+            final var result = HashMap.<String, Object>newHashMap(2);
+            result.put(Keywords.TYPE, Keywords.JSON);
+            result.put(Keywords.VALUE, null);
+            return result;
+        }
+        return Map.of(
+                Keywords.TYPE, Keywords.JSON,
+                Keywords.VALUE, json);
+    };
+
+    public QuadsToJsonLd rdfJsonParser(Function<String, ?> jsonParser) {
+        this.literalParser = (literal, datatype) -> QuadsToJsonLd.toJson(jsonParser, literal, datatype);
+        return this;
+    }
+
     /**
      * Converts an RDF literal into its JSON-LD value-object representation.
      * <p>
@@ -867,23 +891,7 @@ public final class QuadsToJsonLd {
                 && literalParser.datatypes().contains(datatype)) {
 
             try {
-
-                convertedValue = literalParser.parse(object, datatype);
-
-                if (convertedValue == null) {
-                    final var result = HashMap.<String, Object>newHashMap(2);
-                    result.put(Keywords.TYPE, Terms.RDF_JSON.equals(datatype)
-                            ? Keywords.JSON
-                            : datatype);
-                    result.put(Keywords.VALUE, null);
-                    return result;
-                }
-
-                return Map.of(
-                        Keywords.VALUE, convertedValue,
-                        Keywords.TYPE, Terms.RDF_JSON.equals(datatype)
-                                ? Keywords.JSON
-                                : datatype);
+                return literalParser.parse(object, datatype);
 
             } catch (Exception e) {
                 this.error = new JsonLdException(

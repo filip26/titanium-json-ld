@@ -26,6 +26,7 @@ import java.util.function.Function;
 
 import com.apicatalog.jsonld.JsonLd.Version;
 import com.apicatalog.jsonld.framing.Frame.Embed;
+import com.apicatalog.jsonld.fromrdf.QuadsToJsonLd;
 import com.apicatalog.jsonld.fromrdf.QuadsToJsonLd.RdfLiteralParser;
 import com.apicatalog.jsonld.lang.Terms;
 import com.apicatalog.jsonld.loader.DocumentLoader;
@@ -1063,5 +1064,10 @@ public final class Options {
 
     public RdfLiteralParser rdfLiteralParser() {
         return rdfLiteralParser;
+    }
+
+    public Options rdfJsonParser(Function<String, ?> jsonParser) {
+        this.rdfLiteralParser = (literal, datatype) -> QuadsToJsonLd.toJson(jsonParser, literal, datatype);
+        return this;
     }
 }
