@@ -191,7 +191,7 @@ public class EarlGenerator {
 
                             final var toLd = JsonLd
                                     .fromRdf(options)
-                                    .rdfJsonReader(TestComponents::read);
+                                    .literalParser(TestComponents::parseLiteral);
 
                             try {
                                 QuadEmitter.create(toLd::quad)

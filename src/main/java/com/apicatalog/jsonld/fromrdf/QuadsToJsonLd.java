@@ -15,8 +15,6 @@
  */
 package com.apicatalog.jsonld.fromrdf;
 
-import java.io.Reader;
-import java.io.StringReader;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
@@ -37,45 +35,115 @@ import com.apicatalog.jsonld.lang.JsonLdAdapter;
 import com.apicatalog.jsonld.lang.Keywords;
 import com.apicatalog.jsonld.lang.Terms;
 import com.apicatalog.web.lang.LanguageTag;
-import com.apicatalog.web.media.MediaType;
 import com.apicatalog.web.uri.BlankNode;
 import com.apicatalog.web.uri.UriUtils;
 import com.apicatalog.web.uri.UriValidationPolicy;
 
 /**
- * QuadsToJsonld implements {@link RdfQuadConsumer} and provides functionality
- * to transform an RDF quad set into a JSON-LD document in expanded form.
+ * Converts an RDF dataset, represented as a sequence of RDF quads, into an
+ * expanded JSON-LD document.
  * <p>
- * The transformation process involves processing compound literal subjects,
- * lists, blank nodes, and constructing JSON-LD representations for both default
- * and named graphs.
+ * The converter incrementally builds an internal graph representation as RDF
+ * quads are received through
+ * {@link #quad(String, String, String, String, String, String, String)}. The
+ * accumulated dataset is converted into JSON-LD by {@link #toJsonLd()}.
  * </p>
  * <p>
- * This class can be configured using methods such as {@link #ordered(boolean)},
- * {@link #rdfDirection(RdfDirection)}, {@link #useNativeTypes(boolean)},
- * {@link #useRdfType(boolean)}, {@link #mode(Version)}, and
- * {@link #uriValidation(UriValidationPolicy)}.
- * </p>
- * <p>
- * Key methods include:
+ * The conversion supports:
  * </p>
  * <ul>
- * <li>{@link #reset()} to clear the internal state for reuse.</li>
- * <li>{@link #toJsonLd()} to generate the JSON-LD output from the processed
- * quads.</li>
- * <li>{@link #quad(String, String, String, String, String, String, String)} to
- * ingest a single RDF quad.</li>
+ * <li>Default and named graphs.</li>
+ * <li>IRI and blank-node references.</li>
+ * <li>RDF collections and their conversion into {@code @list} objects.</li>
+ * <li>Compound literals, including language and direction information.</li>
+ * <li>Language-tagged and direction-tagged string values.</li>
+ * <li>Native Java representations for supported XML Schema datatypes.</li>
+ * <li>Custom parsing of selected typed literals through
+ * {@link LiteralParser}.</li>
+ * <li>Conversion of RDF {@code rdf:type} statements into JSON-LD {@code @type}
+ * entries.</li>
  * </ul>
- * 
+ * <p>
+ * Configuration can be applied through individual methods or collectively
+ * through {@link #options(Options)}. Configuration methods return the current
+ * instance to support method chaining.
+ * </p>
+ * <p>
+ * The converter maintains mutable internal state and is not intended for
+ * concurrent use. Invoke {@link #reset()} before reusing an instance for
+ * another dataset.
+ * </p>
+ *
  * @since 1.7.0
+ * @see Options
+ * @see LiteralParser
  */
 public final class QuadsToJsonLd {
 
+    /**
+     * Parses selected typed RDF literals into their corresponding Java objects.
+     * <p>
+     * Implementations can specify the datatypes they support through
+     * {@link #datatypes()}. Only literals whose datatype is included in that set
+     * are passed to {@link #parse(String, String)}.
+     * </p>
+     * <p>
+     * The parser is invoked only when the configured JSON-LD processing mode is not
+     * {@link Version#V1_0}.
+     * </p>
+     * <p>
+     * By default, the parser handles {@code rdf:JSON} literals. Implementations may
+     * override {@link #datatypes()} to support additional typed literals.
+     * </p>
+     */
     @FunctionalInterface
-    public interface JsonLiteralReader {
-        Object read(MediaType contentType, Reader reader);
+    public interface LiteralParser {
+
+        /**
+         * Parses a typed RDF literal.
+         *
+         * @param literal  the lexical representation of the RDF literal
+         * @param datatype the datatype IRI identifying the literal's type
+         * @return the parsed Java representation; may be {@code null}
+         * @throws Exception if parsing fails
+         */
+        Object parse(String literal, String datatype);
+
+        /**
+         * Returns the datatype IRIs supported by this parser.
+         * <p>
+         * Only literals whose datatype is contained in the returned set are passed to
+         * {@link #parse(String, String)}.
+         * </p>
+         * <p>
+         * The default implementation supports {@code rdf:JSON}.
+         * </p>
+         *
+         * @return the set of supported datatype IRIs; never {@code null}
+         */
+        default Set<String> datatypes() {
+            return Set.of(Terms.RDF_JSON);
+        }
     }
 
+    /**
+     * Default converters for supported XML Schema datatypes.
+     * <p>
+     * The map associates datatype IRIs with functions that convert lexical
+     * representations into native Java values:
+     * </p>
+     * <ul>
+     * <li>{@code xsd:string} to {@link String}</li>
+     * <li>{@code xsd:boolean} to {@link Boolean}</li>
+     * <li>{@code xsd:int}, {@code xsd:integer}, and {@code xsd:long} to
+     * {@link Long}</li>
+     * <li>{@code xsd:float} and {@code xsd:double} to {@link Double}</li>
+     * </ul>
+     * <p>
+     * If conversion fails or produces {@code null}, the original lexical value and
+     * datatype are retained in the resulting JSON-LD value object.
+     * </p>
+     */
     public static final Map<String, Function<String, Object>> DEFAULT_NATIVE_ADAPTERS = Map.of(
             Terms.XSD_STRING, s -> s,
             Terms.XSD_BOOLEAN, QuadsToJsonLd::toBoolean,
@@ -86,22 +154,38 @@ public final class QuadsToJsonLd {
             Terms.XSD_DOUBLE, QuadsToJsonLd::toDouble);
 
     // optional
-    protected boolean ordered;
-    protected RdfDirection rdfDirection;
-    protected boolean useRdfType;
+    private boolean ordered;
+    private RdfDirection rdfDirection;
+    private boolean useRdfType;
 
-    protected UriValidationPolicy uriValidation;
-    protected Version processingMode;
+    private UriValidationPolicy uriValidation;
+    private Version processingMode;
 
-    protected JsonLiteralReader jsonReader;
-    protected Map<String, Function<String, Object>> nativeTypes;
+    private LiteralParser literalParser;
+    private Map<String, Function<String, Object>> nativeTypes;
 
     // runtime
-    protected GraphMap graphMap;
-    protected Map<String, Map<String, Boolean>> compoundLiteralSubjects;
-    protected Map<String, Reference> referenceOnce;
-    protected JsonLdException error;
+    private GraphMap graphMap;
+    private Map<String, Map<String, Boolean>> compoundLiteralSubjects;
+    private Map<String, Reference> referenceOnce;
+    private JsonLdException error;
 
+    /**
+     * Creates a new RDF-to-JSON-LD converter.
+     * <p>
+     * The converter is initialized with an empty dataset and the following default
+     * configuration:
+     * </p>
+     * <ul>
+     * <li>Ordering disabled.</li>
+     * <li>No RDF direction conversion configured.</li>
+     * <li>Native datatype conversion disabled.</li>
+     * <li>RDF types converted to JSON-LD {@code @type}.</li>
+     * <li>Default URI validation policy.</li>
+     * <li>JSON-LD 1.1 processing mode.</li>
+     * <li>No custom literal parser.</li>
+     * </ul>
+     */
     public QuadsToJsonLd() {
         this.graphMap = new GraphMap();
         this.referenceOnce = new LinkedHashMap<>();
@@ -110,7 +194,7 @@ public final class QuadsToJsonLd {
         // default values
         this.ordered = false;
         this.rdfDirection = null;
-        this.jsonReader = null;
+        this.literalParser = null;
         this.nativeTypes = Map.of();
         this.useRdfType = false;
         this.uriValidation = Options.DEFAULT_URI_VALIDATION;
@@ -119,10 +203,14 @@ public final class QuadsToJsonLd {
     }
 
     /**
-     * Configures whether the output should be ordered.
-     * 
-     * @param ordered true if ordering is required; false otherwise
-     * @return this instance for chaining
+     * Configures whether generated JSON-LD nodes and properties are ordered.
+     * <p>
+     * When enabled, graph subjects and properties are processed in sorted order.
+     * Otherwise, their internal iteration order is used.
+     * </p>
+     *
+     * @param ordered {@code true} to enable ordering; {@code false} otherwise
+     * @return this converter instance
      */
     public QuadsToJsonLd ordered(boolean ordered) {
         this.ordered = ordered;
@@ -130,10 +218,11 @@ public final class QuadsToJsonLd {
     }
 
     /**
-     * Sets the RDF direction configuration.
-     * 
-     * @param rdfDirection the RDF direction (e.g., COMPOUND_LITERAL)
-     * @return this instance for chaining
+     * Configures how RDF literal direction information is represented.
+     *
+     * @param rdfDirection the RDF direction conversion strategy, or {@code null} if
+     *                     no explicit strategy is configured
+     * @return this converter instance
      */
     public QuadsToJsonLd rdfDirection(RdfDirection rdfDirection) {
         this.rdfDirection = rdfDirection;
@@ -141,10 +230,16 @@ public final class QuadsToJsonLd {
     }
 
     /**
-     * Configures whether to use native types for literal conversion.
-     * 
-     * @param useNativeTypes true to use native types; false otherwise
-     * @return this instance for chaining
+     * Enables or disables the default native datatype converters.
+     * <p>
+     * When enabled, {@link #DEFAULT_NATIVE_ADAPTERS} is used to convert supported
+     * XML Schema literal values into native Java values. When disabled, literals
+     * retain their lexical representation and datatype information.
+     * </p>
+     *
+     * @param useNativeTypes {@code true} to enable default native conversion;
+     *                       {@code false} to disable it
+     * @return this converter instance
      */
     public QuadsToJsonLd useNativeTypes(boolean useNativeTypes) {
         this.nativeTypes = useNativeTypes
@@ -153,6 +248,21 @@ public final class QuadsToJsonLd {
         return this;
     }
 
+    /**
+     * Configures custom datatype converters.
+     * <p>
+     * Each map entry associates a datatype IRI with a function that converts its
+     * lexical literal representation into a Java object.
+     * </p>
+     * <p>
+     * If a converter returns {@code null} or throws an exception, the original
+     * lexical value and datatype are retained.
+     * </p>
+     *
+     * @param converters datatype-to-value conversion functions; {@code null}
+     *                   disables native datatype conversion
+     * @return this converter instance
+     */
     public QuadsToJsonLd useNativeTypes(Map<String, Function<String, Object>> converters) {
         this.nativeTypes = converters != null
                 ? converters
@@ -160,16 +270,33 @@ public final class QuadsToJsonLd {
         return this;
     }
 
+    /**
+     * Configures whether RDF {@code rdf:type} statements are represented using the
+     * JSON-LD {@code @type} keyword.
+     * <p>
+     * When {@code false}, resource-valued {@code rdf:type} statements are mapped to
+     * {@code @type}. When {@code true}, they are retained as ordinary RDF
+     * properties.
+     * </p>
+     *
+     * @param useRdfType {@code true} to retain {@code rdf:type} as an ordinary
+     *                   property; {@code false} to use {@code @type}
+     * @return this converter instance
+     */
     public QuadsToJsonLd useRdfType(boolean useRdfType) {
         this.useRdfType = useRdfType;
         return this;
     }
 
     /**
-     * Sets the JSON-LD processing mode.
-     * 
-     * @param processingMode the processing mode (e.g., V1_0, V1_1)
-     * @return this instance for chaining
+     * Sets the JSON-LD processing version.
+     * <p>
+     * The processing mode influences version-dependent literal handling, including
+     * whether the configured {@link LiteralParser} is invoked.
+     * </p>
+     *
+     * @param processingMode the JSON-LD processing version
+     * @return this converter instance
      */
     public QuadsToJsonLd mode(Version processingMode) {
         this.processingMode = processingMode;
@@ -177,21 +304,49 @@ public final class QuadsToJsonLd {
     }
 
     /**
-     * Sets the URI validation policy.
-     * 
+     * Sets the URI validation policy used during conversion.
+     *
      * @param uriValidation the URI validation policy
-     * @return this instance for chaining
+     * @return this converter instance
      */
     public QuadsToJsonLd uriValidation(UriValidationPolicy uriValidation) {
         this.uriValidation = uriValidation;
         return this;
     }
 
-    public QuadsToJsonLd rdfJsonReader(JsonLiteralReader rdfJsonReader) {
-        this.jsonReader = rdfJsonReader;
+    /**
+     * Configures the parser used for selected typed RDF literals.
+     * <p>
+     * The parser determines which datatypes it supports through
+     * {@link LiteralParser#datatypes()}. Supported literals are passed to
+     * {@link LiteralParser#parse(String, String)} when the processing mode is not
+     * JSON-LD 1.0.
+     * </p>
+     * <p>
+     * When parsing fails, the exception is recorded in {@link #error} and
+     * propagated to the caller.
+     * </p>
+     *
+     * @param literalParser the literal parser, or {@code null} to disable custom
+     *                      literal parsing
+     * @return this converter instance
+     */
+    public QuadsToJsonLd literalParser(LiteralParser literalParser) {
+        this.literalParser = literalParser;
         return this;
     }
 
+    /**
+     * Applies the supplied JSON-LD options to this converter.
+     * <p>
+     * Updates the ordering, RDF direction, native datatype conversion, RDF type
+     * handling, URI validation, and processing mode settings. The currently
+     * configured literal parser is not modified.
+     * </p>
+     *
+     * @param options the configuration options to apply
+     * @return this converter instance
+     */
     public QuadsToJsonLd options(Options options) {
         this.ordered = options.isOrdered();
         this.rdfDirection = options.rdfDirection();
@@ -199,14 +354,19 @@ public final class QuadsToJsonLd {
         this.useRdfType = options.useRdfType();
         this.uriValidation = options.uriValidation();
         this.processingMode = options.mode();
+        this.literalParser = options.rdfLiteralParser();
         return this;
     }
 
     /**
-     * Resets the consumer to an empty state, allowing the same instance to process
-     * different datasets.
-     * 
-     * @return the current {@link QuadsToJsonLd} instance after resetting
+     * Clears the accumulated RDF dataset and internal reference tracking.
+     * <p>
+     * The converter can subsequently be reused to process another dataset.
+     * Configuration settings, including the configured literal parser and native
+     * datatype converters, are preserved.
+     * </p>
+     *
+     * @return this converter instance after resetting its internal state
      */
     public QuadsToJsonLd reset() {
         this.graphMap.clear();
@@ -449,6 +609,34 @@ public final class QuadsToJsonLd {
         return result;
     }
 
+    /**
+     * Processes an RDF quad and adds it to the internal dataset representation.
+     * <p>
+     * Resource objects are represented as node references, while literal objects
+     * are converted into JSON-LD value objects.
+     * </p>
+     * <p>
+     * Literal conversion considers the datatype, language, and direction
+     * information, together with the configured native datatype converters and
+     * custom {@link LiteralParser}.
+     * </p>
+     * <p>
+     * Resource-valued RDF type statements may be mapped to JSON-LD {@code @type}.
+     * Named graphs are maintained separately and registered in the default graph.
+     * </p>
+     * <p>
+     * Duplicate property values are ignored. Blank-node references are tracked to
+     * identify nodes eligible for embedding or RDF collection conversion.
+     * </p>
+     *
+     * @param subject   the RDF subject identifier
+     * @param predicate the RDF predicate IRI
+     * @param object    the RDF object identifier or literal lexical value
+     * @param datatype  the literal datatype IRI, or {@code null} when absent
+     * @param language  the literal language tag, or {@code null} when absent
+     * @param direction the literal base direction, or {@code null} when absent
+     * @param graph     the graph identifier, or {@code null} for the default graph
+     */
     public void quad(
             final String subject,
             final String predicate,
@@ -559,10 +747,33 @@ public final class QuadsToJsonLd {
         }
     }
 
+    /**
+     * Returns the exception recorded during the most recent typed literal parsing
+     * failure.
+     * <p>
+     * The exception is recorded before being propagated from the literal conversion
+     * process.
+     * </p>
+     *
+     * @return the recorded exception, or {@code null} if no parsing error has been
+     *         recorded
+     */
     public JsonLdException error() {
         return error;
     }
 
+    /**
+     * Converts an XML Schema boolean lexical representation into a {@link Boolean}.
+     * <p>
+     * The lexical values {@code "true"} and {@code "1"} are converted to
+     * {@code true}. The values {@code "false"} and {@code "0"} are converted to
+     * {@code false}.
+     * </p>
+     *
+     * @param literal the lexical boolean representation
+     * @return the corresponding Boolean value, or {@code null} if the
+     *         representation is not recognized
+     */
     public static Boolean toBoolean(String literal) {
         if ("true".equals(literal) || "1".equals(literal)) {
             return true;
@@ -573,6 +784,16 @@ public final class QuadsToJsonLd {
         return null;
     }
 
+    /**
+     * Converts a numeric lexical representation into a {@link Double}.
+     * <p>
+     * Infinite and NaN results are represented by {@code null}.
+     * </p>
+     *
+     * @param literal the lexical numeric representation
+     * @return the parsed finite double value, or {@code null} for infinity or NaN
+     * @throws NumberFormatException if the supplied value cannot be parsed
+     */
     public static Double toDouble(String literal) {
         final Double number = Double.parseDouble(literal);
 
@@ -582,6 +803,32 @@ public final class QuadsToJsonLd {
         return null;
     }
 
+    /**
+     * Converts an RDF literal into its JSON-LD value-object representation.
+     * <p>
+     * Conversion follows this precedence:
+     * </p>
+     * <ol>
+     * <li>Configured native datatype converters.</li>
+     * <li>The configured {@link LiteralParser}, when the processing mode is not
+     * JSON-LD 1.0 and the datatype is supported by the parser.</li>
+     * <li>RDF internationalized-string datatype handling.</li>
+     * <li>Generic typed, language-tagged, or direction-tagged literal
+     * representation.</li>
+     * </ol>
+     * <p>
+     * If native conversion fails or produces {@code null}, the original lexical
+     * value and datatype are retained. If custom parsing fails, the corresponding
+     * JSON-LD error is recorded and the exception is propagated.
+     * </p>
+     *
+     * @param object    the literal lexical value
+     * @param datatype  the literal datatype IRI, or {@code null}
+     * @param language  the literal language tag, or {@code null}
+     * @param direction the literal base direction, or {@code null}
+     * @return the JSON-LD value object representing the literal
+     * @throws Exception if the configured literal parser fails
+     */
     private Map<String, Object> toObject(
             final String object,
             final String datatype,
@@ -615,27 +862,35 @@ public final class QuadsToJsonLd {
         }
 
         // 2.5.
-        if (jsonReader != null
+        if (literalParser != null
                 && processingMode != Version.V1_0
-                && Terms.RDF_JSON.equals(datatype)) {
+                && literalParser.datatypes().contains(datatype)) {
 
             try {
 
-                convertedValue = jsonReader.read(MediaType.JSON, new StringReader(object));
+                convertedValue = literalParser.parse(object, datatype);
 
                 if (convertedValue == null) {
                     final var result = HashMap.<String, Object>newHashMap(2);
-                    result.put(Keywords.TYPE, Keywords.JSON);
+                    result.put(Keywords.TYPE, Terms.RDF_JSON.equals(datatype)
+                            ? Keywords.JSON
+                            : datatype);
                     result.put(Keywords.VALUE, null);
                     return result;
                 }
 
                 return Map.of(
                         Keywords.VALUE, convertedValue,
-                        Keywords.TYPE, Keywords.JSON);
+                        Keywords.TYPE, Terms.RDF_JSON.equals(datatype)
+                                ? Keywords.JSON
+                                : datatype);
 
             } catch (Exception e) {
-                this.error = new JsonLdException(ErrorCode.INVALID_JSON_LITERAL, e);
+                this.error = new JsonLdException(
+                        Terms.RDF_JSON.equals(datatype)
+                                ? ErrorCode.INVALID_JSON_LITERAL
+                                : ErrorCode.INVALID_TYPED_LITERAL,
+                        e);
                 throw e;
             }
         }
@@ -727,6 +982,19 @@ public final class QuadsToJsonLd {
         return result;
     }
 
+    /**
+     * Determines whether an RDF object represents a resource rather than a literal.
+     * <p>
+     * An object is considered a resource when no datatype, language tag, or
+     * direction information is supplied.
+     * </p>
+     *
+     * @param datatype  the datatype IRI, or {@code null}
+     * @param language  the language tag, or {@code null}
+     * @param direction the base direction, or {@code null}
+     * @return {@code true} if all three arguments are {@code null}; {@code false}
+     *         otherwise
+     */
     private static boolean isObject(String datatype, String language, String direction) {
         return datatype == null && language == null && direction == null;
     }

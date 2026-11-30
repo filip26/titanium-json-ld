@@ -26,6 +26,7 @@ import java.util.function.Function;
 
 import com.apicatalog.jsonld.JsonLd.Version;
 import com.apicatalog.jsonld.framing.Frame.Embed;
+import com.apicatalog.jsonld.fromrdf.QuadsToJsonLd.LiteralParser;
 import com.apicatalog.jsonld.loader.DocumentLoader;
 import com.apicatalog.web.uri.UriValidationPolicy;
 
@@ -150,6 +151,7 @@ public final class Options {
 
     private boolean useRdfType;
 
+    private LiteralParser rdfLiteralParser;
     private Function<Object, String> rdfJsonLiteralWriter;
 
     // Framing https://www.w3.org/TR/json-ld11-framing/#jsonldoptions
@@ -1031,5 +1033,32 @@ public final class Options {
     public Options droppedNodes(ProcessingPolicy policy) {
         this.droppedNodes = policy;
         return this;
+    }
+
+    /**
+     * Configures the parser used for selected typed RDF literals.
+     * <p>
+     * The parser determines which datatypes it supports through
+     * {@link LiteralParser#datatypes()}. Supported literals are passed to
+     * {@link LiteralParser#parse(String, String)} when the processing mode is not
+     * JSON-LD 1.0.
+     * </p>
+     * <p>
+     * When parsing fails, the exception is recorded in {@link #error} and
+     * propagated to the caller.
+     * </p>
+     *
+     * @param literalParser the literal parser, or {@code null} to disable custom
+     *                      literal parsing
+     * @return this {@link Options} instance, for method chaining
+     * @since 2.0.0
+     */
+    public Options rdfLiteralParser(LiteralParser parser) {
+        this.rdfLiteralParser = parser;
+        return this;
+    }
+    
+    public LiteralParser rdfLiteralParser() {
+        return rdfLiteralParser;
     }
 }
