@@ -28,22 +28,22 @@ import com.apicatalog.jsonld.JsonLd;
 import com.apicatalog.jsonld.JsonLdException;
 import com.apicatalog.jsonld.Options;
 import com.apicatalog.jsonld.TestComponents;
+import com.apicatalog.jsonld.earl.EarlRunner.TestOutcome;
 import com.apicatalog.jsonld.loader.LoaderException;
 import com.apicatalog.jsonld.loader.UriRewriter;
-import com.apicatalog.jsonld.loader.ZipResourceLoader;
+import com.apicatalog.jsonld.test.JunitRunner;
 import com.apicatalog.jsonld.test.MockServer;
 import com.apicatalog.jsonld.test.TestCase;
 import com.apicatalog.jsonld.test.TestManifest;
 import com.apicatalog.rdf.model.RdfQuad;
-import com.apicatalog.rdf.nquads.NQuadsReaderException;
 import com.apicatalog.rdf.provider.QuadEmitter;
 import com.apicatalog.rdf.provider.QuadSetProvider;
 
 public class EarlGenerator {
 
-    public static final String FILE_NAME = "titanium-json-ld-earl.ttl";
-    public static final String VERSION = "2.0.0";
-    public static final String RELEASE_DATE = "2025-11-24";
+    static final String FILE_NAME = "titanium-json-ld-earl.ttl";
+    static final String VERSION = "2.0.0";
+    static final String RELEASE_DATE = "2026-11-30";
 
     public static void main(String[] args) throws JsonLdException, IOException {
         (new EarlGenerator()).generate(Paths.get(FILE_NAME));
@@ -137,18 +137,19 @@ public class EarlGenerator {
 
                             final var toLd = JsonLd
                                     .fromRdf(options)
-                                    .jsonReader(TestComponents::read);
+                                    .rdfJsonReader(TestComponents::read);
 
                             try {
-                                QuadEmitter.create(toLd::quad).emit(
-                                        testCase.readQuads(
-                                                ZipResourceLoader
-                                                        .fetchBytes(testCase.rebase(testCase.input))));
+                                QuadEmitter.create(toLd::quad)
+                                        .emit(JunitRunner.readQuads(testCase, testCase.input));
                                 return toLd.toJsonLd();
 
-                            } catch (NQuadsReaderException | LoaderException e) {
-                                throw new IllegalStateException(e);
+                            } catch (Exception e) {
+                                if (toLd.error() != null) {
+                                    throw toLd.error();
+                                }
                             }
+                            return false;
                         })));
     }
 
@@ -180,12 +181,12 @@ public class EarlGenerator {
                     .filter(TestCase.IS_NOT_V1_0) // skip specVersion == 1.0
                     .forEach(testCase -> {
 
-                        boolean result = false;
+                        var outcome = TestOutcome.FAILED;
 
                         try {
                             server.setup(testCase);
 
-                            result = (new EarlRunner(testCase)).execute(options -> {
+                            outcome = (new EarlRunner(testCase)).execute(options -> {
 
                                 final var expandOptions = Options.copyOf(options);
 
@@ -202,17 +203,17 @@ public class EarlGenerator {
 
                         } catch (LoaderException e) {
                             e.printStackTrace();
-                            result = false;
+                            outcome = TestOutcome.FAILED;
                         }
 
-                        printResult(writer, testCase.uri, result);
+                        printResult(writer, testCase.uri, outcome);
                     });
         }
     }
 
-    void printResult(PrintWriter writer, String testUri, boolean passed) {
+    void printResult(PrintWriter writer, String testUri, TestOutcome outcome) {
 
-        if (!passed) {
+        if (TestOutcome.FAILED == outcome) {
             System.out.println("Failed: " + testUri);
         }
 
@@ -233,7 +234,7 @@ public class EarlGenerator {
                         ] .
                         """.formatted(
                 testUri,
-                passed ? "earl:passed" : "earl:failed",
+                outcome.toRdf(),
                 timestamp);
 
         writer.println(report);

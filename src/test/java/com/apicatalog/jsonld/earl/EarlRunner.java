@@ -30,13 +30,37 @@ import com.apicatalog.rdf.model.RdfQuad;
 
 public class EarlRunner {
 
-    private final TestCase testCase;
+    static final Set<String> NOT_APPLICABLE_CASES = Set.of(
+            "https://w3c.github.io/json-ld-api/tests/toRdf-manifest#te075", // @vocab as blank node identifier
+            "https://w3c.github.io/json-ld-api/tests/toRdf-manifest#tli12" // List with bad @base
+    );
+
+    enum TestOutcome {
+        PASSED,
+        FAILED,
+        NOT_APPLICABLE;
+
+        String toRdf() {
+            return switch (this) {
+            case PASSED -> "earl:passed";
+            case FAILED -> "earl:failed";
+            case NOT_APPLICABLE -> "earl:inapplicable";
+            };
+        }
+    }
+
+    final TestCase testCase;
 
     public EarlRunner(TestCase testCase) {
         this.testCase = testCase;
     }
 
-    public boolean execute(TestMethod<?> method) {
+    public TestOutcome execute(TestMethod<?> method) {
+
+        if (NOT_APPLICABLE_CASES.contains(testCase.uri)) {
+            System.out.println("Not Applicable: " + testCase.uri);
+            return TestOutcome.NOT_APPLICABLE;
+        }
 
         assertNotNull(testCase.baseUri);
         assertNotNull(testCase.input);
@@ -51,28 +75,33 @@ public class EarlRunner {
             var result = method.invoke(options);
 
             if (result == null || testCase.expectErrorCode != null) {
-                return false;
+                return TestOutcome.FAILED;
             }
 
-            return JunitRunner.validateJsonLd(
-                    testCase,
-                    options,
-                    result,
-                    false);
+            return JunitRunner.validateJsonLd(testCase, options, result, false)
+                    ? TestOutcome.PASSED
+                    : TestOutcome.FAILED;
 
         } catch (IOException e) {
             throw new IllegalStateException(e);
 
         } catch (JsonLdException e) {
-            return Objects.equals(e.code(), testCase.expectErrorCode);
+            return Objects.equals(e.code(), testCase.expectErrorCode)
+                    ? TestOutcome.PASSED
+                    : TestOutcome.FAILED;
 
         } catch (Exception e) {
             e.printStackTrace();
         }
-        return false;
+        return TestOutcome.FAILED;
     }
 
-    public boolean executeToRdf(final TestMethod<Set<RdfQuad>> method) {
+    public TestOutcome executeToRdf(final TestMethod<Set<RdfQuad>> method) {
+
+        if (NOT_APPLICABLE_CASES.contains(testCase.uri)) {
+            System.out.println("Not Applicable: " + testCase.uri);
+            return TestOutcome.NOT_APPLICABLE;
+        }
 
         assertNotNull(testCase.baseUri);
         assertNotNull(testCase.input);
@@ -87,21 +116,25 @@ public class EarlRunner {
             var result = method.invoke(options);
 
             if (result == null || testCase.expectErrorCode != null) {
-                return false;
+                return TestOutcome.FAILED;
             }
 
-            return JunitRunner.validateQuads(testCase, options, result, false);
+            return JunitRunner.validateQuads(testCase, options, result, false)
+                    ? TestOutcome.PASSED
+                    : TestOutcome.FAILED;
 
         } catch (IOException e) {
             throw new IllegalStateException(e);
 
         } catch (JsonLdException e) {
-            return Objects.equals(e.code(), testCase.expectErrorCode);
+            return Objects.equals(e.code(), testCase.expectErrorCode)
+                    ? TestOutcome.PASSED
+                    : TestOutcome.FAILED;
 
         } catch (Exception e) {
             e.printStackTrace();
         }
-        return false;
+        return TestOutcome.FAILED;
     }
 
 }

@@ -9,7 +9,7 @@
 [![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](https://opensource.org/licenses/Apache-2.0)
 [![NO VIBE CODING AI](https://raw.githubusercontent.com/nuxy/no-ai-badge/master/badge.svg)](https://github.com/nuxy/no-ai-badge)
 
-An implementation of the [JSON-LD 1.1](https://www.w3.org/TR/json-ld/) (JSON-based Serialization for Linked Data) specification in Java.
+An implementation of the W3C [JSON-LD 1.1](https://www.w3.org/TR/json-ld/) (JSON-based Serialization for Linked Data) specification in Java.
 
 ### ✨ Features
 
@@ -199,7 +199,7 @@ var writer = new StringWriter();
 try (var nquadsWriter = new NQuadsWriter(writer)) {
     JsonLd.toRdf(
         document, 
-        nquadsWriter, 
+        nquadsWriter::quad, 
         Options.with(loader));
 }
 
