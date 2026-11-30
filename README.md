@@ -31,9 +31,9 @@ An implementation of the [JSON-LD 1.1](https://www.w3.org/TR/json-ld/) (JSON-bas
 ### 🧩 Libraries & Tools
 
 - [LD-CLI](https://github.com/filip26/ld-cli) - A native command line utility for Ubuntu, Mac, and Windows
+- [Titanium JCS](https://github.com/filip26/titanium-jcs) - RFC 8785 JSON Canonicalization Scheme (JCS)
 - [Titanium RDFC](https://github.com/filip26/titanium-rdfc) - W3C Standard RDF Dataset Canonicalization
 - [Titanium N-QUADS](https://github.com/filip26/titanium-rdf-n-quads) - W3C RDF 1.1 N-Quads
-- [Titanium JCS](https://github.com/filip26/titanium-jcs) - RFC 8785 JSON Canonicalization Scheme (JCS)
 - [Iridium CBOR-LD](https://github.com/filip26/iridium-cbor-ld) - CBOR-based Processor for Linked Data
 
 ## ✅ Conformance
@@ -172,7 +172,7 @@ JsonLd.expand(document)
 Convert JSON-LD written in plain Java into RDF using a custom static document loader and UUID URN space.
 
 ```javascript
-static DocumentLoader loader = StaticLoader.newBuilder()
+static DocumentLoader loader = StaticLoader.builder()
     .document(
         "urn:uuid:133e236f-e96a-400b-a009-6f8e08618b99",
         Map.of(
@@ -203,7 +203,7 @@ try (var nquadsWriter = new NQuadsWriter(writer)) {
         Options.with(loader));
 }
 
-System.out.println(writer.toString());
+IO.println(writer.toString());
 // prints
 // _:b0 <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://xmlns.com/foaf/0.1/Person> .
 // _:b0 <http://xmlns.com/foaf/0.1/name> "Filip Kolařík" .
