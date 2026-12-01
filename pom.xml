@@ -4,7 +4,7 @@
     xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
     <modelVersion>4.0.0</modelVersion>
     <groupId>com.apicatalog</groupId>
-    <version>2.0.0-SNAPSHOT</version>
+    <version>2.0.0</version>
     <artifactId>titanium-json-ld</artifactId>
     <packaging>jar</packaging>
 
@@ -51,7 +51,7 @@
         <argLine>-Dfile.encoding=UTF-8</argLine>
         <maven.compiler.release>21</maven.compiler.release>
 
-         <!-- Tests-->
+        <!-- Tests-->
         <jcs.version>3.0.0</jcs.version>
         <rdf.api.version>2.1.1</rdf.api.version>
         <nquads.version>2.2.0</nquads.version>
@@ -109,18 +109,6 @@
             <version>${rdfc.version}</version>
             <scope>test</scope>
         </dependency>
-        <!--        <dependency>
-            <groupId>com.apicatalog</groupId>
-            <artifactId>tree-io-jakarta</artifactId>
-            <version>${tree-io.version}</version>
-            <scope>test</scope>
-        </dependency>-->
-        <!--        <dependency>
-            <groupId>org.glassfish</groupId>
-            <artifactId>jakarta.json</artifactId>
-            <version>${jakarta.json.version}</version>
-            <scope>test</scope>
-        </dependency>-->
         <dependency>
             <groupId>org.junit.jupiter</groupId>
             <artifactId>junit-jupiter</artifactId>
