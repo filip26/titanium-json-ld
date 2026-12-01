@@ -1,6 +1,4 @@
 {
     "/ex:property4/ex:property5/0/set/0": "http://www.w3.org/2001/XMLSchema#date",
-    "/ex:property6/0/set/0": "http://www.w3.org/2001/XMLSchema#date",
-    "/property1": "@id",
-    "/property2": "@id"
+    "/ex:property6/0/set/0": "http://www.w3.org/2001/XMLSchema#date"
 }

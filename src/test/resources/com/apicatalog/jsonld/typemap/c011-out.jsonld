@@ -2,6 +2,5 @@
     "/": [
         "http://example/t2",
         "http://example/t1"
-    ],
-    "/foo": "@id"
+    ]
 }

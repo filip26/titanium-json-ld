@@ -45,17 +45,20 @@ class TypeMapTest {
     @MethodSource("data")
     void testTypeMapper(TestCase testCase) throws JsonLdException, IOException {
 
-        // TODO fix the tests
-        assumeFalse(Set.of(
-                "#t0061",
-                "#tm003",
-                "#tm004",
-                "#tm017",
-                "#tn008").contains(testCase.id));
+//        // TODO fix the tests
+//        assumeFalse(Set.of(
+//                "#t0061",
+//                "#tm003",
+//                "#tm004"
+////                "#tm017"
+//                ).contains(testCase.id));
 
         final var typeMap = new LinkedHashMap<String, Object>();
 
-        final var typeMapper = new TypeMapCollector(typeMap::put);
+        final var typeMapper = new TypeMapCollector(
+//                (a, b) -> ((List)typeMap.computeIfAbsent(a, x -> new ArrayList())).add(b)); 
+                typeMap::put);
+//        typeMap::putIfAbsent);
 
         try {
             var options = testCase.options();

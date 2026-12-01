@@ -11,6 +11,5 @@
         "https://w3c.github.io/too-many-dots",
         "https://w3c.github.io/absolute",
         "https://example.org/scheme-relative"
-    ],
-    "/links": "@id"
+    ]
 }

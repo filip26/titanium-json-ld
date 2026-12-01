@@ -11,6 +11,5 @@
         "http://example.com/too-many-dots",
         "http://example.com/absolute",
         "http://example.org/scheme-relative"
-    ],
-    "/links": "@id"
+    ]
 }

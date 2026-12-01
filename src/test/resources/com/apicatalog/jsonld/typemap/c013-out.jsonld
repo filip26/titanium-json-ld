@@ -1,4 +1,4 @@
 {
     "/": "http://example/Outer",
-    "/prop": "@id"
+    "/prop" : "http://example/Inner"    
 }

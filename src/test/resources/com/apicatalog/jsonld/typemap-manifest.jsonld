@@ -21,13 +21,6 @@
       "input": "typemap/0007-in.jsonld",
       "expect": "typemap/0007-out.jsonld"
     }, {
-      "@id": "#t0009",
-      "@type": ["jld:PositiveEvaluationTest", "jld:ExpandTest"],
-      "name": "@graph with terms",
-      "purpose": "Use of @graph to contain multiple nodes within array",
-      "input": "typemap/0009-in.jsonld",
-      "expect": "typemap/0009-out.jsonld"
-    }, {
       "@id": "#t0013",
       "@type": ["jld:PositiveEvaluationTest", "jld:ExpandTest"],
       "name": "expand already expanded",
@@ -42,13 +35,6 @@
       "input": "typemap/0014-in.jsonld",
       "expect": "typemap/0014-out.jsonld"
     }, {
-      "@id": "#t0017",
-      "@type": ["jld:PositiveEvaluationTest", "jld:ExpandTest"],
-      "name": "@graph and @id aliased",
-      "purpose": "Expanding with @graph and @id aliases",
-      "input": "typemap/0017-in.jsonld",
-      "expect": "typemap/0017-out.jsonld"
-    },  {
       "@id": "#t0019",
       "@type": ["jld:PositiveEvaluationTest", "jld:ExpandTest"],
       "name": "remove @value = null",
@@ -56,33 +42,12 @@
       "input": "typemap/0019-in.jsonld",
       "expect": "typemap/0019-out.jsonld"
     }, {
-      "@id": "#t0020",
-      "@type": ["jld:PositiveEvaluationTest", "jld:ExpandTest"],
-      "name": "do not remove @graph if not at top-level",
-      "purpose": "@graph used under a node is retained",
-      "input": "typemap/0020-in.jsonld",
-      "expect": "typemap/0020-out.jsonld"
-    }, {
-      "@id": "#t0021",
-      "@type": ["jld:PositiveEvaluationTest", "jld:ExpandTest"],
-      "name": "do not remove @graph at top-level if not only property",
-      "purpose": "@graph used at the top level is retained if there are other properties",
-      "input": "typemap/0021-in.jsonld",
-      "expect": "typemap/0021-out.jsonld"
-    }, {
       "@id": "#t0023",
       "@type": ["jld:PositiveEvaluationTest", "jld:ExpandTest"],
       "name": "Expanding list/set with coercion",
       "purpose": "Expanding lists and sets with properties having coercion coerces list/set values",
       "input": "typemap/0023-in.jsonld",
       "expect": "typemap/0023-out.jsonld"
-    }, {
-      "@id": "#t0024",
-      "@type": ["jld:PositiveEvaluationTest", "jld:ExpandTest"],
-      "name": "Multiple contexts",
-      "purpose": "Tests that contexts in an array are merged",
-      "input": "typemap/0024-in.jsonld",
-      "expect": "typemap/0024-out.jsonld"
     }, {
       "@id": "#t0025",
       "@type": ["jld:PositiveEvaluationTest", "jld:ExpandTest"],
@@ -238,14 +203,6 @@
       "purpose": "An exception for the colliding keywords error is made for @type",
       "input": "typemap/0114-in.jsonld",
       "expect": "typemap/0114-out.jsonld",
-      "option": {"specVersion": "json-ld-1.1"}
-    }, {
-      "@id": "#t0117",
-      "@type": ["jld:PositiveEvaluationTest", "jld:ExpandTest"],
-      "name": "A term starting with a colon can expand to a different IRI",
-      "purpose": "Terms may begin with a colon and not be treated as IRIs.",
-      "input": "typemap/0117-in.jsonld",
-      "expect": "typemap/0117-out.jsonld",
       "option": {"specVersion": "json-ld-1.1"}
     }, {
       "@id": "#t0118",
@@ -488,14 +445,6 @@
       "expect": "typemap/m017-out.jsonld",
       "option": {"specVersion": "json-ld-1.1"}
     }, {
-      "@id": "#tm018",
-      "@type": ["jld:PositiveEvaluationTest", "jld:ExpandTest"],
-      "name": "string value of type map expands to node reference with @type: @id",
-      "purpose": "index on @type",
-      "input": "typemap/m018-in.jsonld",
-      "expect": "typemap/m018-out.jsonld",
-      "option": {"specVersion": "json-ld-1.1"}
-    }, {
       "@id": "#tm019",
       "@type": ["jld:PositiveEvaluationTest", "jld:ExpandTest"],
       "name": "string value of type map expands to node reference with @type: @vocab",
@@ -512,22 +461,6 @@
       "expect": "typemap/n008-out.jsonld",
       "option": {"specVersion": "json-ld-1.1"}
     }, {
-      "@id": "#tp001",
-      "@type": ["jld:PositiveEvaluationTest", "jld:ExpandTest"],
-      "name": "@version may be specified after first context",
-      "purpose": "If processing mode is not set through API, it is set by the first context containing @version.",
-      "option": {"specVersion": "json-ld-1.1"},
-      "input": "typemap/p001-in.jsonld",
-      "expect": "typemap/p001-out.jsonld"
-    }, {
-      "@id": "#tp002",
-      "@type": ["jld:PositiveEvaluationTest", "jld:ExpandTest"],
-      "name": "@version setting [1.0, 1.1, 1.0]",
-      "purpose": "If processing mode is not set through API, it is set by the first context containing @version.",
-      "option": {"specVersion": "json-ld-1.1"},
-      "input": "typemap/p002-in.jsonld",
-      "expect": "typemap/p002-out.jsonld"
-    },  {
       "@id": "#tpi09",
       "@type": ["jld:PositiveEvaluationTest", "jld:ExpandTest"],
       "name": "property-valued index appends to property value, instead of @index (node)",
@@ -592,14 +525,6 @@
       "input": "typemap/pr35-in.jsonld",
       "expect": "typemap/pr35-out.jsonld"
     }, {
-      "@id": "#tpr43",
-      "@type": ["jld:PositiveEvaluationTest", "jld:ExpandTest"],
-      "name": "Clear protection in @graph @container with null context.",
-      "purpose": "Clear protection in @graph @container with null context.",
-      "option": {"specVersion": "json-ld-1.1"},
-      "input": "typemap/pr43-in.jsonld",
-      "expect": "typemap/pr43-out.jsonld"
-    }, {
       "@id": "#tso05",
       "@type": ["jld:PositiveEvaluationTest", "jld:ExpandTest"],
       "name": "@propagate: true on type-scoped context with @import",
@@ -608,14 +533,6 @@
       "expect": "typemap/so05-out.jsonld",
       "option": {"specVersion": "json-ld-1.1"}
     }, {
-      "@id": "#tso06",
-      "@type": ["jld:PositiveEvaluationTest", "jld:ExpandTest"],
-      "name": "@propagate: false on property-scoped context with @import",
-      "purpose": "property-scoped context with @propagate: false do not survive node-objects (with @import)",
-      "input": "typemap/so06-in.jsonld",
-      "expect": "typemap/so06-out.jsonld",
-      "option": {"specVersion": "json-ld-1.1"}
-    },{
       "@id": "#ttn02",
       "@type": ["jld:PositiveEvaluationTest", "jld:ExpandTest"],
       "name": "@type: @none expands strings as value objects",

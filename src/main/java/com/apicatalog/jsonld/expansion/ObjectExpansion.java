@@ -210,7 +210,7 @@ public final class ObjectExpansion {
                 }
 
                 if (!Keywords.TYPE.equals(key)) {
-//                    params.runtime().fire(EventType.TYPE_KEY, key, Keywords.TYPE);
+//                    params.runtime().fireEvent(EventType.TYPE_KEY, key, Keywords.TYPE);
                 }
 
                 // 11.2
@@ -341,6 +341,9 @@ public final class ObjectExpansion {
         final var type = result.get(Keywords.TYPE);
 
         if (type != null && !(type instanceof Collection)) {
+            params.runtime().fireEvent(EventType.TYPE_KEY, Keywords.TYPE, type);
+
+
             result.put(Keywords.TYPE, List.of(type));
         }
 

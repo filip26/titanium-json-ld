@@ -17,6 +17,7 @@ package com.apicatalog.jsonld.runtime;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.Deque;
 import java.util.Objects;
@@ -39,6 +40,10 @@ public final class TypeMapCollector implements EventConsumer {
     @Override
     public void term(EventType type, String key, Object value) throws JsonLdException {
         System.out.println("onEvent " + type + ", " + key + ", " + value);
+        if (Keywords.ID.equals(value)) {
+            return;
+        }
+        
         switch (type) {
         case BEGIN_LIST:
             if (key != null) {
@@ -64,11 +69,17 @@ public final class TypeMapCollector implements EventConsumer {
             return;
 
         case TYPE_KEY:
+            Object typeValue = value;
+            
+            if (value instanceof Collection<?> col && col.size() == 1) {
+                typeValue = col.iterator().next();
+            }
+            
             if (path.isEmpty()) {
                 if (Keywords.TYPE.equals(key)) {
-                    consumer.accept("/", value);
+                    consumer.accept("/", typeValue);
                 } else {
-                    consumer.accept("/" + escapeJsonPointerSegment(key), value);
+                    consumer.accept("/" + escapeJsonPointerSegment(key), typeValue);
                 }
                 return;
             }
@@ -80,7 +91,7 @@ public final class TypeMapCollector implements EventConsumer {
                 pointer.add(escapeJsonPointerSegment(key));
             }
 
-            consumer.accept("/" + String.join("/", pointer), value);
+            consumer.accept("/" + String.join("/", pointer), typeValue);
 
             if (path.peek() instanceof Integer order) {
                 path.pop();

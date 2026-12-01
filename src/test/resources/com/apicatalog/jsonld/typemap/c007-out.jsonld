@@ -1,4 +1,3 @@
 {
-    "/a": "http://example/Foo",
-    "/a/bar": "@id"
+    "/a": "http://example/Foo"
 }

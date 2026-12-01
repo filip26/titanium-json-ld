@@ -1,4 +1,3 @@
 {
-    "/ex:date": "http://www.w3.org/2001/XMLSchema#dateTime",
-    "/ex:embed/ex:parent": "@id"
+    "/ex:date": "http://www.w3.org/2001/XMLSchema#dateTime"
 }
