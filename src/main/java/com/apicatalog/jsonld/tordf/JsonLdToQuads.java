@@ -144,13 +144,13 @@ public final class JsonLdToQuads {
     public interface RdfLiteralSerializer {
 
         /**
-         * Serializes a Java value into the lexical representation of an RDF literal.
+         * Serializes a JSON-LD object into the lexical representation of an RDF
+         * literal.
          *
-         * @param value    the Java value to serialize
+         * @param value    the JSON-LD object to serialize
          * @param datatype the datatype IRI of the RDF literal
          * @return the lexical representation of the literal and datatype; must not be
          *         {@code null}
-         * @throws Exception if serialization fails
          */
         Entry<String, String> serialize(Object value, String datatype);
 
@@ -542,7 +542,7 @@ public final class JsonLdToQuads {
         // 8.
         if (Keywords.JSON.equals(datatype)) {
             if (literalSerializer == null || !literalSerializer.datatypes().contains(Terms.RDF_JSON)) {
-                Objects.requireNonNull(literalSerializer,
+                throw new IllegalStateException(
                         "rdf:JSON literal writer is not set but JSON-LD @type has been found.");
             }
 

@@ -28,6 +28,13 @@ import java.util.stream.Stream;
 import com.apicatalog.web.uri.UriUtils;
 
 /**
+ * Provides predicates for recognizing JSON-LD object types and operations for
+ * retrieving and accumulating their associated values.
+ *
+ * <p>
+ * Includes experimental support for JSON-LD-star annotations and embedded
+ * nodes.
+ *
  * @since 2.0.0
  */
 public final class JsonLdAdapter {
@@ -47,13 +54,13 @@ public final class JsonLdAdapter {
             Keywords.ANNOTATION);
 
     /**
-     * Check if the given value is valid node object.
+     * Determines whether the supplied object is a JSON-LD node object.
      *
+     * @param node the candidate node object
+     * @return {@code true} if the object satisfies the structural requirements of a
+     *         node object
      * @see <a href="https://www.w3.org/TR/json-ld11/#dfn-node-object">Node
      *      Object</a>
-     *
-     * @param node to check
-     * @return <code>true</code> if the provided value is valid node object
      */
     public static boolean isNode(Object node) {
         return node instanceof Map<?, ?> map
@@ -63,23 +70,57 @@ public final class JsonLdAdapter {
                         || Set.of(Keywords.CONTEXT, Keywords.GRAPH).containsAll(map.keySet()));
     }
 
+    /**
+     * Determines whether the supplied object is a node reference.
+     *
+     * <p>
+     * A node reference identifies a node by its {@code @id} without containing
+     * additional properties.
+     *
+     * @param node the candidate node reference
+     * @return {@code true} if the object consists exclusively of {@code @id}
+     * @see <a href="https://www.w3.org/TR/json-ld11/#node-identifiers">Node
+     *      Identifiers</a>
+     */
     public static boolean isReference(Object node) {
         return node instanceof Map<?, ?> map
                 && map.size() == 1
                 && map.containsKey(Keywords.ID);
     }
 
+    /**
+     * Determines whether the supplied object satisfies the structural requirements
+     * of a JSON-LD graph object.
+     * 
+     * @param node the object to inspect
+     * @return {@code true} if the object satisfies the graph object requirements
+     * @see <a href="https://www.w3.org/TR/json-ld11/#graph-objects">Graph
+     *      Objects</a>
+     */
     public static boolean isGraph(Object node) {
         return node instanceof Map<?, ?> map
                 && map.containsKey(Keywords.GRAPH)
                 && GRAPH_ALLOWED_KEYS.containsAll(map.keySet());
     }
 
+    /**
+     * Determines whether a graph object has no explicit graph identifier.
+     *
+     * @param node the candidate graph object
+     * @return {@code true} if the map represents a graph object without {@code @id}
+     * @see <a href="https://www.w3.org/TR/json-ld11/#graph-objects">Graph
+     *      Objects</a>
+     */
     public static final boolean isSimpleGraph(Map<?, ?> node) {
         return isGraph(node) && !node.containsKey(Keywords.ID);
     }
 
     /**
+     * Determines whether the supplied object does not satisfy the structural
+     * requirements of a JSON-LD graph object.
+     * 
+     * @param node the object to inspect
+     * @return {@code true} if the object is not a graph object
      * @see <a href="https://www.w3.org/TR/json-ld11/#graph-objects">Graph
      *      Objects</a>
      */
@@ -91,18 +132,26 @@ public final class JsonLdAdapter {
     }
 
     /**
-     * A default node is a map that has a @default key.
+     * Determines whether the supplied object is a {@link Map} that contains an
+     * {@code @default} keyword.
      *
+     * @param node the object to inspect
+     * @return {@code true} if the object contains {@code @default}
      * @see <a href="https://www.w3.org/TR/json-ld11/#dfn-default-object">Default
      *      Object</a>
-     *
-     * @param node to check
-     * @return <code>true</code> if the provided value is valid default object
      */
     public static boolean isDefault(Object node) {
         return node instanceof Map<?, ?> map && map.keySet().contains(Keywords.DEFAULT);
     }
 
+    /**
+     * Retrieves the value associated with {@code @default}.
+     *
+     * @param node the default object
+     * @return the default value, or an empty {@link Optional} if unavailable
+     * @see <a href="https://www.w3.org/TR/json-ld11/#dfn-default-object">Default
+     *      Object</a>
+     */
     public static Optional<?> findDefaultValue(Object node) {
         return node instanceof Map<?, ?> map
                 ? Optional.ofNullable(map.get(Keywords.DEFAULT))
@@ -110,15 +159,17 @@ public final class JsonLdAdapter {
     }
 
     /**
-     * A list object is a map that has a @list key. It may also have an @index key,
-     * but no other entries. See the Lists and Sets section of JSON-LD 1.1 for a
-     * normative description.
+     * Determines whether the supplied object satisfies the structural requirements
+     * of a JSON-LD list object.
      *
+     * <p>
+     * A list object contains {@code @list} and may additionally contain
+     * {@code @index}, but no other entries.
+     *
+     * @param node the object to inspect
+     * @return {@code true} if the object satisfies the list object requirements
      * @see <a href="https://www.w3.org/TR/json-ld11/#dfn-list-object">List
      *      Object</a>
-     *
-     * @param node to check
-     * @return <code>true</code> if the provided value is valid list object
      */
     public static boolean isList(Map<?, ?> node) {
         return node.containsKey(Keywords.LIST)
@@ -128,12 +179,15 @@ public final class JsonLdAdapter {
     }
 
     /**
-     * Convert expanded value to a list object by first setting it to an array
-     * containing only expanded value if it is not already an array, and then by
-     * setting it to a map containing the key-value pair @list-expanded value.
+     * Creates a JSON-LD list object containing the supplied property value.
      *
-     * @param node to convert
-     * @return {@code @list} object containing the provided value
+     * <p>
+     * A collection is used as the list contents; any other property value becomes
+     * the sole list element.
+     *
+     * @param node the property value to represent as a list
+     * @return the corresponding JSON-LD list object
+     * @see <a href="https://www.w3.org/TR/json-ld11/#lists">Lists</a>
      */
     public static Map<String, ?> toList(Object node) {
         return node instanceof Collection
@@ -141,14 +195,41 @@ public final class JsonLdAdapter {
                 : Map.of(Keywords.LIST, List.of(node));
     }
 
+    /**
+     * Determines whether the supplied object contains the {@code @value} keyword.
+     *
+     * @param node the object to inspect
+     * @return {@code true} if the object contains {@code @value}
+     * @see <a href="https://www.w3.org/TR/json-ld11/#value-objects">Value
+     *      Objects</a>
+     */
     public static boolean isValueNode(Map<?, ?> node) {
         return node.containsKey(Keywords.VALUE);
     }
 
+    /**
+     * Determines whether the supplied object contains a keyword or property that is
+     * not permitted by the value object structure recognized here.
+     * 
+     * @param node the object to inspect
+     * @return {@code true} if the object does not satisfy the allowed-key
+     *         requirements
+     * @see <a href="https://www.w3.org/TR/json-ld11/#value-objects">Value
+     *      Objects</a>
+     */
     public static boolean isNotValueNode(Object node) {
         return !(node instanceof Map map && VALUE_KEYWORDS.containsAll(map.keySet()));
     }
 
+    /**
+     * Retrieves the value associated with {@code @value} in a value object.
+     *
+     * @param node the value object to inspect
+     * @return the associated value, or an empty {@link Optional} if the object is
+     *         not a map or its {@code @value} value is {@code null}
+     * @see <a href="https://www.w3.org/TR/json-ld11/#value-objects">Value
+     *      Objects</a>
+     */
     public static Optional<Object> findValue(Object node) {
         return (node instanceof Map<?, ?> map)
                 ? Optional.ofNullable(map.get(Keywords.VALUE))
@@ -157,6 +238,19 @@ public final class JsonLdAdapter {
 
     /* --- */
 
+    /**
+     * Adds a property value to the supplied result map, representing the property
+     * values as a collection.
+     *
+     * <p>
+     * If the property already exists, its existing value is retained and the
+     * supplied value is appended. Collection arguments contribute their individual
+     * elements.
+     *
+     * @param result the map containing the property values
+     * @param key    the property name
+     * @param value  the property value to add
+     */
     public static void setOrAdd(
             Map<String, Object> result,
             String key,
@@ -164,6 +258,25 @@ public final class JsonLdAdapter {
         setOrAdd(result, key, value, true);
     }
 
+    /**
+     * Sets or appends property values in the supplied map.
+     *
+     * <p>
+     * The {@code asArray} flag controls whether a newly assigned property value is
+     * represented as a collection. When disabled, single-element collections may be
+     * unwrapped. When a property already exists, its existing values are retained
+     * and the supplied values are appended.
+     *
+     * <p>
+     * A {@code null} property value assigned to an absent property is represented
+     * by an empty collection when {@code asArray} is enabled.
+     *
+     * @param source  the map containing the property values
+     * @param key     the property name
+     * @param value   the property value to set or append
+     * @param asArray whether a newly assigned property value must be represented as
+     *                a collection
+     */
     public static void setOrAdd(
             final Map<String, Object> source,
             final String key,
@@ -242,6 +355,13 @@ public final class JsonLdAdapter {
 
     /* ------ JSON-LD-STAR (Experimental) ----- */
 
+    /**
+     * Determines whether the supplied structure satisfies the JSON-LD-star
+     * annotation requirements implemented by this class.
+     * 
+     * @param node the annotation structure to inspect
+     * @return {@code true} if the structure satisfies these requirements
+     */
     public static boolean isAnnotation(final Object node) {
 
         if (node instanceof Collection<?> array) {
@@ -269,6 +389,13 @@ public final class JsonLdAdapter {
         return false;
     }
 
+    /**
+     * Determines whether the supplied object satisfies the structural requirements
+     * for an embedded node.
+     * 
+     * @param node the object to inspect
+     * @return {@code true} if the object satisfies the embedded node requirements
+     */
     public static boolean isEmbedded(final Object node) {
 
         if (!(node instanceof Map<?, ?> map)) {
@@ -340,26 +467,25 @@ public final class JsonLdAdapter {
      * @param node the node to convert.
      * @return a non-null {@link Collection} representing the node's contents.
      */
-
-    public static SequencedCollection<?> asCollection(Object node) {
-        if (node == null) {
+    public static Collection<?> asCollection(Object node) {
+        return switch (node) {
+        case Collection<?> col -> col;
+        case Stream<?> stream -> stream.collect(Collectors.toList());
+        case null -> {
             var result = new ArrayList<>(1);
             result.add(null);
-            return result;
+            yield result;
         }
-        // TODO isArray, use switch
-        if (node instanceof SequencedCollection<?> col) {
-            return col;
-        }
-        if (node instanceof Collection<?> col) {
-            return new ArrayList<>(col);
-        }
-        if (node instanceof Stream<?> stream) {
-            return stream.collect(Collectors.toList());
-        }
-        return List.of(node);
+        default -> List.of(node);
+        };
     }
 
+    /**
+     * Determines whether the supplied node is a scalar JSON value.
+     *
+     * @param node the node to inspect
+     * @return {@code true} if the node is a scalar JSON value
+     */
     public static boolean isScalar(Object node) {
         return node == null
                 || node instanceof String

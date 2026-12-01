@@ -103,7 +103,7 @@ public final class UriCompaction {
                 final var preserve = map.get(Keywords.PRESERVE);
 
                 if (preserve != null) {
-                    node = JsonLdAdapter.asCollection(preserve).getFirst();
+                    node = JsonLdAdapter.asCollection(preserve).iterator().next();
                 }
             }
 

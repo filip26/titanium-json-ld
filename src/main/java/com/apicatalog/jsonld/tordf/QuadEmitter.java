@@ -17,7 +17,7 @@ package com.apicatalog.jsonld.tordf;
 
 import com.apicatalog.jsonld.tordf.JsonLdToQuads.QuadConsumer;
 
-class QuadEmitter implements TripleConsumer {
+final class QuadEmitter implements TripleConsumer {
 
     private final QuadConsumer consumer;
     private String graph;
