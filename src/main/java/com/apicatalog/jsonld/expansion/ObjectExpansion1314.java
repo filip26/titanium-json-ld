@@ -81,14 +81,14 @@ final class ObjectExpansion1314 {
             }
 
             // 13.2.
-            var expandedProperty = UriExpansion.with(activeContext, params.options().loader(), params.runtime())
+            var expandedProperty = UriExpansion.with(activeContext, params.options(), params.runtime())
                     .documentRelative(false)
                     .vocab(true)
                     .expand(key);
 
             // if the term is undefined, i.e. is not URI or keyword
             if (expandedProperty == null || (!expandedProperty.contains(":") && !Keywords.contains(expandedProperty))) {
-                params.runtime().fireEvent(EventType.UNDEFINED_TERM, key);
+                Expansion.enforceTermPolicy(params.options().undefinedTerms(), key);
                 continue;
             }
 
@@ -184,7 +184,7 @@ final class ObjectExpansion1314 {
                         if (!Keywords.NONE.equals(langCode)) {
 
                             final var expandedLangCode = UriExpansion
-                                    .with(activeContext, params.options().loader(), params.runtime())
+                                    .with(activeContext, params.options(), params.runtime())
                                     .vocab(true)
                                     .expand((String) langCode);
 
@@ -256,7 +256,7 @@ final class ObjectExpansion1314 {
 
                         // TODO contextKeys?
 
-                        mapContext = ContextBuilder.create(params.options().loader(), params.runtime())
+                        mapContext = ContextBuilder.create(params.options().loader(), params.options().droppedNodes(), params.runtime())
                                 .build(mapContext, indexTermDefinition.localContext(), indexTermDefinition.baseUrl());
                     }
 
@@ -267,7 +267,7 @@ final class ObjectExpansion1314 {
 
                     // 13.8.3.4.
                     final var expandedIndex = UriExpansion
-                            .with(activeContext, params.options().loader(), params.runtime())
+                            .with(activeContext, params.options(), params.runtime())
                             .vocab(true)
                             .expand(index);
 
@@ -315,7 +315,7 @@ final class ObjectExpansion1314 {
 
                             // 13.8.3.7.2.2.
                             final var expandedIndexKey = UriExpansion
-                                    .with(activeContext, params.options().loader(), params.runtime())
+                                    .with(activeContext, params.options(), params.runtime())
                                     .vocab(true)
                                     .expand(indexKey);
 
@@ -357,7 +357,7 @@ final class ObjectExpansion1314 {
                             // 13.8.3.7.4.
                             indexMap.put(
                                     Keywords.ID,
-                                    UriExpansion.with(activeContext, params.options().loader(), params.runtime())
+                                    UriExpansion.with(activeContext, params.options(), params.runtime())
                                             .vocab(false)
                                             .documentRelative(true)
                                             .expand(index));
@@ -555,7 +555,7 @@ final class ObjectExpansion1314 {
 
             } else if (value instanceof String stringValue) {
                 // 13.4.3.2
-                expandedValue = UriExpansion.with(activeContext, params.options().loader(), params.runtime())
+                expandedValue = UriExpansion.with(activeContext, params.options(), params.runtime())
                         .documentRelative(true)
                         .vocab(false)
                         .expand(stringValue);
@@ -570,7 +570,7 @@ final class ObjectExpansion1314 {
 
             } else if (params.options().useNumericId() && value instanceof Number numericValue) {
 
-                expandedValue = UriExpansion.with(activeContext, params.options().loader(), params.runtime())
+                expandedValue = UriExpansion.with(activeContext, params.options(), params.runtime())
                         .documentRelative(true)
                         .vocab(false)
                         .expand(numericValue.toString());
@@ -603,7 +603,7 @@ final class ObjectExpansion1314 {
                         }
 
                         var expandedStringValue = UriExpansion
-                                .with(activeContext, params.options().loader(), params.runtime())
+                                .with(activeContext, params.options(), params.runtime())
                                 .documentRelative(true)
                                 .vocab(false)
                                 .expand(stringValue);
@@ -643,7 +643,7 @@ final class ObjectExpansion1314 {
                 if (defaultValue.isPresent()) {
                     expandedValue = Map.of(
                             Keywords.DEFAULT,
-                            UriExpansion.with(typeContext, params.options().loader(), params.runtime())
+                            UriExpansion.with(typeContext, params.options(), params.runtime())
                                     .vocab(true)
                                     .documentRelative(true)
                                     // deepcode ignore checkIsPresent~Optional: false positive
@@ -657,7 +657,7 @@ final class ObjectExpansion1314 {
                 // 13.4.4.4
                 if (value instanceof String valueString) {
 
-                    expandedValue = UriExpansion.with(typeContext, params.options().loader(), params.runtime())
+                    expandedValue = UriExpansion.with(typeContext, params.options(), params.runtime())
                             .vocab(true)
                             .documentRelative(true)
                             .expand(valueString);
@@ -678,7 +678,7 @@ final class ObjectExpansion1314 {
                         if (item instanceof String itemString) {
 
                             final var expandedStringValue = UriExpansion
-                                    .with(typeContext, params.options().loader(), params.runtime())
+                                    .with(typeContext, params.options(), params.runtime())
                                     .vocab(true)
                                     .documentRelative(true)
                                     .expand(itemString);
@@ -1114,7 +1114,7 @@ final class ObjectExpansion1314 {
 
         // step 8
         if (propertyDefinition != null && propertyDefinition.hasLocalContext()) {
-            activeContext = ContextBuilder.create(params.options().loader(), params.runtime())
+            activeContext = ContextBuilder.create(params.options().loader(), params.options().droppedNodes(), params.runtime())
                     .overrideProtected(true)
                     .build(activeContext, propertyDefinition.localContext(), activeContext
                             .findTerm(activeProperty)
@@ -1163,7 +1163,7 @@ final class ObjectExpansion1314 {
 
                 for (final var nestedValueKey : nestedMap.keySet()) {
                     if (Keywords.VALUE.equals(
-                            UriExpansion.with(typeContext, params.options().loader(), params.runtime())
+                            UriExpansion.with(typeContext, params.options(), params.runtime())
                                     .vocab(true)
                                     .expand((String) nestedValueKey))) {
                         throw new JsonLdException(ErrorCode.INVALID_KEYWORD_NEST_VALUE);

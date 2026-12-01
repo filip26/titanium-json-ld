@@ -192,7 +192,7 @@ public final class JsonLdToQuads {
     private RdfDirection rdfDirection;
     private UriValidationPolicy uriValidation;
     private RdfLiteralSerializer literalSerializer;
-    private ProcessingPolicy statementPolicy;
+    private ProcessingPolicy invalidStatementPolicy;
 
     /**
      * Creates a converter for the supplied node map.
@@ -206,7 +206,7 @@ public final class JsonLdToQuads {
         this.rdfDirection = null;
         this.uriValidation = Options.DEFAULT_URI_VALIDATION;
         this.literalSerializer = null;
-        this.statementPolicy = ProcessingPolicy.Warn;
+        this.invalidStatementPolicy = ProcessingPolicy.Warn;
     }
 
     /**
@@ -351,10 +351,9 @@ public final class JsonLdToQuads {
      *
      * @param policy the processing policy; must not be {@code null}
      * @return this converter instance, for method chaining
-     * @throws NullPointerException if {@code policy} is {@code null}
      */
     public JsonLdToQuads invalidStatementPolicy(ProcessingPolicy policy) {
-        this.statementPolicy = Objects.requireNonNull(policy);
+        this.invalidStatementPolicy = Objects.requireNonNull(policy);
         return this;
     }
 
@@ -782,13 +781,16 @@ public final class JsonLdToQuads {
      *                         {@link ProcessingPolicy#Fail}
      */
     private void enforcePolicy(String message, Object... params) throws JsonLdException {
-        switch (statementPolicy) {
+        switch (invalidStatementPolicy) {
         case Warn -> LOGGER.log(
                 Level.WARNING,
                 message,
                 params);
 
-        case Fail -> throw new JsonLdException(ErrorCode.INVALID_STATEMENT);
+        case Fail -> throw new JsonLdException(
+                ErrorCode.INVALID_STATEMENT,
+                message.replaceAll("\\{\\d+\\}", "%s").formatted(params));
+
         case Ignore -> {
         }
         }

@@ -101,6 +101,7 @@ public final class RdfEmitter {
                 .rdfDirection(options.rdfDirection())
                 .uriValidation(options.uriValidation())
                 .literalSerializer(options.rdfLiteralSerializer())
+                .invalidStatementPolicy(options.invalidStatements())
                 .emit(consumer);
     }
 }

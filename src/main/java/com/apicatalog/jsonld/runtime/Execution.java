@@ -40,9 +40,6 @@ public final class Execution {
 
         TYPE_KEY,
         TERM_KEY,
-
-        UNDEFINED_TERM,
-        DROPPED_NODE,
     }
 
     @FunctionalInterface
@@ -60,22 +57,20 @@ public final class Execution {
         this.contextKeysCollector = contextKeysCollector;
     }
 
-    public static Execution of(Options options) {
+    public static Execution create(Options options) {
 
-        if (options.timeout() != null
-                || options.droppedNodes() != null
-                || options.undefinedTerms() != null) {
+        if (options.timeout() != null) {
 
             final var consumers = new ArrayList<EventConsumer>();
 
             if (options.timeout() != null) {
                 consumers.add(TimeLimiter.of(options.timeout())::term);
             }
-            if (options.droppedNodes() != null || options.undefinedTerms() != null) {
-                consumers.add(new PolicyEnforcer(
-                        options.undefinedTerms(),
-                        options.droppedNodes())::term);
-            }
+//            if (options.droppedNodes() != null || options.undefinedTerms() != null) {
+//                consumers.add(new PolicyEnforcer(
+//                        options.undefinedTerms(),
+//                        options.droppedNodes())::term);
+//            }
             return new Execution(consumers, null);
         }
 

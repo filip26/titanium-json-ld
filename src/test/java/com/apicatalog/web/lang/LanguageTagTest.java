@@ -49,7 +49,7 @@ class LanguageTagTest {
     @MethodSource("validTags")
     void testToString(final String tag) {
 
-        final LanguageTag languageTag = LanguageTag.of(tag);
+        final LanguageTag languageTag = LanguageTag.from(tag);
 
         assertNotNull(languageTag);
         assertEquals(tag, languageTag.toString());
@@ -63,7 +63,7 @@ class LanguageTagTest {
             final String script,
             final String region) {
 
-        final LanguageTag languageTag = LanguageTag.of(tag);
+        final LanguageTag languageTag = LanguageTag.from(tag);
 
         assertNotNull(languageTag);
         assertEquals(language, languageTag.language());

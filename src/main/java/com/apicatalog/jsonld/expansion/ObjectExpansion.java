@@ -74,7 +74,7 @@ public final class ObjectExpansion {
         // 8. initialize property context
         if (propertyContext != null && propertyContext.hasLocalContext()) {
             activeContext = ContextBuilder
-                    .create(params.options().loader(), params.runtime())
+                    .create(params.options().loader(), params.options().droppedNodes(), params.runtime())
                     .overrideProtected(true)
                     .build(activeContext, propertyContext.localContext(), activeContext
                             .findTerm(property)
@@ -84,7 +84,8 @@ public final class ObjectExpansion {
 
         // 9. initialize local context
         if (element.containsKey(Keywords.CONTEXT)) {
-            activeContext = ContextBuilder.create(params.options().loader(), params.runtime())
+            activeContext = ContextBuilder
+                    .create(params.options().loader(), params.options().droppedNodes(), params.runtime())
                     .useInline(params.options().useInlineContexts())
                     .collectTerms(params.runtime().hasContextKeysCollector()
                             ? params.runtime()::acceptContextKeys
@@ -165,7 +166,7 @@ public final class ObjectExpansion {
                 final var expandedKey = UriExpansion
                         .with(
                                 context,
-                                params.options().loader(),
+                                params.options(),
                                 params.runtime())
                         .vocab(true)
                         .expand(key);
@@ -197,7 +198,7 @@ public final class ObjectExpansion {
             var expandedKey = UriExpansion
                     .with(
                             activeContext,
-                            params.options().loader(),
+                            params.options(),
                             params.runtime())
                     .vocab(true)
                     .expand(key);
@@ -240,7 +241,7 @@ public final class ObjectExpansion {
 
                     if (termDefinition != null && termDefinition.hasLocalContext()) {
                         activeContext = ContextBuilder.create(
-                                params.options().loader(), params.runtime())
+                                params.options().loader(), params.options().droppedNodes(), params.runtime())
                                 .propagate(false)
                                 .collectTerms(params.runtime().hasContextKeysCollector()
                                         ? params.runtime()::acceptContextKeys
@@ -274,13 +275,13 @@ public final class ObjectExpansion {
                     final var values = new ArrayList<>((Collection<String>) col);
                     Collections.sort(values);
 
-                    return UriExpansion.with(activeContext, params.options().loader(), params.runtime())
+                    return UriExpansion.with(activeContext, params.options(), params.runtime())
                             .vocab(true)
                             .expand(values.getLast());
                 }
 
             } else if (typeValue instanceof String type) {
-                return UriExpansion.with(activeContext, params.options().loader(), params.runtime())
+                return UriExpansion.with(activeContext, params.options(), params.runtime())
                         .vocab(true)
                         .expand(type);
             }
@@ -387,7 +388,7 @@ public final class ObjectExpansion {
 
         // 18.
         if (result.size() == 1 && result.containsKey(Keywords.LANGUAGE)) {
-            params.runtime().fireEvent(EventType.DROPPED_NODE, term);
+            Expansion.enforceNodePolicy(params.options().droppedNodes(), term);
             return null;
         }
 
@@ -399,7 +400,7 @@ public final class ObjectExpansion {
             if (!frameExpansion && result.isEmpty()
                     || result.containsKey(Keywords.VALUE)
                     || result.containsKey(Keywords.LIST)) {
-                params.runtime().fireEvent(EventType.DROPPED_NODE, term);
+                Expansion.enforceNodePolicy(params.options().droppedNodes(), term);
                 return null;
             }
 
@@ -407,7 +408,7 @@ public final class ObjectExpansion {
             // the frameExpansion flag is set, a map containing only the @id entry is
             // retained.
             if (!frameExpansion && result.size() == 1 && result.containsKey(Keywords.ID)) {
-                params.runtime().fireEvent(EventType.DROPPED_NODE, term);
+                Expansion.enforceNodePolicy(params.options().droppedNodes(), term);
                 return null;
             }
 

@@ -64,7 +64,7 @@ class TypeMapTest {
                     .fallback(options.loader())
                     .build());
 
-            var runtime = Execution.of(options)
+            var runtime = Execution.create(options)
                     .addEventConsumer(typeMapper::term);
 
             var expanded = Expander.expand(

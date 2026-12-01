@@ -22,8 +22,8 @@ import java.util.Optional;
 /**
  * Represents a JSON-LD processing error.
  *
- * @see <a href="https://www.w3.org/TR/json-ld11-api/#jsonlderror"> JSON-LD
- *      Error Specification</a>
+ * @see <a href="https://www.w3.org/TR/json-ld11-api/#jsonlderror">JSON-LD Error
+ *      Specification</a>
  */
 public final class JsonLdException extends Exception {
 

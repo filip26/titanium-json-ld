@@ -30,6 +30,7 @@ import com.apicatalog.jsonld.Document;
 import com.apicatalog.jsonld.JsonLd.Version;
 import com.apicatalog.jsonld.JsonLdException;
 import com.apicatalog.jsonld.JsonLdException.ErrorCode;
+import com.apicatalog.jsonld.Options.ProcessingPolicy;
 import com.apicatalog.jsonld.context.Context.Direction;
 import com.apicatalog.jsonld.expansion.UriExpansion;
 import com.apicatalog.jsonld.lang.JsonLdAdapter;
@@ -57,6 +58,7 @@ public final class ContextBuilder {
 
     // mandatory
     private final DocumentLoader loader;
+    private final ProcessingPolicy droppedNodePolicy;
     private final Execution runtime;
 
     // optional
@@ -77,8 +79,9 @@ public final class ContextBuilder {
     // runtime
     private ActiveContext result;
 
-    private ContextBuilder(final DocumentLoader loader, final Execution runtime) {
+    private ContextBuilder(DocumentLoader loader, ProcessingPolicy droppedNodePolicy, Execution runtime) {
         this.loader = loader;
+        this.droppedNodePolicy = droppedNodePolicy;
         this.runtime = runtime;
 
         // default optional values
@@ -94,8 +97,8 @@ public final class ContextBuilder {
         this.result = null;
     }
 
-    public static ContextBuilder create(DocumentLoader loader, Execution runtime) {
-        return new ContextBuilder(loader, runtime);
+    public static ContextBuilder create(DocumentLoader loader, ProcessingPolicy droppedNodePolicy, Execution runtime) {
+        return new ContextBuilder(loader, droppedNodePolicy, runtime);
     }
 
     public ContextBuilder init(Version version, URI baseUri, URI baseUrl) throws JsonLdException {
@@ -392,7 +395,7 @@ public final class ContextBuilder {
                             || BlankNode.hasPrefix(valueString)
                             || UriUtils.isURI(valueString)) {
 
-                        final var vocabularyMapping = UriExpansion.with(result, loader, runtime)
+                        final var vocabularyMapping = UriExpansion.with(result, loader, droppedNodePolicy, runtime)
                                 .vocab(true)
                                 .documentRelative(true)
                                 .expand(valueString);
@@ -495,6 +498,7 @@ public final class ContextBuilder {
                             contextDefinition,
                             new HashMap<>(),
                             loader,
+                            droppedNodePolicy,
                             runtime)
                     .baseUrl(baseUrl)
                     .overrideProtectedFlag(overrideProtected);
@@ -627,7 +631,7 @@ public final class ContextBuilder {
 
         // 5.2.6
         try {
-            result = (ActiveContext) ContextBuilder.create(loader, runtime)
+            result = (ActiveContext) ContextBuilder.create(loader, droppedNodePolicy, runtime)
                     .remoteContexts(remoteContexts)
                     .validateScopedContext(validateScopedContext)
                     .collectTerms(collectTerms)

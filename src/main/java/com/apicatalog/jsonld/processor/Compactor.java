@@ -121,7 +121,7 @@ public final class Compactor {
         final var localContext = Context.unwrap(contextValue);
 
         // 7.
-        final var builder = ContextBuilder.create(options.loader(), runtime)
+        final var builder = ContextBuilder.create(options.loader(), options.droppedNodes(), runtime)
                 .useInline(options.useInlineContexts())
                 .init(options.mode(), null, null)
                 .addContext(localContext, contextBase);

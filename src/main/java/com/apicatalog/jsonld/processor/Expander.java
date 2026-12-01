@@ -123,7 +123,7 @@ public final class Expander {
             baseUri = options.base();
         }
 
-        var builder = ContextBuilder.create(options.loader(), runtime)
+        var builder = ContextBuilder.create(options.loader(), options.droppedNodes(), runtime)
                 .useInline(options.useInlineContexts())
                 .init(options.mode(), baseUri, baseUrl);
 

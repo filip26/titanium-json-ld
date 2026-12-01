@@ -60,7 +60,7 @@ class PoliciesTest {
             Expander.expand(
                     Document.load(testCase.input, options),
                     options,
-                    Execution.of(options).addEventConsumer(termMapper));
+                    Execution.create(options).addEventConsumer(termMapper));
 
             if (testCase.expectErrorCode != null) {
                 JunitRunner.write(testCase, null, null, null);

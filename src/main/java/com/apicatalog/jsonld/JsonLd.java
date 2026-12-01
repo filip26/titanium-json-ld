@@ -123,7 +123,7 @@ public final class JsonLd {
      * @throws JsonLdException if expansion fails
      */
     public static Collection<?> expand(URI document, Options options) throws JsonLdException {
-        return Expander.expand(Document.load(document, options), options, Execution.of(options));
+        return Expander.expand(Document.load(document, options), options, Execution.create(options));
     }
 
     /**
@@ -138,7 +138,7 @@ public final class JsonLd {
         return Expander.expand(
                 document,
                 options,
-                Execution.of(options));
+                Execution.create(options));
     }
 
     /**
@@ -154,7 +154,7 @@ public final class JsonLd {
         return Expander.expand(
                 document,
                 options,
-                Execution.of(options));
+                Execution.create(options));
     }
 
     /**
@@ -170,7 +170,7 @@ public final class JsonLd {
         return Expander.expand(
                 document,
                 options,
-                Execution.of(options));
+                Execution.create(options));
     }
     /* --- COMPACT -- */
 
@@ -248,7 +248,7 @@ public final class JsonLd {
                 document,
                 context,
                 options,
-                Execution.of(options));
+                Execution.create(options));
     }
 
     /**
@@ -267,7 +267,7 @@ public final class JsonLd {
             Map<String, ?> context,
             Options options) throws JsonLdException {
 
-        final var runtime = Execution.of(options);
+        final var runtime = Execution.create(options);
 
         return Compactor.compact(
                 Compactor.expand(document, options, runtime),
@@ -293,7 +293,7 @@ public final class JsonLd {
             Collection<?> context,
             Options options) throws JsonLdException {
 
-        final var runtime = Execution.of(options);
+        final var runtime = Execution.create(options);
 
         return Compactor.compact(
                 Compactor.expand(document, options, runtime),
@@ -318,7 +318,7 @@ public final class JsonLd {
             Map<String, ?> context,
             Options options) throws JsonLdException {
 
-        final var runtime = Execution.of(options);
+        final var runtime = Execution.create(options);
 
         return Compactor.compact(
                 Compactor.expand(document, options, runtime),
@@ -343,7 +343,7 @@ public final class JsonLd {
             Collection<?> context,
             Options options) throws JsonLdException {
 
-        final var runtime = Execution.of(options);
+        final var runtime = Execution.create(options);
 
         return Compactor.compact(
                 Compactor.expand(document, options, runtime),
@@ -370,7 +370,7 @@ public final class JsonLd {
                 Document.load(document, options),
                 null,
                 options,
-                Execution.of(options));
+                Execution.create(options));
     }
 
     /**
@@ -392,7 +392,7 @@ public final class JsonLd {
                         ? Context.load(context, options.loader()).content()
                         : null,
                 options,
-                Execution.of(options));
+                Execution.create(options));
     }
 
     /**
@@ -414,7 +414,7 @@ public final class JsonLd {
                         ? Context.load(context, options.loader()).content()
                         : null,
                 options,
-                Execution.of(options));
+                Execution.create(options));
     }
 
     /**
@@ -435,7 +435,7 @@ public final class JsonLd {
                 Document.load(document, options),
                 context,
                 options,
-                Execution.of(options));
+                Execution.create(options));
     }
 
     /**
@@ -454,7 +454,7 @@ public final class JsonLd {
                 document,
                 null,
                 options,
-                Execution.of(options));
+                Execution.create(options));
     }
 
     /**
@@ -478,7 +478,7 @@ public final class JsonLd {
                         ? context.content()
                         : null,
                 options,
-                Execution.of(options));
+                Execution.create(options));
     }
 
     /**
@@ -518,7 +518,7 @@ public final class JsonLd {
                 document,
                 context,
                 options,
-                Execution.of(options));
+                Execution.create(options));
     }
 
     /**
@@ -540,7 +540,7 @@ public final class JsonLd {
                 document,
                 context,
                 options,
-                Execution.of(options));
+                Execution.create(options));
     }
 
     /**
@@ -579,7 +579,7 @@ public final class JsonLd {
                 document,
                 context,
                 options,
-                Execution.of(options));
+                Execution.create(options));
     }
 
     /**
@@ -601,7 +601,7 @@ public final class JsonLd {
                 document,
                 context,
                 options,
-                Execution.of(options));
+                Execution.create(options));
     }
     /* --- FRAME -- */
 
@@ -670,7 +670,7 @@ public final class JsonLd {
                 document,
                 frame,
                 options,
-                Execution.of(options));
+                Execution.create(options));
     }
 
     /**
@@ -687,7 +687,7 @@ public final class JsonLd {
             Map<String, ?> frame,
             Options options) throws JsonLdException {
 
-        final var runtime = Execution.of(options);
+        final var runtime = Execution.create(options);
 
         final var contextNode = Frame.unwrapContext(frame);
 
@@ -721,7 +721,7 @@ public final class JsonLd {
             Map<String, ?> frame,
             Options options) throws JsonLdException {
 
-        final var runtime = Execution.of(options);
+        final var runtime = Execution.create(options);
 
         final var contextNode = Frame.unwrapContext(frame);
 
@@ -773,7 +773,7 @@ public final class JsonLd {
                 document,
                 consumer,
                 options,
-                Execution.of(options));
+                Execution.create(options));
     }
 
     /**
@@ -795,7 +795,7 @@ public final class JsonLd {
                 document,
                 consumer,
                 options,
-                Execution.of(options));
+                Execution.create(options));
     }
 
     /**
@@ -816,7 +816,7 @@ public final class JsonLd {
                 document,
                 consumer,
                 options,
-                Execution.of(options));
+                Execution.create(options));
     }
 
     /* --- FROM RDF -- */

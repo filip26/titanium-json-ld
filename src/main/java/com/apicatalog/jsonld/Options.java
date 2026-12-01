@@ -187,8 +187,11 @@ public final class Options {
     // a policy on how proceed with undefined terms during expansion
     private ProcessingPolicy undefinedTerms;
 
-    // a policy on how proceed with dropped nodes during to RDF transformation
+    // a policy on how proceed with dropped nodes
     private ProcessingPolicy droppedNodes;
+
+    // a policy on how proceed with invalid RDF statements
+    private ProcessingPolicy invalidStatements;
 
     private Options() {
         // default values
@@ -221,8 +224,9 @@ public final class Options {
         this.useInlineContexts = DEFAULT_INLINE_CONTEXTS;
         this.uriValidation = DEFAULT_URI_VALIDATION;
         this.timeout = null;
-        this.undefinedTerms = ProcessingPolicy.Ignore;
-        this.droppedNodes = ProcessingPolicy.Ignore;
+        this.undefinedTerms = ProcessingPolicy.Warn;
+        this.droppedNodes = ProcessingPolicy.Warn;
+        this.invalidStatements = ProcessingPolicy.Warn;
     }
 
     private Options(Options options) {
@@ -257,6 +261,7 @@ public final class Options {
         this.timeout = options.timeout;
         this.undefinedTerms = options.undefinedTerms;
         this.droppedNodes = options.droppedNodes;
+        this.invalidStatements = options.invalidStatements;
     }
 
     /**
@@ -952,7 +957,7 @@ public final class Options {
      * expansion.
      *
      * <p>
-     * Defaults to {@link ProcessingPolicy#Ignore}.
+     * Defaults to {@link ProcessingPolicy#Warn}.
      * </p>
      *
      * @return the undefined-term processing policy, never {@code null}
@@ -966,14 +971,14 @@ public final class Options {
      * expansion.
      *
      * <p>
-     * Defaults to {@link ProcessingPolicy#Ignore}.
+     * Defaults to {@link ProcessingPolicy#Warn}.
      * </p>
      *
      * @param policy the processing policy to apply, not {@code null}
      * @return this {@link Options} instance, for method chaining
      */
     public Options undefinedTerms(ProcessingPolicy policy) {
-        this.undefinedTerms = policy;
+        this.undefinedTerms = Objects.requireNonNull(policy);
         return this;
     }
 
@@ -1007,7 +1012,7 @@ public final class Options {
      * during expansion.
      *
      * <p>
-     * Defaults to {@link ProcessingPolicy#Ignore}.
+     * Defaults to {@link ProcessingPolicy#Warn}.
      * </p>
      *
      * @return the dropped-node processing policy, never {@code null}
@@ -1022,7 +1027,7 @@ public final class Options {
      * during expansion.
      *
      * <p>
-     * Defaults to {@link ProcessingPolicy#Ignore}.
+     * Defaults to {@link ProcessingPolicy#Warn}.
      * </p>
      *
      * @param policy the processing policy to apply, not {@code null}
@@ -1030,7 +1035,7 @@ public final class Options {
      * @since 2.0.0
      */
     public Options droppedNodes(ProcessingPolicy policy) {
-        this.droppedNodes = policy;
+        this.droppedNodes = Objects.requireNonNull(policy);
         return this;
     }
 
@@ -1065,4 +1070,31 @@ public final class Options {
         this.rdfLiteralParser = (literal, datatype) -> QuadsToJsonLd.toJson(jsonParser, literal, datatype);
         return this;
     }
+
+    public Options processingPolicy(ProcessingPolicy policy) {
+        Objects.requireNonNull(policy);
+        this.droppedNodes = policy;
+        this.undefinedTerms = policy;
+        this.invalidStatements = policy;
+        return this;
+    }
+
+    /**
+     * Sets how invalid RDF statements and components are handled during toRDF
+     * transformation.
+     * 
+     * The default is {@link ProcessingPolicy#Warn}.
+     *
+     * @param policy the processing policy; must not be {@code null}
+     * @return this converter instance, for method chaining
+     */
+    public Options invalidStatements(ProcessingPolicy policy) {
+        this.invalidStatements = Objects.requireNonNull(policy);
+        return this;
+    }
+
+    public ProcessingPolicy invalidStatements() {
+        return invalidStatements;
+    }
+
 }
