@@ -57,9 +57,9 @@ public class MockServer implements AutoCloseable {
     ServerSocket server;
 
     Duration listen;
-    
+
     volatile boolean running = true;
-    
+
     volatile Thread thread;
 
     private record Stub(
@@ -118,21 +118,21 @@ public class MockServer implements AutoCloseable {
         if (listen != null) {
             try {
                 thread = Thread.currentThread();
-                
+
                 Thread.sleep(listen.toMillis());
             } catch (InterruptedException e) {
-              Thread.currentThread().interrupt();
+                Thread.currentThread().interrupt();
             }
             thread = null;
             listen = null;
         }
-        
+
         if (stub == null) {
             var notFoundResponse = """
-                    HTTP/1.1 404 Not Found\r
-                    \r
-                    no stub for %s
-                    """.formatted(path);
+                                   HTTP/1.1 404 Not Found\r
+                                   \r
+                                   no stub for %s
+                                   """.formatted(path);
             out.write(notFoundResponse.getBytes(StandardCharsets.UTF_8));
             out.flush();
             return;
@@ -145,7 +145,8 @@ public class MockServer implements AutoCloseable {
         do {
             var headerLine = in.readLine();
 
-            nextHeader = headerLine != null && !headerLine.isBlank() && !headerLine.equals("\n") && !headerLine.equals("\r");
+            nextHeader = headerLine != null && !headerLine.isBlank() && !headerLine.equals("\n")
+                    && !headerLine.equals("\r");
             if (nextHeader) {
                 var entry = headerLine.split(": ");
                 headers.put(entry[0].toLowerCase(), entry[1].strip());
@@ -157,10 +158,10 @@ public class MockServer implements AutoCloseable {
 
         if (stub.acceptHeader != null && !stub.acceptHeader.equals(accept)) {
             var notAcceptable = """
-                    HTTP/1.1 406 Not Acceptable\r
-                    \r
-                    not acceptable media type %s for %s
-                    """.formatted(accept, path);
+                                HTTP/1.1 406 Not Acceptable\r
+                                \r
+                                not acceptable media type %s for %s
+                                """.formatted(accept, path);
             out.write(notAcceptable.getBytes(StandardCharsets.UTF_8));
             out.flush();
             return;
@@ -171,10 +172,10 @@ public class MockServer implements AutoCloseable {
                 .collect(Collectors.joining("\r\n"));
 
         out.write("""
-                HTTP/1.1 %d OK\r
-                %s\r
-                \r
-                """.formatted(stub.statusCode(), headersString)
+                  HTTP/1.1 %d OK\r
+                  %s\r
+                  \r
+                  """.formatted(stub.statusCode(), headersString)
                 .getBytes(StandardCharsets.UTF_8));
 
         if (stub.responseBody != null) {
@@ -265,7 +266,8 @@ public class MockServer implements AutoCloseable {
 
             String linkUri = UriResolver.resolve(testCase.input, link.target().toString());
 
-            byte[] content = ZipResourceLoader.fetchBytes(URI.create(resourceBase + linkUri.substring(testCase.baseUri.length())));
+            byte[] content = ZipResourceLoader
+                    .fetchBytes(URI.create(resourceBase + linkUri.substring(testCase.baseUri.length())));
 
             if (content != null) {
                 when(
@@ -277,7 +279,8 @@ public class MockServer implements AutoCloseable {
             }
         }
 
-        byte[] content = ZipResourceLoader.fetchBytes(URI.create(resourceBase + inputPath.substring(testCase.baseUri.length())));
+        byte[] content = ZipResourceLoader
+                .fetchBytes(URI.create(resourceBase + inputPath.substring(testCase.baseUri.length())));
 
         if (content != null) {
 

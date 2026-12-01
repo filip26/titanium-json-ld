@@ -56,7 +56,7 @@ public final class FramingState {
         this.graphMap = state.graphMap;
         this.graphName = state.graphName;
         this.done = state.done;
-        this.parents =  state.parents;
+        this.parents = state.parents;
         this.reversePropertyIndex = state.reversePropertyIndex;
     }
 
@@ -125,7 +125,7 @@ public final class FramingState {
     }
 
     public boolean isParent(String subject) {
-        return parents.contains(graphName + "@@@" +  subject);
+        return parents.contains(graphName + "@@@" + subject);
     }
 
     public void addParent(String subject) {

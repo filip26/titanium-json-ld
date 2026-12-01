@@ -35,11 +35,10 @@ public final class TypeMapCollector implements EventConsumer {
     public TypeMapCollector(BiConsumer<String, Object> consumer) {
         this.consumer = consumer;
     }
-   
-    
+
     @Override
     public void term(EventType type, String key, Object value) throws JsonLdException {
-System.out.println("onEvent " + type + ", " + key + ", " + value);
+        System.out.println("onEvent " + type + ", " + key + ", " + value);
         switch (type) {
         case BEGIN_LIST:
             if (key != null) {
@@ -63,7 +62,7 @@ System.out.println("onEvent " + type + ", " + key + ", " + value);
 
         case TERM_KEY:
             return;
-            
+
         case TYPE_KEY:
             if (path.isEmpty()) {
                 if (Keywords.TYPE.equals(key)) {
@@ -94,7 +93,7 @@ System.out.println("onEvent " + type + ", " + key + ", " + value);
             return;
         }
     }
-    
+
     /** Escape a single reference token (RFC6901): ~ -> ~0 and / -> ~1 */
     protected static String escapeJsonPointerSegment(String s) {
         Objects.requireNonNull(s, "segment");
@@ -111,35 +110,26 @@ System.out.println("onEvent " + type + ", " + key + ", " + value);
         }
         return sb.toString();
     }
-    
+
     /**
-     *  
-    @Override
-    public void terms(EventType type, Collection<String> values) throws JsonLdException {
-        switch (type) {
-        case TYPE_KEY:
-            if (path.isEmpty()) {
-                consumer.accept("/", values);
-                return;
-            }
-
-            var pointer = new ArrayList<String>(path.size());
-            path.stream().map(Object::toString).forEach(pointer::add);
-            Collections.reverse(pointer);
-
-            consumer.accept("/" + String.join("/", pointer), values);
-
-//            if (path.peek() instanceof Integer order) {
-//                path.pop();
-//                path.push(order + 1);
-//            }
-
-            return;            
-            
-        default:
-            break;
-        }
-        
-    }
+     * 
+     * @Override public void terms(EventType type, Collection<String> values) throws
+     *           JsonLdException { switch (type) { case TYPE_KEY: if
+     *           (path.isEmpty()) { consumer.accept("/", values); return; }
+     * 
+     *           var pointer = new ArrayList<String>(path.size());
+     *           path.stream().map(Object::toString).forEach(pointer::add);
+     *           Collections.reverse(pointer);
+     * 
+     *           consumer.accept("/" + String.join("/", pointer), values);
+     * 
+     *           // if (path.peek() instanceof Integer order) { // path.pop(); //
+     *           path.push(order + 1); // }
+     * 
+     *           return;
+     * 
+     *           default: break; }
+     * 
+     *           }
      */
 }

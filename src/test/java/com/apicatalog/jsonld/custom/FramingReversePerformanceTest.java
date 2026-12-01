@@ -56,7 +56,8 @@ class FramingReversePerformanceTest {
                 new Object[] { 10_000, Duration.ofSeconds(2) });
     }
 
-    private long measureFramingPerformance(Map<String, ?> document, Map<String, ?> frame) throws JsonLdException, IOException {
+    private long measureFramingPerformance(Map<String, ?> document, Map<String, ?> frame)
+            throws JsonLdException, IOException {
 
         final long startTime = System.currentTimeMillis();
 

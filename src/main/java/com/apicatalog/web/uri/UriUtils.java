@@ -129,10 +129,10 @@ public final class UriUtils {
     }
 
     static String recompose(
-            final String scheme, 
-            final String authority, 
-            final String path, 
-            final String query, 
+            final String scheme,
+            final String authority,
+            final String path,
+            final String query,
             final String fragment) {
 
         final var builder = new StringBuilder();

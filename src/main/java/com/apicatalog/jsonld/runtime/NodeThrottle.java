@@ -56,7 +56,7 @@ public final class NodeThrottle implements EventConsumer {
                 // TODO add ErrorCode.MAX_DEPTH_LIMIT_EXCEEDED
                 throw new JsonLdException(ErrorCode.UNSPECIFIED);
             }
-            
+
         case TERM_KEY:
         case UNDEFINED_TERM:
             if (++counter >= maxNodes) {

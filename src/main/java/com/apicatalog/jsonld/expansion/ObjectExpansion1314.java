@@ -1173,9 +1173,9 @@ final class ObjectExpansion1314 {
                 if (isCollection) {
                     params.runtime().fireEvent(EventType.BEGIN_LIST, nestedKey);
                 }
-                
+
                 @SuppressWarnings("unchecked")
-                final var nestedObject = (Map<String, ?>)nestedMap;
+                final var nestedObject = (Map<String, ?>) nestedMap;
 
                 // 14.2.2
                 ObjectExpansion1314

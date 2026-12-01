@@ -45,12 +45,12 @@ class FramerTest {
 
     static Stream<TestCase> data() throws JsonLdException {
         return TestManifest
-                    .load(
-                            TestManifest.JSON_LD_FRAMING_BASE, 
-                            "frame-manifest.jsonld", 
-                            TestComponents.ZIP_LOADER)
-                    .stream()
-                    .filter(TestCase.IS_NOT_V1_0) // skip specVersion == 1.0
-                    ;
+                .load(
+                        TestManifest.JSON_LD_FRAMING_BASE,
+                        "frame-manifest.jsonld",
+                        TestComponents.ZIP_LOADER)
+                .stream()
+                .filter(TestCase.IS_NOT_V1_0) // skip specVersion == 1.0
+        ;
     }
 }

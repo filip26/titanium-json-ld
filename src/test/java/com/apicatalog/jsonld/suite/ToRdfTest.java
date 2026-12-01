@@ -35,10 +35,11 @@ import com.apicatalog.jsonld.test.TestManifest;
 class ToRdfTest {
 
     @ParameterizedTest(name = "{0}")
-    @MethodSource({"jsonLdApi"})
+    @MethodSource({ "jsonLdApi" })
     void testToRdf(final TestCase testCase) {
 
-        // Force a locale to something different than US to be aware of DecimalFormat errors
+        // Force a locale to something different than US to be aware of DecimalFormat
+        // errors
         Locale.setDefault(Locale.GERMAN);
 
         // blank nodes as predicates are not supported - wont'fix
@@ -51,12 +52,12 @@ class ToRdfTest {
 
     static Stream<TestCase> jsonLdApi() throws JsonLdException {
         return TestManifest
-                    .load(
-                            TestManifest.JSON_LD_API_BASE, 
-                            "toRdf-manifest.jsonld", 
-                            TestComponents.ZIP_LOADER)
-                    .stream()
-                    .filter(TestCase.IS_NOT_V1_0) // skip specVersion == 1.0
-                    ;
+                .load(
+                        TestManifest.JSON_LD_API_BASE,
+                        "toRdf-manifest.jsonld",
+                        TestComponents.ZIP_LOADER)
+                .stream()
+                .filter(TestCase.IS_NOT_V1_0) // skip specVersion == 1.0
+        ;
     }
 }

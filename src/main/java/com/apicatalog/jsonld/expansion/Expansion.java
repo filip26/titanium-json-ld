@@ -95,18 +95,18 @@ public final class Expansion {
         if (params.runtime().hasContextKeysCollector()
                 && propertyContext != null
                 && propertyContext.localContext() instanceof Map<?, ?> propertyContextMap) {
-            
+
             @SuppressWarnings("unchecked")
-            final var object = (Map<String, ?>)propertyContextMap;
-            
+            final var object = (Map<String, ?>) propertyContextMap;
+
             params.runtime().acceptContextKeys(object.keySet());
         }
 
         if (node instanceof Map<?, ?> map) {
-            
+
             @SuppressWarnings("unchecked")
-            final var object = (Map<String, ?>)map;
-            
+            final var object = (Map<String, ?>) map;
+
             return new ObjectExpansion(
                     propertyContext,
                     object,

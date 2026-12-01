@@ -27,7 +27,7 @@ import com.apicatalog.jsonld.runtime.Execution.EventType;
 public final class PolicyEnforcer implements EventConsumer {
 
     private static final Logger LOGGER = Logger.getLogger(PolicyEnforcer.class.getName());
-    
+
     private final ProcessingPolicy undefinedTerms;
     private final ProcessingPolicy droppedNodes;
 
@@ -45,11 +45,11 @@ public final class PolicyEnforcer implements EventConsumer {
         case DROPPED_NODE:
             enforceNodes(droppedNodes, key);
             return;
-            
+
         case UNDEFINED_TERM:
             enforceTerms(undefinedTerms, key);
             return;
-            
+
         default:
             return;
         }
@@ -60,7 +60,8 @@ public final class PolicyEnforcer implements EventConsumer {
         switch (policy) {
         case Fail:
             throw new JsonLdException(ErrorCode.UNDEFINED_TERM,
-                    "An undefined term has been found [" + key + "]. Change policy to Ignore or Warn or define the term in a context");
+                    "An undefined term has been found [" + key
+                            + "]. Change policy to Ignore or Warn or define the term in a context");
         case Warn:
             LOGGER.log(Level.WARNING, "An undefined term has been detected, term={0}", key);
 
