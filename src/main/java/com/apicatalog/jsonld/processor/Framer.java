@@ -42,10 +42,10 @@ import com.apicatalog.jsonld.runtime.Execution;
 import com.apicatalog.web.uri.BlankNode;
 
 /**
+ * Frames JSON-LD document using a supplied frame and optionally a context.
  *
  * @see <a href=
  *      "https://www.w3.org/TR/json-ld11-framing/#dom-jsonldprocessor-frame">JsonLdProcessor.frame()</a>
- *
  */
 public final class Framer {
 

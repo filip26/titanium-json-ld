@@ -31,17 +31,17 @@ import com.apicatalog.jsonld.lang.Keywords;
 import com.apicatalog.jsonld.runtime.Execution;
 
 /**
+ * Expands JSON-LD document.
  *
  * @see <a href=
  *      "https://www.w3.org/TR/json-ld11-api/#dom-jsonldprocessor-expand">JsonLdProcessor.expand()</a>
- *
  */
 public final class Expander {
 
     public static Collection<?> expand(
-            final Document document,
-            final Options options,
-            final Execution runtime) throws JsonLdException {
+            Document document,
+            Options options,
+            Execution runtime) throws JsonLdException {
         return Expander.expand(
                 document.content(),
                 Expander.context(
@@ -80,9 +80,9 @@ public final class Expander {
     }
 
     public static Collection<?> expandFrame(
-            final Document document,
-            final Options options,
-            final Execution runtime) throws JsonLdException {
+            Document document,
+            Options options,
+            Execution runtime) throws JsonLdException {
 
         return Expander.expandFrame(
                 document.content(),
@@ -97,11 +97,11 @@ public final class Expander {
     }
 
     public static Collection<?> expandFrame(
-            final Object node,
-            final Context context,
-            final URI baseUrl,
-            final Options options,
-            final Execution runtime) throws JsonLdException {
+            Object node,
+            Context context,
+            URI baseUrl,
+            Options options,
+            Execution runtime) throws JsonLdException {
         return expand(node, context, baseUrl, true, options, runtime);
     }
 
@@ -149,13 +149,13 @@ public final class Expander {
                 ? document
                 : options.base();
     }
-    
+
     static Collection<?> expand(
-            final Object node,
-            final Context context,
-            final URI baseUrl,
-            final Options options,
-            final Execution runtime) throws JsonLdException {
+            Object node,
+            Context context,
+            URI baseUrl,
+            Options options,
+            Execution runtime) throws JsonLdException {
         return expand(node, context, baseUrl, false, options, runtime);
     }
 
@@ -163,7 +163,7 @@ public final class Expander {
             final Object node,
             final Context context,
             final URI baseUrl,
-            boolean frameExpansion,
+            final boolean frameExpansion,
             final Options options,
             final Execution runtime) throws JsonLdException {
 

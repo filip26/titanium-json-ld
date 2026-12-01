@@ -493,6 +493,13 @@ public final class JsonLdAdapter {
                 || node instanceof Number;
     }
 
+    /**
+     * Determines whether the supplied node is {@code } null or an empty node or an
+     * empty collection.
+     *
+     * @param node the node to inspect
+     * @return {@code true} if the node is an empty structure or {@code null}
+     */
     public static boolean isEmptyOrNull(Object node) {
         return node == null || node instanceof Collection col && col.isEmpty()
                 || node instanceof Map map && map.isEmpty();
