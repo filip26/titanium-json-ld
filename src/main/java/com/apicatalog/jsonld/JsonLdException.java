@@ -465,7 +465,17 @@ public final class JsonLdException extends Exception {
         /**
          * An invalid RDF statement or quad was encountered.
          */
-        INVALID_STATEMENT("An invalid statement has been encountered")
+        INVALID_STATEMENT("An invalid statement has been encountered"),
+
+        /**
+         * The maximum allowed document tree depth was reached during expansion.
+         */
+        MAX_DEPTH_LIMIT_EXCEEDED("The maximum allowed document tree depth was reached during expansion"),
+
+        /**
+         * The maximum allowed number of nodes has been reached during processing.
+         */
+        MAX_NODES_LIMIT_EXCEEDED("The maximum allowed number of nodes has been reached"),
 
         ;
 

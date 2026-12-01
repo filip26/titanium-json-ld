@@ -123,7 +123,7 @@ public final class HttpLoader implements DocumentLoader {
      * @param parser  the default parser for decoding JSON documents
      * @param parsers the content-type to parser mapping table
      */
-    protected HttpLoader(Client client, Document.ContentReader parser, Map<MediaType, Document.ContentReader> parsers) {
+    private HttpLoader(Client client, Document.ContentReader parser, Map<MediaType, Document.ContentReader> parsers) {
         this.client = client;
         this.defaultParser = parser;
         this.parsers = parsers;
@@ -138,7 +138,7 @@ public final class HttpLoader implements DocumentLoader {
      *               content
      * @return a new configured {@link HttpLoader}
      */
-    public static HttpLoader create(final Document.ContentReader parser) {
+    public static HttpLoader create(Document.ContentReader parser) {
         return create(
                 HttpClient
                         .newBuilder()
@@ -156,7 +156,8 @@ public final class HttpLoader implements DocumentLoader {
      * @param parsers the content-type to parser mapping table
      * @return a new configured {@link HttpLoader}
      */
-    public static HttpLoader create(final Document.ContentReader parser,
+    public static HttpLoader create(
+            Document.ContentReader parser,
             Map<MediaType, Document.ContentReader> parsers) {
         return create(
                 HttpClient

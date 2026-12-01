@@ -41,9 +41,6 @@ public final class CacheLoader implements DocumentLoader {
     private final DocumentLoader loader;
     private final Cache<Key, Document> cache;
 
-    private static record Key(URI url, Options options) {
-    }
-
     private CacheLoader(DocumentLoader loader, Cache<Key, Document> cache) {
         this.loader = loader;
         this.cache = cache;
@@ -105,6 +102,9 @@ public final class CacheLoader implements DocumentLoader {
 
     public Cache<Key, Document> cache() {
         return cache;
+    }
+
+    private static record Key(URI url, Options options) {
     }
 
     /**

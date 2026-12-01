@@ -64,13 +64,8 @@ public final class Execution {
             final var consumers = new ArrayList<EventConsumer>();
 
             if (options.timeout() != null) {
-                consumers.add(TimeLimiter.of(options.timeout())::term);
+                consumers.add(TimeLimiter.create(options.timeout())::term);
             }
-//            if (options.droppedNodes() != null || options.undefinedTerms() != null) {
-//                consumers.add(new PolicyEnforcer(
-//                        options.undefinedTerms(),
-//                        options.droppedNodes())::term);
-//            }
             return new Execution(consumers, null);
         }
 

@@ -80,7 +80,7 @@ public final class Options {
 
     /**
      * Defines how the processor handles certain processing conditions, such as
-     * undefined terms.
+     * undefined terms, dropped free-floating nodes, invalid RDF statements.
      */
     public enum ProcessingPolicy {
         /** Ignore the condition. */
