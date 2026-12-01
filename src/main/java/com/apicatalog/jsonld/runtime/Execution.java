@@ -35,10 +35,6 @@ public final class Execution {
         END_MAP,
         BEGIN_LIST,
         END_LIST,
-
-        NEXT_ELEMENT, // TODO
-
-        TYPE_KEY,
         TERM_KEY,
     }
 

@@ -1,4 +1,0 @@
-{
-    "/": "http://example.org/vocab#vocab-prefixed",
-    "/embed": "https://w3c.github.io/json-ld-api/tests/typemap/document-relative"
-}

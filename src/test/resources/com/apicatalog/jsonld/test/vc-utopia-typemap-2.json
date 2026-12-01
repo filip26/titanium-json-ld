@@ -3,6 +3,5 @@
   "/proof" : "https://w3id.org/security#DataIntegrityProof",
   "/proof/cryptosuite" : "https://w3id.org/security#cryptosuiteString",
   "/proof/proofValue" : "https://w3id.org/security#multibase",
-  "/proof/proofPurpose" : "@vocab",
   "/" : [ "https://www.w3.org/2018/credentials#VerifiableCredential", "https://w3id.org/vc-barcodes#OpticalBarcodeCredential" ]
 }

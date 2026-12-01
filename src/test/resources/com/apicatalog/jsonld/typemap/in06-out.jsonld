@@ -1,9 +1,0 @@
-{
-  "/included/0" : "http://example.org/vocab#people",
-  "/included/1" : "http://example.org/vocab#comments",
-  "/included/1/relationships/author/data" : "http://example.org/vocab#people",
-  "/included/2" : "http://example.org/vocab#comments",
-  "/included/2/relationships/author/data" : "http://example.org/vocab#people",
-  "/data/0" : "http://example.org/vocab#articles",
-  "/data/0/relationships/author/data" : "http://example.org/vocab#people"
-}

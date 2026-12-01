@@ -72,7 +72,7 @@ public final class Expansion {
             return fromMap;
         }
     }
-    
+
     private static final Logger LOGGER = Logger.getLogger(Expansion.class.getName());
 
     public static Object expand(
@@ -309,7 +309,6 @@ public final class Expansion {
         // 5.3
         return result;
     }
-    
 
     static void enforceTermPolicy(ProcessingPolicy policy, String key) throws JsonLdException {
         switch (policy) {
@@ -337,5 +336,5 @@ public final class Expansion {
             return;
         }
     }
-    
+
 }

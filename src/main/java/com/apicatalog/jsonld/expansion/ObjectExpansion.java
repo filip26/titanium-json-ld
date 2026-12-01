@@ -215,7 +215,7 @@ public final class ObjectExpansion {
 
                 // 11.2
                 var typeValue = element.get(key);
-
+                // params.runtime().fireEvent(EventType.TYPE_KEY, Keywords.TYPE, typeValue);
                 final List<String> terms;
 
                 if (typeValue instanceof Collection<?> typeSet) {
@@ -341,9 +341,6 @@ public final class ObjectExpansion {
         final var type = result.get(Keywords.TYPE);
 
         if (type != null && !(type instanceof Collection)) {
-            params.runtime().fireEvent(EventType.TYPE_KEY, Keywords.TYPE, type);
-
-
             result.put(Keywords.TYPE, List.of(type));
         }
 

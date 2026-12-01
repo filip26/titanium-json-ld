@@ -112,13 +112,6 @@ final class ObjectExpansion1314 {
             // 13.5.
             final var keyTermDefinition = activeContext.findTerm(key);
 
-            final var typeMapping = keyTermDefinition.map(TermDefinition::typeMapping).orElse(null);
-
-            if (typeMapping != null) {
-                System.out.println("13.5. " + key + ", " + typeMapping);
-                params.runtime().fireEvent(EventType.TYPE_KEY, key, typeMapping);
-            }
-
             final var containerMapping = keyTermDefinition
                     .map(TermDefinition::containerMapping)
                     .orElse(List.of());
@@ -377,7 +370,7 @@ final class ObjectExpansion1314 {
                                     types.add(existingType);
                                 }
                             }
-                            params.runtime().fireEvent(EventType.TYPE_KEY, Keywords.TYPE, types);
+
                             indexMap.put(Keywords.TYPE, types);
                         }
                         // 13.8.3.7.6.
@@ -701,8 +694,7 @@ final class ObjectExpansion1314 {
                             "@type value is not valid [" + value + "].");
                 }
             }
-//            params.runtime().fireEvent(EventType.TYPE_KEY, Keywords.TYPE, expandedValue);
-//            System.out.println("TYPE 1> " + value + ", " + expandedValue);
+
             // 13.4.4.5
             if (result.containsKey(Keywords.TYPE)) {
 
@@ -723,7 +715,6 @@ final class ObjectExpansion1314 {
                     expandedValue = List.of(typeValue, expandedValue);
                 }
             }
-//            System.out.println("TYPE 2> " + value + ", " + expandedValue);
         }
 
         // 13.4.5
@@ -1082,13 +1073,6 @@ final class ObjectExpansion1314 {
                 || (Keywords.VALUE.equals(expandedProperty)
                         && Keywords.JSON.equals(inputType))) {
 
-            if (Keywords.TYPE.equals(expandedProperty)) {
-                System.out.println("13.4.16 " + key + ", " + expandedValue + ", " + key + ", " + expandedProperty + ", "
-                        + activeProperty);
-                System.out.println("13.4.16 " + nest);
-                params.runtime().fireEvent(EventType.TYPE_KEY, Keywords.TYPE, expandedValue);
-            }
-
             result.put(expandedProperty, expandedValue);
         }
     }
@@ -1138,7 +1122,7 @@ final class ObjectExpansion1314 {
         for (var nestedKey : keys(nest.keySet())) {
 
             final var nestedNode = element.get(nestedKey);
-            System.out.println(">>>> " + nestedKey + ", " + nestedNode);
+
             final boolean isCollection;
             final Collection<?> collection;
 
@@ -1175,7 +1159,7 @@ final class ObjectExpansion1314 {
 
                 @SuppressWarnings("unchecked")
                 final var nestedObject = (Map<String, ?>) nestedMap;
-                System.out.println("> " + nestedObject + ", " + nestedKey + ", " + isCollection + ", " + counter);
+
                 // 14.2.2
                 ObjectExpansion1314
                         .with(params)
