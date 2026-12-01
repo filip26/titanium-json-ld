@@ -62,7 +62,7 @@ class TermMapTest {
                     .fallback(options.loader())
                     .build());
 
-            var runtime = Execution.of(options).addEventConsumer(termMapper);
+            var runtime = Execution.create(options).addEventConsumer(termMapper);
 
             var expanded = Expander.expand(
                     Document.load(testCase.input, options),

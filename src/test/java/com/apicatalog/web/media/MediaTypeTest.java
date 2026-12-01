@@ -49,7 +49,7 @@ class MediaTypeTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"text", "text//xxx", "1/!", "   ", "&"})
+    @ValueSource(strings = { "text", "text//xxx", "1/!", "   ", "&" })
     void test2(String mediaType) {
         MediaType type = MediaType.from(mediaType);
         assertNull(type);
@@ -106,7 +106,7 @@ class MediaTypeTest {
 
     @Test
     void test10() {
-        MediaType type= MediaType.from("a/b !");
+        MediaType type = MediaType.from("a/b !");
         assertNotNull(type);
         assertEquals("a", type.type());
         assertEquals("b", type.subtype());
@@ -116,7 +116,7 @@ class MediaTypeTest {
 
     @Test
     void test11() {
-        MediaType type= MediaType.from("a/b;1= 2; 1=\"3\"");
+        MediaType type = MediaType.from("a/b;1= 2; 1=\"3\"");
         assertNotNull(type);
         assertEquals("a", type.type());
         assertEquals("b", type.subtype());
@@ -128,7 +128,7 @@ class MediaTypeTest {
 
     @Test
     void test12() {
-        MediaType type= MediaType.from("a/b;1=\"a\\\tb\"");
+        MediaType type = MediaType.from("a/b;1=\"a\\\tb\"");
         assertNotNull(type);
         assertEquals("a", type.type());
         assertEquals("b", type.subtype());
@@ -162,7 +162,7 @@ class MediaTypeTest {
     void testM03() {
         assertFalse(MediaType.JSON.match(MediaType.JSON_LD));
     }
-    
+
     @Test
     void testM05() {
         assertTrue(new MediaType("application", "*").match(MediaType.JSON_LD));

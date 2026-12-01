@@ -93,15 +93,16 @@ public final class FrameMatcher {
                     return true;
                 }
                 return false;
-            } 
-            
+            }
+
             // 2.2.
             if (Keywords.TYPE.equals(property)) {
 
                 if ((nodeValue != null && !((Collection<?>) nodeValue).isEmpty() && frame.isWildCard(property))
                         || ((nodeValue == null || ((Collection<?>) nodeValue).isEmpty()) && frame.isNone(property))
                         || frame.isDefaultObject(property)
-                        || (nodeValue != null && frame.asCollection(property).stream().anyMatch(((Collection<?>) nodeValue)::contains))) {
+                        || (nodeValue != null && frame.asCollection(property).stream()
+                                .anyMatch(((Collection<?>) nodeValue)::contains))) {
 
                     if (requireAll) {
                         count++;

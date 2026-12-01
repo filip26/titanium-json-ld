@@ -16,7 +16,6 @@
 package com.apicatalog.jsonld.context;
 
 import java.util.Collection;
-import java.util.Optional;
 
 /**
  * Selects a matching term from an {@link InverseContext} according to the
@@ -38,10 +37,9 @@ final class TermSelector {
      * @param containers      ordered collection of container keywords to check
      * @param typeLanguage    type mapping IRI, language tag, or keyword used for
      *                        selection
-     * @return an {@link Optional} containing the first matching term, or empty if
-     *         none matches
+     * @return the first matching term, or {@link code} if none matches
      */
-    public static String match(
+    static String match(
             final Context context,
             final Collection<String> preferredValues,
             final String variable,

@@ -22,6 +22,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.SequencedCollection;
 import java.util.Set;
 import java.util.function.Function;
 
@@ -105,7 +106,6 @@ public final class QuadsToJsonLd {
          * @param literal  the lexical representation of the RDF literal
          * @param datatype the datatype IRI identifying the literal's type
          * @return the parsed JSON-LD representation; might be {@code null}
-         * @throws Exception if parsing fails
          */
         Map<String, Object> parse(String literal, String datatype);
 
@@ -888,6 +888,7 @@ public final class QuadsToJsonLd {
         // 2.5.
         if (literalParser != null
                 && processingMode != Version.V1_0
+                && datatype != null
                 && literalParser.datatypes().contains(datatype)) {
 
             try {
@@ -983,7 +984,10 @@ public final class QuadsToJsonLd {
 
         var result = value;
 
-        if (result instanceof Collection array && array.size() == 1) {
+        if (result instanceof SequencedCollection array && array.size() == 1) {
+            result = array.getFirst();
+
+        } else if (result instanceof Collection array && array.size() == 1) {
             result = array.iterator().next();
         }
 

@@ -42,10 +42,10 @@ import com.apicatalog.jsonld.runtime.Execution;
 import com.apicatalog.web.uri.BlankNode;
 
 /**
+ * Frames JSON-LD document using a supplied frame and optionally a context.
  *
  * @see <a href=
  *      "https://www.w3.org/TR/json-ld11-framing/#dom-jsonldprocessor-frame">JsonLdProcessor.frame()</a>
- *
  */
 public final class Framer {
 
@@ -57,7 +57,7 @@ public final class Framer {
             Execution runtime) throws JsonLdException {
 
         // 10-11.
-        return ContextBuilder.create(options.loader(), runtime)
+        return ContextBuilder.create(options.loader(), options.droppedNodes(), runtime)
                 .useInline(options.useInlineContexts())
                 .init(options.mode(), baseUrl, baseUrl)
                 .addContext(localContext, localContextBase)
@@ -134,7 +134,7 @@ public final class Framer {
             Context context,
             Options options) throws JsonLdException {
 
-        final var runtime = Execution.of(options);
+        final var runtime = Execution.create(options);
 
         // 14.
         final var state = new FramingState();

@@ -67,8 +67,8 @@ public class LRUDocumentCacheTest {
 
         // Make sure valid arguments were passed.
         Request request = loader.requests.get(0);
-        Assertions.assertEquals("http://localhost/1",request.url.toString());
-        Assertions.assertSame(options,request.options);
+        Assertions.assertEquals("http://localhost/1", request.url.toString());
+        Assertions.assertSame(options, request.options);
     }
 
     @Test
@@ -117,7 +117,7 @@ public class LRUDocumentCacheTest {
     void testCachingEqualOptions() throws LoaderException {
         RecordRequestLoader loader = new RecordRequestLoader();
         CacheLoader cachedLoader = CacheLoader.create(loader, 2);
-        
+
         Options options = new Options(true, "profile", List.of("first", "second"));
         cachedLoader.loadDocument(URI.create("http://localhost/1"), options);
 

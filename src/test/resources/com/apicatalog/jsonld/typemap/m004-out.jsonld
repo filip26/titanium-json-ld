@@ -1,4 +1,0 @@
-{
-    "/typemap/_:bar": ["_:foo", "_:bar" ],
-    "/typemap/http:~1~1example.org~1foo": ["http://example.org/bar", "http://example.org/bar"]
-}

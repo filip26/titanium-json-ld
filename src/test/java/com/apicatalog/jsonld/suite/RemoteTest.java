@@ -62,7 +62,7 @@ class RemoteTest {
     @MethodSource("data")
     void testRemote(final TestCase testCase) {
 
-        // skip HTML extraction - won't fix 
+        // skip HTML extraction - won't fix
         assumeFalse("#t0013".equals(testCase.id));
 
         try {

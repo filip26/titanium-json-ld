@@ -176,56 +176,23 @@ public interface Context {
         }
 
         if (document == null) {
-            throw new JsonLdException(ErrorCode.INVALID_REMOTE_CONTEXT, "Imported context is null.");
+            throw new JsonLdException(ErrorCode.INVALID_REMOTE_CONTEXT, "Imported context is null, uri=" + uri);
         }
 
         // 5.2.5.2.
-        if (document.content() == null || !(document.content() instanceof Map)) {
+        if (document.content() instanceof Map map) {
+
+            if (!map.containsKey(Keywords.CONTEXT)) {
+                // 5.2.5.3.
+                throw new JsonLdException(ErrorCode.INVALID_REMOTE_CONTEXT,
+                        "Imported context does not contain @context and is not valid JSON-LD context, uri=" + uri);
+            }
+
+        } else {
             throw new JsonLdException(ErrorCode.INVALID_REMOTE_CONTEXT,
-                    "Imported context is not valid JSON-LD context: " + document.content() + ".");
+                    "Imported context is not valid JSON-LD , uri=" + uri + ", context=" + document.content());
         }
 
         return document;
     }
-
-//  
-//  // 5.2.5.3.
-//  final var contextNode = imported.property(Keywords.CONTEXT);
-//
-//  if(contextNode==null)
-//  {
-//      throw new JsonLdError(JsonLdErrorCode.INVALID_REMOTE_CONTEXT, "Imported context does not contain @context key and is not valid JSON-LD context.");
-//  }
-//
-////      var newContext = new NativeMaterializer3().node(contextNode, imported.adapter());
-////
-////      // remove @base from a remote context
-////      if (newContext instanceof Map map && map.containsKey(Keywords.BASE)) {
-////          @SuppressWarnings("unchecked")
-////          var hashMap = new HashMap<>(map);
-////          hashMap.remove(Keywords.BASE);
-////          newContext = hashMap;
-////      }
-//
-////5.2.6
-//  try
-//  {
-//      ctx = ctx
-//              .newContext(loader)
-////                  .remoteContexts(new ArrayList<>(remoteContexts))
-////                  .validateScopedContext(validateScopedContext)
-//              .build(contextNode, imported.adapter(), document.getDocumentUrl());
-////          .build(newContext, NativeAdapter.instance(), document.getDocumentUrl());                
-////
-////
-//      return this;
-//
-//  }catch(
-//  JsonLdError e)
-//  {
-//      throw new JsonLdError(JsonLdErrorCode.LOADING_REMOTE_CONTEXT_FAILED, e);
-//  }
-    // FIXME
-//      return null;
-//}
 }

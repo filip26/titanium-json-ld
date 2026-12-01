@@ -135,7 +135,8 @@ public final class NodeMap {
 
                         final List<Object> mergedValues;
 
-                        if (result.get(Keywords.MERGED, subject.getKey(), property.getKey()) instanceof Collection<?> values) {
+                        if (result.get(Keywords.MERGED, subject.getKey(),
+                                property.getKey()) instanceof Collection<?> values) {
 
                             if (values instanceof ArrayList list) {
 

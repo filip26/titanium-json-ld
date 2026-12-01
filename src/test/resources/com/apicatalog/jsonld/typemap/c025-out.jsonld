@@ -1,4 +1,0 @@
-{
-  "/nested" : "ex:Inner",
-  "/" : "ex:Outer"
-}

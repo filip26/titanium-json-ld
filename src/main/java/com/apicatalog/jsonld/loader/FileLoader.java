@@ -41,7 +41,7 @@ import com.apicatalog.web.media.MediaType;
  */
 public final class FileLoader implements DocumentLoader {
 
-    private static final Map<String, MediaType> FILE_EXTENSIONS = Map.of(
+    public static final Map<String, MediaType> DEFAULT_FILE_EXTENSIONS = Map.of(
             ".jsonld", MediaType.JSON_LD,
             ".json", MediaType.JSON,
             ".html", MediaType.HTML,
@@ -54,9 +54,11 @@ public final class FileLoader implements DocumentLoader {
             ".yamlld", MediaType.YAML_LD);
 
     private final Document.ContentReader contentParser;
+    private final Map<String, MediaType> contentTypes;
 
-    private FileLoader(Document.ContentReader contentParser) {
+    private FileLoader(Document.ContentReader contentParser, Map<String, MediaType> contentTypes) {
         this.contentParser = contentParser;
+        this.contentTypes = contentTypes;
     }
 
     /**
@@ -66,7 +68,18 @@ public final class FileLoader implements DocumentLoader {
      * @param parser parser used to decode the file content
      */
     public static FileLoader create(Document.ContentReader parser) {
-        return new FileLoader(Objects.requireNonNull(parser));
+        return create(parser, DEFAULT_FILE_EXTENSIONS);
+    }
+
+    /**
+     * Creates a loader that parses local files using the given
+     * {@link Document.ContentReader}.
+     *
+     * @param parser       parser used to decode the file content
+     * @param contentTypes
+     */
+    public static FileLoader create(Document.ContentReader parser, Map<String, MediaType> contentTypes) {
+        return new FileLoader(Objects.requireNonNull(parser), contentTypes);
     }
 
     /**
@@ -101,7 +114,7 @@ public final class FileLoader implements DocumentLoader {
                     "File [" + uri + "] is not accessible to read.");
         }
 
-        final var contentType = fromFileExtension(file.getName());
+        final var contentType = fromFileExtension(file.getName(), contentTypes);
 
         try (final var reader = new FileReader(file)) {
 
@@ -117,17 +130,16 @@ public final class FileLoader implements DocumentLoader {
         }
     }
 
-    static MediaType fromFileExtension(String name) {
-        if (name == null || name.isBlank()) {
+    public static MediaType fromFileExtension(String filename, Map<String, MediaType> contentTypes) {
+        if (filename == null || filename.isBlank()) {
             return null;
         }
 
-        final String lower = name.toLowerCase();
-        // TODO use map lookup
-        return FILE_EXTENSIONS.entrySet().stream()
-                .filter(e -> lower.endsWith(e.getKey()))
-                .map(Map.Entry::getValue)
-                .findFirst()
-                .orElse(null);
+        int lastDotIndex = filename.lastIndexOf('.');
+        if (lastDotIndex != -1) {
+            return contentTypes.get(filename.substring(lastDotIndex).toLowerCase());
+        }
+
+        return null;
     }
 }

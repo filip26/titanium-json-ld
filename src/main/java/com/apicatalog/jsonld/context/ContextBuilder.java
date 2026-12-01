@@ -30,6 +30,7 @@ import com.apicatalog.jsonld.Document;
 import com.apicatalog.jsonld.JsonLd.Version;
 import com.apicatalog.jsonld.JsonLdException;
 import com.apicatalog.jsonld.JsonLdException.ErrorCode;
+import com.apicatalog.jsonld.Options.ProcessingPolicy;
 import com.apicatalog.jsonld.context.Context.Direction;
 import com.apicatalog.jsonld.expansion.UriExpansion;
 import com.apicatalog.jsonld.lang.JsonLdAdapter;
@@ -57,6 +58,7 @@ public final class ContextBuilder {
 
     // mandatory
     private final DocumentLoader loader;
+    private final ProcessingPolicy droppedNodePolicy;
     private final Execution runtime;
 
     // optional
@@ -77,8 +79,9 @@ public final class ContextBuilder {
     // runtime
     private ActiveContext result;
 
-    private ContextBuilder(final DocumentLoader loader, final Execution runtime) {
+    private ContextBuilder(DocumentLoader loader, ProcessingPolicy droppedNodePolicy, Execution runtime) {
         this.loader = loader;
+        this.droppedNodePolicy = droppedNodePolicy;
         this.runtime = runtime;
 
         // default optional values
@@ -94,8 +97,8 @@ public final class ContextBuilder {
         this.result = null;
     }
 
-    public static ContextBuilder create(DocumentLoader loader, Execution runtime) {
-        return new ContextBuilder(loader, runtime);
+    public static ContextBuilder create(DocumentLoader loader, ProcessingPolicy droppedNodePolicy, Execution runtime) {
+        return new ContextBuilder(loader, droppedNodePolicy, runtime);
     }
 
     public ContextBuilder init(Version version, URI baseUri, URI baseUrl) throws JsonLdException {
@@ -108,7 +111,8 @@ public final class ContextBuilder {
 
     public ContextBuilder addContext(Object contextValue, URI baseUrl) throws JsonLdException {
         if (result == null) {
-            throw new IllegalStateException("init method must be called prior this method ..."); // TODO
+            throw new IllegalStateException(
+                    "init() must be called before addContext(Object, URI) to initialize the active context.");
         }
         build(result, contextValue, baseUrl);
         return this;
@@ -116,7 +120,7 @@ public final class ContextBuilder {
 
     public Context build() {
         if (result == null) {
-            throw new IllegalStateException("init method must be called prior this method ..."); // TODO
+            throw new IllegalStateException("init() must be called before build() to initialize the active context.");
         }
         return result;
     }
@@ -203,7 +207,7 @@ public final class ContextBuilder {
             // Extension: CBOR-LD context keys collector
             if (collectTerms != null) {
                 @SuppressWarnings("unchecked")
-                final var object = (Map<String, ?>)itemContextMap;
+                final var object = (Map<String, ?>) itemContextMap;
 
                 collectTerms.accept(object.keySet());
             }
@@ -391,7 +395,7 @@ public final class ContextBuilder {
                             || BlankNode.hasPrefix(valueString)
                             || UriUtils.isURI(valueString)) {
 
-                        final var vocabularyMapping = UriExpansion.with(result, loader, runtime)
+                        final var vocabularyMapping = UriExpansion.with(result, loader, droppedNodePolicy, runtime)
                                 .vocab(true)
                                 .documentRelative(true)
                                 .expand(valueString);
@@ -494,6 +498,7 @@ public final class ContextBuilder {
                             contextDefinition,
                             new HashMap<>(),
                             loader,
+                            droppedNodePolicy,
                             runtime)
                     .baseUrl(baseUrl)
                     .overrideProtectedFlag(overrideProtected);
@@ -553,6 +558,14 @@ public final class ContextBuilder {
         return this;
     }
 
+    public URI baseUri() {
+        return result.baseUri;
+    }
+
+    public void baseUri(URI uri) {
+        this.result.baseUri = uri;
+    }
+
     private void fetch(final String uri, final URI baseUrl) throws JsonLdException {
 
         URI contextUri;
@@ -590,20 +603,6 @@ public final class ContextBuilder {
 
         remoteContexts.add(contextKey);
 
-        // FIXME
-//        if (activeContext.runtime().getContextCache() != null
-//                && activeContext.runtime().getContextCache().containsKey(contextKey) && !validateScopedContext) {
-//
-//            var cachedContext = activeContext.runtime().getContextCache().get(contextKey);
-//            result = result
-//                    .newContext()
-//                    .remoteContexts(new ArrayList<>(remoteContexts))
-//                    .validateScopedContext(validateScopedContext)
-//                    // FIXME adapter
-//                    .build(cachedContext, JakartaAdapter.instance(), contextUri);
-//            return;
-//        }
-
         // 5.2.5.
         if (loader == null) {
             throw new JsonLdException(
@@ -613,13 +612,6 @@ public final class ContextBuilder {
 
         Document remoteDocument = null;
 
-        // FIXME
-//        if (activeContext.runtime().getDocumentCache() != null
-//                && activeContext.runtime().getDocumentCache().containsKey(contextKey)) {
-//
-//            remoteImport = activeContext.runtime().getDocumentCache().get(contextKey);
-//        }
-
         if (remoteDocument == null) {
             remoteDocument = Context.load(contextUri, loader);
         }
@@ -627,52 +619,26 @@ public final class ContextBuilder {
         @SuppressWarnings("rawtypes")
         final var importedContextMap = (Map) remoteDocument.content();
 
-//        if (importedContent == null) {
-//            throw new JsonLdException(ErrorCode.INVALID_REMOTE_CONTEXT,
-//                    "Remote context cannot be retrieved, uri=" + contextUri);
-//        }
-//
-//        // 5.2.5.2.
-//        if (!(importedContent instanceof Map<?, ?> importedContextMap)) {
-//            throw new JsonLdException(ErrorCode.INVALID_REMOTE_CONTEXT,
-//                    "An invalid remote context, uri=" + contextUri + ", context=" + importedContent);
-//        }
-
         // 5.2.5.3.
-        final var importedContext = importedContextMap.get(Keywords.CONTEXT);
-
-        if (importedContext == null) {
-            throw new JsonLdException(ErrorCode.INVALID_REMOTE_CONTEXT,
-                    "The remote context does not contain @context key, uri=" + contextUri);
-        }
-
-        var newContext = importedContext;
+        var importedContext = importedContextMap.get(Keywords.CONTEXT);
 
         // remove @base from a remote context
-        if (newContext instanceof Map<?, ?> newContextMap && newContextMap.containsKey(Keywords.BASE)) {
+        if (importedContext instanceof Map<?, ?> newContextMap && newContextMap.containsKey(Keywords.BASE)) {
             var hashMap = new LinkedHashMap<>(newContextMap);
             hashMap.remove(Keywords.BASE);
-            newContext = hashMap;
+            importedContext = hashMap;
         }
 
         // 5.2.6
         try {
-            result = (ActiveContext) ContextBuilder.create(loader, runtime)
+            result = (ActiveContext) ContextBuilder.create(loader, droppedNodePolicy, runtime)
                     .remoteContexts(remoteContexts)
                     .validateScopedContext(validateScopedContext)
                     .collectTerms(collectTerms)
-                    .build(result, newContext, remoteDocument.url());
+                    .build(result, importedContext, remoteDocument.url());
 
         } catch (JsonLdException e) {
             throw new JsonLdException(ErrorCode.LOADING_REMOTE_CONTEXT_FAILED, e);
         }
-    }
-
-    public URI baseUri() {
-        return result.baseUri;
-    }
-
-    public void baseUri(URI uri) {
-        this.result.baseUri = uri;
     }
 }

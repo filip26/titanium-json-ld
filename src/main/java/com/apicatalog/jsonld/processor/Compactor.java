@@ -31,10 +31,10 @@ import com.apicatalog.jsonld.lang.Keywords;
 import com.apicatalog.jsonld.runtime.Execution;
 
 /**
+ * Compacts JSON-LD document using a supplied context.
  *
  * @see <a href=
  *      "https://www.w3.org/TR/json-ld11-api/#dom-jsonldprocessor-compact">JsonLdProcessor.compact()</a>
- *
  */
 public final class Compactor {
 
@@ -42,9 +42,9 @@ public final class Compactor {
     }
 
     public static Collection<?> expand(
-            final Map<String, ?> input,
-            final Options options,
-            final Execution runtime) throws JsonLdException {
+            Map<String, ?> input,
+            Options options,
+            Execution runtime) throws JsonLdException {
 
         final var expansionOptions = Options.copyOf(options)
                 .ordered(false)
@@ -63,9 +63,9 @@ public final class Compactor {
     }
 
     public static Collection<?> expand(
-            final Collection<?> input,
-            final Options options,
-            final Execution runtime) throws JsonLdException {
+            Collection<?> input,
+            Options options,
+            Execution runtime) throws JsonLdException {
 
         final var expansionOptions = Options.copyOf(options)
                 .ordered(false)
@@ -84,10 +84,10 @@ public final class Compactor {
     }
 
     public static Map<String, ?> compact(
-            final Document input,
-            final Document context,
-            final Options options,
-            final Execution runtime) throws JsonLdException {
+            Document input,
+            Document context,
+            Options options,
+            Execution runtime) throws JsonLdException {
 
         final var expandedInput = Expander.expand(
                 input,
@@ -105,11 +105,11 @@ public final class Compactor {
     }
 
     public static Map<String, ?> compact(
-            final Object expanded,
-            final URI baseUrl,
-            final Object contextValue,
-            final Options options,
-            final Execution runtime) throws JsonLdException {
+            Object expanded,
+            URI baseUrl,
+            Object contextValue,
+            Options options,
+            Execution runtime) throws JsonLdException {
 
         URI contextBase = baseUrl;
 
@@ -121,7 +121,7 @@ public final class Compactor {
         final var localContext = Context.unwrap(contextValue);
 
         // 7.
-        final var builder = ContextBuilder.create(options.loader(), runtime)
+        final var builder = ContextBuilder.create(options.loader(), options.droppedNodes(), runtime)
                 .useInline(options.useInlineContexts())
                 .init(options.mode(), null, null)
                 .addContext(localContext, contextBase);

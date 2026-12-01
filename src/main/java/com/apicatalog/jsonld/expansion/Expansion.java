@@ -20,9 +20,13 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 import com.apicatalog.jsonld.JsonLdException;
+import com.apicatalog.jsonld.JsonLdException.ErrorCode;
 import com.apicatalog.jsonld.Options;
+import com.apicatalog.jsonld.Options.ProcessingPolicy;
 import com.apicatalog.jsonld.context.Context;
 import com.apicatalog.jsonld.context.ContextBuilder;
 import com.apicatalog.jsonld.context.TermDefinition;
@@ -69,6 +73,8 @@ public final class Expansion {
         }
     }
 
+    private static final Logger LOGGER = Logger.getLogger(Expansion.class.getName());
+
     public static Object expand(
             final Context activeContext,
             final Object node,
@@ -95,18 +101,18 @@ public final class Expansion {
         if (params.runtime().hasContextKeysCollector()
                 && propertyContext != null
                 && propertyContext.localContext() instanceof Map<?, ?> propertyContextMap) {
-            
+
             @SuppressWarnings("unchecked")
-            final var object = (Map<String, ?>)propertyContextMap;
-            
+            final var object = (Map<String, ?>) propertyContextMap;
+
             params.runtime().acceptContextKeys(object.keySet());
         }
 
         if (node instanceof Map<?, ?> map) {
-            
+
             @SuppressWarnings("unchecked")
-            final var object = (Map<String, ?>)map;
-            
+            final var object = (Map<String, ?>) map;
+
             return new ObjectExpansion(
                     propertyContext,
                     object,
@@ -176,7 +182,7 @@ public final class Expansion {
          * returning null.
          */
         if (property == null || Keywords.GRAPH.equals(property)) {
-            params.runtime().fireEvent(EventType.DROPPED_NODE, property);
+            enforceNodePolicy(params.options().droppedNodes(), property);
             return null;
         }
 
@@ -188,7 +194,7 @@ public final class Expansion {
          */
         if (propertyContext != null && propertyContext.hasLocalContext()) {
             return ValueExpansion.expand(
-                    ContextBuilder.create(params.options().loader(), params.runtime())
+                    ContextBuilder.create(params.options().loader(), params.options().droppedNodes(), params.runtime())
                             .build(context, propertyContext.localContext(), context.findTerm(property)
                                     .map(TermDefinition::baseUrl)
                                     .orElse(null)),
@@ -303,4 +309,32 @@ public final class Expansion {
         // 5.3
         return result;
     }
+
+    static void enforceTermPolicy(ProcessingPolicy policy, String key) throws JsonLdException {
+        switch (policy) {
+        case Fail:
+            throw new JsonLdException(ErrorCode.UNDEFINED_TERM,
+                    "An undefined term has been found [" + key
+                            + "]. Change policy to Ignore or Warn or define the term in a context");
+        case Warn:
+            LOGGER.log(Level.WARNING, "An undefined term has been detected, term={0}", key);
+
+        case Ignore:
+            return;
+        }
+    }
+
+    static void enforceNodePolicy(ProcessingPolicy policy, String key) throws JsonLdException {
+        switch (policy) {
+        case Fail:
+            throw new JsonLdException(ErrorCode.DROPPED_NODE,
+                    "A dropped node has been detected [" + key + "]. Change policy to Ignore or Warn");
+        case Warn:
+            LOGGER.log(Level.WARNING, "A dropped node has been detected, key={0}", key);
+
+        case Ignore:
+            return;
+        }
+    }
+
 }

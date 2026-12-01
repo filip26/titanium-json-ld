@@ -91,7 +91,7 @@ class ExecutionTest {
 
         final var keys = new ArrayList<Collection<String>>();
 
-        var runtime = Execution.of(options).contextKeysCollector(keys::add);
+        var runtime = Execution.create(options).contextKeysCollector(keys::add);
 
         var expanded = Expander.expand(document, options, runtime);
 

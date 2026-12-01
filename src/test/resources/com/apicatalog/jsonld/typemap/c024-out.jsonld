@@ -1,6 +1,0 @@
-{
-  "/" : "ex:Outer",
-  "/nested" : "ex:Inner",
-  "/nested/bar" : "@id",
-  "/nested/foo" : "ex:Number"
-}

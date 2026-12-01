@@ -81,7 +81,7 @@ public final class ValueExpansion {
 
             if (idValue != null) {
 
-                final var id = UriExpansion.with(context, params.options().loader(), params.runtime())
+                final var id = UriExpansion.with(context, params.options(), params.runtime())
                         .documentRelative(true)
                         .vocab(false)
                         .expand(idValue);
@@ -92,7 +92,7 @@ public final class ValueExpansion {
 
         case Keywords.VOCAB:
             if (value instanceof String vocabValue) {
-                final var id = UriExpansion.with(context, params.options().loader(), params.runtime())
+                final var id = UriExpansion.with(context, params.options(), params.runtime())
                         .documentRelative(true)
                         .vocab(true)
                         .expand(vocabValue);

@@ -136,7 +136,7 @@ public record MediaType(
      * @throws NullPointerException if {@code value} is {@code null}
      * @see MediaTypeParser
      */
-    public static final MediaType from(String value) {
+    public static MediaType from(String value) {
         if (Objects.requireNonNull(value).isBlank()) {
             return null;
         }

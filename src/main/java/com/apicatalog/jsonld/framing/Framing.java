@@ -180,7 +180,8 @@ public final class Framing {
                             graphState,
                             new ArrayList<>(
                                     state.getGraphMap().find(id)
-                                            .or(() -> state.getGraphMap().find(state.getGraphName())) // <— fallback to current graph
+                                            .or(() -> state.getGraphMap().find(state.getGraphName())) // <— fallback to
+                                                                                                      // current graph
                                             .map(Map::keySet)
                                             .orElse(Set.of())),
                             subframe,
@@ -375,7 +376,8 @@ public final class Framing {
 
                         final Frame subframe = Frame.create(map.get(reverseEntry.getValue()));
 
-                        final Set<String> subjectProperties = state.getReversePropertySubjects(state.getGraphName(), (String) reverseEntry.getKey(), id);
+                        final Set<String> subjectProperties = state.getReversePropertySubjects(state.getGraphName(),
+                                (String) reverseEntry.getKey(), id);
 
                         if (!subjectProperties.isEmpty()) {
 

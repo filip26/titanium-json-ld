@@ -1,13 +1,9 @@
 {
   "/credentialStatus" : "https://w3id.org/vc-barcodes#TerseBitstringStatusListEntry",
-  "/credentialStatus/terseStatusListBaseUrl" : "@id",
   "/credentialSubject" : "https://w3id.org/vc-barcodes#AamvaDriversLicenseScannableInformation",
   "/credentialSubject/protectedComponentIndex" : "https://w3id.org/security#multibase",
-  "/issuer" : "@id",
   "/proof" : "https://w3id.org/security#DataIntegrityProof",
   "/proof/cryptosuite" : "https://w3id.org/security#cryptosuiteString",
-  "/proof/proofPurpose" : "@vocab",
   "/proof/proofValue" : "https://w3id.org/security#multibase",
-  "/proof/verificationMethod" : "@id",
   "/" : [ "https://www.w3.org/2018/credentials#VerifiableCredential", "https://w3id.org/vc-barcodes#OpticalBarcodeCredential" ]
 }

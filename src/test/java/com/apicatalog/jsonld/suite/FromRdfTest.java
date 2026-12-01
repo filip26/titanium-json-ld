@@ -15,7 +15,6 @@
  */
 package com.apicatalog.jsonld.suite;
 
-
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.stream.Stream;
@@ -34,19 +33,19 @@ import com.apicatalog.jsonld.test.TestManifest;
 class FromRdfTest {
 
     @ParameterizedTest(name = "{0}")
-    @MethodSource({"jsonLdApi"})
+    @MethodSource({ "jsonLdApi" })
     void testFromRdf(final TestCase testCase) {
         assertTrue(new JunitRunner(testCase).execute());
     }
 
     static Stream<TestCase> jsonLdApi() throws JsonLdException {
         return TestManifest
-                    .load(
-                            TestManifest.JSON_LD_API_BASE, 
-                            "fromRdf-manifest.jsonld", 
-                            TestComponents.ZIP_LOADER)
-                    .stream()
-                    .filter(TestCase.IS_NOT_V1_0) // skip specVersion == 1.0
-                    ;
+                .load(
+                        TestManifest.JSON_LD_API_BASE,
+                        "fromRdf-manifest.jsonld",
+                        TestComponents.ZIP_LOADER)
+                .stream()
+                .filter(TestCase.IS_NOT_V1_0) // skip specVersion == 1.0
+        ;
     }
 }

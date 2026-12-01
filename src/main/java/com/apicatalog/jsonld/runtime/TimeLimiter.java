@@ -33,7 +33,7 @@ public final class TimeLimiter implements EventConsumer {
         this.start = start;
     }
 
-    public static TimeLimiter of(Duration ttl) {
+    public static TimeLimiter create(Duration ttl) {
         return new TimeLimiter(ttl, System.currentTimeMillis());
     }
 
