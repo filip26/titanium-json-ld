@@ -17,6 +17,8 @@ package com.apicatalog.jsonld.flattening;
 
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -45,14 +47,27 @@ public final class NodeMapBuilder {
     private Map<String, String> referencedNode;
     private Map<String, Collection<?>> list;
 
+    // Property values are scanned for duplicates up to this size, then
+    // indexed
+    private static final int INDEX_THRESHOLD = 16;
+
+    // Index of node property values larger than INDEX_THRESHOLD, keyed by
+    // the values collection instance, so adding N values to one property is not O(N^2)
+    private final Map<Collection<?>, Set<Object>> indexes;
+
     public NodeMapBuilder(final Object element, final NodeMap nodeMap) {
         this(element, nodeMap, Keywords.DEFAULT);
     }
 
     public NodeMapBuilder(final Object element, final NodeMap nodeMap, final String activeGraph) {
+        this(element, nodeMap, activeGraph, new IdentityHashMap<>());
+    }
+
+    private NodeMapBuilder(final Object element, final NodeMap nodeMap, final String activeGraph, final Map<Collection<?>, Set<Object>> indexes) {
         this.element = element;
         this.nodeMap = nodeMap;
         this.activeGraph = activeGraph;
+        this.indexes = indexes;
 
         // default values
         this.activeSubject = null;
@@ -93,7 +108,7 @@ public final class NodeMapBuilder {
                     throw new IllegalStateException();
                 }
 
-                new NodeMapBuilder(item, nodeMap, activeGraph)
+                new NodeMapBuilder(item, nodeMap, activeGraph, indexes)
                         .activeProperty(activeProperty)
                         .activeSubject(activeSubject)
                         .list(list)
@@ -149,34 +164,7 @@ public final class NodeMapBuilder {
                 final var propertyValue = nodeMap.get(activeGraph, activeSubject, activeProperty);
 
                 if (propertyValue != null) {
-
-                    if (propertyValue instanceof Collection<?> values) {
-
-                        if (values.stream().noneMatch(element::equals)) {
-
-                            if (propertyValue instanceof ArrayList array) {
-                                @SuppressWarnings("unchecked")
-                                var list = (List<Object>) array;
-                                list.add(element);
-
-                            } else {
-                                var list = new ArrayList<Object>(values);
-                                list.add(element);
-                                nodeMap.set(
-                                        activeGraph,
-                                        activeSubject,
-                                        activeProperty,
-                                        list);
-                            }
-                        }
-
-                    } else {
-                        nodeMap.set(
-                                activeGraph,
-                                activeSubject,
-                                activeProperty,
-                                List.of(propertyValue, element));
-                    }
+                    addIfAbsent(activeSubject, propertyValue, element);
 
                 } else {
                     // 4.1.2.
@@ -199,7 +187,7 @@ public final class NodeMapBuilder {
             final var result = new LinkedHashMap<String, Collection<?>>(Map.of(Keywords.LIST, List.of()));
 
             // 5.2.
-            new NodeMapBuilder(elementMap.get(Keywords.LIST), nodeMap, activeGraph)
+            new NodeMapBuilder(elementMap.get(Keywords.LIST), nodeMap, activeGraph, indexes)
                     .activeSubject(activeSubject)
                     .activeProperty(activeProperty)
                     .referencedNode(referencedNode)
@@ -271,17 +259,7 @@ public final class NodeMapBuilder {
 
                 // 6.5.1.
                 if (activePropertyValue != null) {
-
-                    if (((Collection<?>) activePropertyValue).stream()
-                            .filter(Map.class::isInstance)
-                            .noneMatch(referencedNode::equals)) {
-
-                        nodeMap.set(
-                                activeGraph,
-                                id,
-                                activeProperty,
-                                append(activePropertyValue, referencedNode));
-                    }
+                    addIfAbsent(id, activePropertyValue, referencedNode);
 
                 } else {
                     // 6.5.2.
@@ -301,14 +279,7 @@ public final class NodeMapBuilder {
                     final var activePropertyValue = nodeMap.get(activeGraph, activeSubject, activeProperty);
 
                     if (activePropertyValue != null) {
-
-                        if (((Collection<?>) activePropertyValue).stream().noneMatch(reference::equals)) {
-                            nodeMap.set(
-                                    activeGraph,
-                                    activeSubject,
-                                    activeProperty,
-                                    append(activePropertyValue, reference));
-                        }
+                        addIfAbsent(activeSubject, activePropertyValue, reference);
 
                     } else {
                         // 6.6.2.1.
@@ -381,7 +352,7 @@ public final class NodeMapBuilder {
                     for (final var value : (Collection<?>) entry.getValue()) {
 
                         // 6.9.3.1.1.
-                        new NodeMapBuilder(value, nodeMap, activeGraph)
+                        new NodeMapBuilder(value, nodeMap, activeGraph, indexes)
                                 .referencedNode(referenced)
                                 .activeProperty(entry.getKey().toString())
                                 .build();
@@ -397,7 +368,7 @@ public final class NodeMapBuilder {
 
             if (graphMap != null) {
 
-                new NodeMapBuilder(graphMap, nodeMap, id).build();
+                new NodeMapBuilder(graphMap, nodeMap, id, indexes).build();
 
                 elementMap.remove(Keywords.GRAPH);
             }
@@ -407,7 +378,7 @@ public final class NodeMapBuilder {
 
             if (includedMap != null) {
 
-                new NodeMapBuilder(includedMap, nodeMap, activeGraph).build();
+                new NodeMapBuilder(includedMap, nodeMap, activeGraph, indexes).build();
 
                 elementMap.remove(Keywords.INCLUDED);
             }
@@ -437,13 +408,43 @@ public final class NodeMapBuilder {
                 }
 
                 // 6.12.3.
-                new NodeMapBuilder(value, nodeMap, activeGraph)
+                new NodeMapBuilder(value, nodeMap, activeGraph, indexes)
                         .activeSubject(id)
                         .activeProperty(property)
                         .build();
             }
         }
         return nodeMap;
+    }
+
+    /**
+     * Adds the value to the active property values of the subject unless an
+     * equal value is already present (4.1.1., 6.5.1., 6.6.2.2.).
+     * <p>
+     * List objects are never deduplicated (5.3.) and are added without the
+     * index, which is never asked about them, as a value or a node reference is
+     * never equal to a list object.
+     * </p>
+     */
+    private void addIfAbsent(final String subject, final Object propertyValue, final Object value) {
+
+        final var values = (Collection<?>) propertyValue;
+
+        // more than one value, a mutable list updated in place
+        if (values.size() > INDEX_THRESHOLD) {
+            if (indexes.computeIfAbsent(values, HashSet::new).add(value)) {
+                append(values, value);
+            }
+            return;
+        }
+
+        if (!values.contains(value)) {
+            final var updated = append(values, value);
+            // updated in place, no need to store it again
+            if (updated != values) {
+                nodeMap.set(activeGraph, subject, activeProperty, updated);
+            }
+        }
     }
 
     @SuppressWarnings("unchecked")
