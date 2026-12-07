@@ -17,6 +17,7 @@ package com.apicatalog.jsonld;
 
 import java.net.URI;
 import java.util.Collection;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
@@ -122,7 +123,7 @@ public final class JsonLd {
      * @return expanded JSON-LD document
      * @throws JsonLdException if expansion fails
      */
-    public static Collection<?> expand(URI document, Options options) throws JsonLdException {
+    public static List<?> expand(URI document, Options options) throws JsonLdException {
         return Expander.expand(Document.load(document, options), options, Execution.create(options));
     }
 
@@ -134,7 +135,7 @@ public final class JsonLd {
      * @return the expanded JSON-LD document
      * @throws JsonLdException if expansion fails
      */
-    public static Collection<?> expand(Document document, Options options) throws JsonLdException {
+    public static List<?> expand(Document document, Options options) throws JsonLdException {
         return Expander.expand(
                 document,
                 options,
@@ -150,7 +151,7 @@ public final class JsonLd {
      * @return the expanded JSON-LD document
      * @throws JsonLdException if expansion fails
      */
-    public static Collection<?> expand(Map<String, ?> document, Options options) throws JsonLdException {
+    public static List<?> expand(Map<String, ?> document, Options options) throws JsonLdException {
         return Expander.expand(
                 document,
                 options,
@@ -166,7 +167,7 @@ public final class JsonLd {
      * @return the expanded JSON-LD document
      * @throws JsonLdException if expansion fails
      */
-    public static Collection<?> expand(Collection<?> document, Options options) throws JsonLdException {
+    public static List<?> expand(Collection<?> document, Options options) throws JsonLdException {
         return Expander.expand(
                 document,
                 options,

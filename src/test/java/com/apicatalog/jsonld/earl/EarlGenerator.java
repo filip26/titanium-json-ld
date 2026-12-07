@@ -43,7 +43,7 @@ public class EarlGenerator {
 
     static final String FILE_NAME = "titanium-json-ld-earl.ttl";
     static final String VERSION = "2.0.0";
-    static final String RELEASE_DATE = "2026-11-30";
+    static final String RELEASE_DATE = "2026-12-01";
 
     static final String EARL_PREFIXES = """
                                         @prefix dc: <http://purl.org/dc/terms/> .
