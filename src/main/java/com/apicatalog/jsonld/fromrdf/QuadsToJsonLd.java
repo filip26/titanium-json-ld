@@ -385,7 +385,7 @@ public final class QuadsToJsonLd {
      * @return a collection containing the generated JSON-LD data
      * @throws JsonLdException if an error occurs during JSON-LD generation
      */
-    public Collection<?> toJsonLd() throws JsonLdException {
+    public List<?> toJsonLd() throws JsonLdException {
 
         // 6.
         for (final var graphName : graphMap.keys()) {

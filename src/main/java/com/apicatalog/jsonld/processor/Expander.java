@@ -38,7 +38,7 @@ import com.apicatalog.jsonld.runtime.Execution;
  */
 public final class Expander {
 
-    public static Collection<?> expand(
+    public static List<?> expand(
             Document document,
             Options options,
             Execution runtime) throws JsonLdException {
@@ -54,7 +54,7 @@ public final class Expander {
                 runtime);
     }
 
-    public static Collection<?> expand(
+    public static List<?> expand(
             Map<String, ?> document,
             Options options,
             Execution runtime) throws JsonLdException {
@@ -66,7 +66,7 @@ public final class Expander {
                 runtime);
     }
 
-    public static Collection<?> expand(
+    public static List<?> expand(
             Collection<?> document,
             Options options,
             Execution runtime) throws JsonLdException {
@@ -79,7 +79,7 @@ public final class Expander {
                 runtime);
     }
 
-    public static Collection<?> expandFrame(
+    public static List<?> expandFrame(
             Document document,
             Options options,
             Execution runtime) throws JsonLdException {
@@ -96,7 +96,7 @@ public final class Expander {
                 runtime);
     }
 
-    public static Collection<?> expandFrame(
+    public static List<?> expandFrame(
             Object node,
             Context context,
             URI baseUrl,
@@ -150,7 +150,7 @@ public final class Expander {
                 : options.base();
     }
 
-    static Collection<?> expand(
+    static List<?> expand(
             Object node,
             Context context,
             URI baseUrl,
@@ -159,7 +159,7 @@ public final class Expander {
         return expand(node, context, baseUrl, false, options, runtime);
     }
 
-    private static Collection<?> expand(
+    private static List<?> expand(
             final Object node,
             final Context context,
             final URI baseUrl,
