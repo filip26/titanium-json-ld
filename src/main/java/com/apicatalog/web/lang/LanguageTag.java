@@ -94,7 +94,7 @@ public record LanguageTag(
      * @see <a href="https://datatracker.ietf.org/doc/html/rfc5646#section-2.1">RFC
      *      5646 - 2.1 Syntax</a>
      */
-    public static LanguageTag of(String languageTag) {
+    public static LanguageTag from(String languageTag) {
         return LanguageTagParser.create(
                 Objects.requireNonNull(
                         languageTag,

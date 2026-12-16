@@ -20,10 +20,12 @@ import java.io.InputStreamReader;
 import java.io.UncheckedIOException;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
+import java.util.Map;
 import java.util.Objects;
 
 import com.apicatalog.jsonld.Document;
 import com.apicatalog.jsonld.loader.LoaderException.ErrorCode;
+import com.apicatalog.web.media.MediaType;
 
 /**
  * A {@link DocumentLoader} that retrieves JSON-LD documents from the
@@ -45,6 +47,7 @@ import com.apicatalog.jsonld.loader.LoaderException.ErrorCode;
 public final class ClasspathLoader implements DocumentLoader {
 
     private final Document.ContentReader contentParser;
+    private final Map<String, MediaType> contentTypes;
     private final Class<?> baseClass;
 
     /**
@@ -53,12 +56,15 @@ public final class ClasspathLoader implements DocumentLoader {
      *
      * @param contentParser the {@link Document.ContentReader} used to parse the
      *                      loaded resource (must not be {@code null})
+     * @param contentTypes
      * @param base          the class from which relative classpaths are resolved
      */
     private ClasspathLoader(
-            final Document.ContentReader contentParser,
-            final Class<?> base) {
+            Document.ContentReader contentParser,
+            Map<String, MediaType> contentTypes,
+            Class<?> base) {
         this.contentParser = contentParser;
+        this.contentTypes = contentTypes;
         this.baseClass = base;
     }
 
@@ -73,8 +79,28 @@ public final class ClasspathLoader implements DocumentLoader {
     public static ClasspathLoader create(
             Document.ContentReader contentParser,
             Class<?> base) {
+        return create(
+                Objects.requireNonNull(contentParser),
+                FileLoader.DEFAULT_FILE_EXTENSIONS,
+                Objects.requireNonNull(base));
+    }
+
+    /**
+     * Creates a new loader that parses classpath resources using the given content
+     * parser.
+     *
+     * @param contentParser the {@link Document.ContentReader} used to parse the
+     *                      loaded resource (must not be {@code null})
+     * @param contentTypes
+     * @param base          the class from which relative classpaths are resolved
+     */
+    public static ClasspathLoader create(
+            Document.ContentReader contentParser,
+            Map<String, MediaType> contentTypes,
+            Class<?> base) {
         return new ClasspathLoader(
                 Objects.requireNonNull(contentParser),
+                contentTypes,
                 Objects.requireNonNull(base));
     }
 
@@ -107,15 +133,7 @@ public final class ClasspathLoader implements DocumentLoader {
                 ? uri.getPath()
                 : uri.getSchemeSpecificPart();
 
-        final var contentType = FileLoader.fromFileExtension(path); // detect media type
-
-//        if (parser == null) {
-//            throw new LoaderException(
-//                    ErrorCode.UNSUPPORTED_CONTENT_TYPE,
-//                    uri,
-//                    "Cannot parse content-type=" + contentType + ", uri=" + uri + ", base="
-//                            + baseClass.getPackageName());
-//        }
+        final var contentType = FileLoader.fromFileExtension(path, contentTypes); // detect media type
 
         try (var reader = new InputStreamReader(baseClass.getResourceAsStream(path), StandardCharsets.UTF_8)) {
 

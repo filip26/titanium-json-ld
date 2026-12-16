@@ -58,7 +58,7 @@ public final class FramingState {
         this.omitDefault = state.omitDefault;
         this.graphMap = state.graphMap;
         this.graphName = state.graphName;
-        this.parents =  state.parents;
+        this.parents = state.parents;
         this.parentIndex = state.parentIndex;
         this.uniqueEmbeds = state.uniqueEmbeds;
         this.reversePropertyIndex = state.reversePropertyIndex;

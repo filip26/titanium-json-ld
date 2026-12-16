@@ -16,7 +16,7 @@
 package com.apicatalog.jsonld;
 
 import java.net.URI;
-import java.nio.charset.StandardCharsets;
+import java.nio.charset.Charset;
 import java.time.Duration;
 import java.util.Collection;
 import java.util.Map;
@@ -26,7 +26,11 @@ import java.util.function.Function;
 
 import com.apicatalog.jsonld.JsonLd.Version;
 import com.apicatalog.jsonld.framing.Frame.Embed;
+import com.apicatalog.jsonld.fromrdf.QuadsToJsonLd;
+import com.apicatalog.jsonld.fromrdf.QuadsToJsonLd.RdfLiteralParser;
 import com.apicatalog.jsonld.loader.DocumentLoader;
+import com.apicatalog.jsonld.tordf.JsonLdToQuads;
+import com.apicatalog.jsonld.tordf.JsonLdToQuads.RdfLiteralSerializer;
 import com.apicatalog.web.uri.UriValidationPolicy;
 
 /**
@@ -49,10 +53,9 @@ import com.apicatalog.web.uri.UriValidationPolicy;
  * }</pre>
  *
  * <p>
- * Use {@link #create()} to create a new options instance with default
- * settings, {@link #with(DocumentLoader)} to initialize with a custom document
- * loader, or {@link #copyOf(Options)} to obtain a copy of an existing options
- * object.
+ * Use {@link #create()} to create a new options instance with default settings,
+ * {@link #with(DocumentLoader)} to initialize with a custom document loader, or
+ * {@link #copyOf(Options)} to obtain a copy of an existing options object.
  * </p>
  *
  * @see <a href="https://www.w3.org/TR/json-ld11-api/#the-jsonldoptions-type">
@@ -61,7 +64,10 @@ import com.apicatalog.web.uri.UriValidationPolicy;
 public final class Options {
 
     /**
-     * RDF direction handling strategies.
+     * Defines how JSON-LD direction information is represented in RDF.
+     *
+     * @see <a href="https://www.w3.org/TR/json-ld11-api/#rdf-direction"> JSON-LD
+     *      1.1 API - RDF Direction</a>
      */
     public enum RdfDirection {
         /** Use internationalization datatype representation. */
@@ -74,7 +80,7 @@ public final class Options {
 
     /**
      * Defines how the processor handles certain processing conditions, such as
-     * undefined terms.
+     * undefined terms, dropped free-floating nodes, invalid RDF statements.
      */
     public enum ProcessingPolicy {
         /** Ignore the condition. */
@@ -85,10 +91,20 @@ public final class Options {
         Warn
     }
 
-    /** Default settings. */
+    /** Default setting for experimental JSON-LD-star support. */
     public static final boolean DEFAULT_RDF_STAR = false;
+
+    /** Default setting for experimental numeric {@code @id} support. */
     public static final boolean DEFAULT_NUMERIC_ID = false;
+
+    /** Default setting controlling whether inline contexts are allowed. */
     public static final boolean DEFAULT_INLINE_CONTEXTS = true;
+
+    /**
+     * Default URI validation policy.
+     *
+     * @since 1.5.0
+     */
     public static final UriValidationPolicy DEFAULT_URI_VALIDATION = UriValidationPolicy.Full;
 
     /**
@@ -138,7 +154,8 @@ public final class Options {
 
     private boolean useRdfType;
 
-    private Function<Object, String> rdfJsonLiteralWriter;
+    private RdfLiteralParser rdfLiteralParser;
+    private RdfLiteralSerializer rdfLiteralSerializer;
 
     // Framing https://www.w3.org/TR/json-ld11-framing/#jsonldoptions
 
@@ -170,8 +187,11 @@ public final class Options {
     // a policy on how proceed with undefined terms during expansion
     private ProcessingPolicy undefinedTerms;
 
-    // a policy on how proceed with dropped nodes during to RDF transformation
+    // a policy on how proceed with dropped nodes
     private ProcessingPolicy droppedNodes;
+
+    // a policy on how proceed with invalid RDF statements
+    private ProcessingPolicy invalidStatements;
 
     private Options() {
         // default values
@@ -187,7 +207,7 @@ public final class Options {
         this.rdfDirection = null;
         this.useNativeTypes = false;
         this.useRdfType = false;
-        this.rdfJsonLiteralWriter = null;
+        this.rdfLiteralSerializer = null;
 
         // framing defaults
         this.embed = Embed.ONCE;
@@ -204,8 +224,9 @@ public final class Options {
         this.useInlineContexts = DEFAULT_INLINE_CONTEXTS;
         this.uriValidation = DEFAULT_URI_VALIDATION;
         this.timeout = null;
-        this.undefinedTerms = ProcessingPolicy.Ignore;
-        this.droppedNodes = ProcessingPolicy.Ignore;
+        this.undefinedTerms = ProcessingPolicy.Warn;
+        this.droppedNodes = ProcessingPolicy.Warn;
+        this.invalidStatements = ProcessingPolicy.Warn;
     }
 
     private Options(Options options) {
@@ -221,7 +242,7 @@ public final class Options {
         this.rdfDirection = options.rdfDirection;
         this.useNativeTypes = options.useNativeTypes;
         this.useRdfType = options.useRdfType;
-        this.rdfJsonLiteralWriter = options.rdfJsonLiteralWriter;
+        this.rdfLiteralSerializer = options.rdfLiteralSerializer;
 
         // framing
         this.embed = options.embed;
@@ -240,6 +261,7 @@ public final class Options {
         this.timeout = options.timeout;
         this.undefinedTerms = options.undefinedTerms;
         this.droppedNodes = options.droppedNodes;
+        this.invalidStatements = options.invalidStatements;
     }
 
     /**
@@ -396,13 +418,14 @@ public final class Options {
     }
 
     /**
-     * Returns the writer used when converting {@code @json} type <strong>to
+     * Returns the serializer used when converting native Java object into
+     * corresponding typed RDF literals. e.g. {@code @json} type <strong>to
      * RDF</strong> to serialize JSON as {@code rdf:JSON}.
      *
-     * @return the configured writer, might be {@code null}.
+     * @return the configured serializer, might be {@code null}.
      */
-    public Function<Object, String> rdfJsonWriter() {
-        return rdfJsonLiteralWriter;
+    public RdfLiteralSerializer rdfLiteralSerializer() {
+        return rdfLiteralSerializer;
     }
 
     /**
@@ -569,12 +592,12 @@ public final class Options {
     }
 
     /**
-     * If set to {@code true}, the JSON-LD processor will use the JSON-LD keyword
-     * {@code @type} instead of generating {@code rdf:type} statements when
-     * converting <strong>from RDF to JSON-LD</strong>.
+     * Sets whether RDF {@code rdf:type} statements are represented using the RDF
+     * type predicate rather than the JSON-LD {@code @type} keyword when converting
+     * from RDF to JSON-LD.
      *
-     * @param enable whether to use {@code rdf:type} instead of {@code @type} when
-     *               converting from RDF
+     * @param enable {@code true} to use {@code rdf:type}; {@code false} to use
+     *               {@code @type}
      * @return this {@link Options} instance, for method chaining
      */
     public Options useRdfType(boolean enable) {
@@ -583,46 +606,52 @@ public final class Options {
     }
 
     /**
-     * Sets the function used to serialize {@code @json} values as {@code rdf:JSON}
-     * literals.
+     * Sets the function used to serialize Java values as RDF typed literals.
      * <p>
      * The JSON-LD specification requires JSON Canonicalization Scheme (JCS)
      * serialization for {@code rdf:JSON} literals.
      *
-     * @param writer the JSON literal writer, never {@code null}
+     * @param serializer the typed JSON-LD object literal serializer
      * @return this {@link Options} instance, for method chaining
      */
-    public Options rdfJsonWriter(Function<Object, String> writer) {
-        this.rdfJsonLiteralWriter = Objects.requireNonNull(writer);
+    public Options literalSerializer(RdfLiteralSerializer serializer) {
+        this.rdfLiteralSerializer = serializer;
         return this;
     }
 
     /**
-     * Sets the function used to canonicalize {@code @json} values before
-     * serializing them as {@code rdf:JSON} literals.
-     * <p>
-     * The JSON-LD specification uses JSON Canonicalization Scheme (JCS) for this
-     * purpose.
-     *
-     * @param canonicalization the JSON canonicalization function, never
-     *                         {@code null}
-     * @return this {@link Options} instance, for method chaining
-     */
-    public Options rdfJsonCanonizer(Function<Object, byte[]> c14n) {
-        Objects.requireNonNull(c14n);
-        this.rdfJsonLiteralWriter = json -> new String(c14n.apply(json), StandardCharsets.UTF_8);
-        return this;
-    }
-
-    /**
-     * Sets the expand context by providing an URL representing a context.
+     * Sets the function used to serialize JSON values as RDF {@code rdf:JSON}
+     * literals.
      *
      * <p>
-     * If the provided URL is {@code null}, the expand context is cleared.
+     * The JSON-LD specification requires JSON Canonicalization Scheme (JCS)
+     * serialization for {@code rdf:JSON} literals. The supplied writer is
+     * responsible for producing the required serialized representation.
      * </p>
      *
-     * @param uri the URL represeting location of the context to load, or
-     *            {@code null} to clear
+     * @param serializer the JSON literal serialization function, must not be
+     *                   {@code null}
+     * @param charset    the character set used to decode the resulting byte array
+     * @return this {@link Options} instance, for method chaining
+     */
+    public Options rdfJsonSerializer(Function<Object, byte[]> serializer, Charset charset) {
+        Objects.requireNonNull(serializer);
+        Objects.requireNonNull(charset);
+        this.rdfLiteralSerializer = (json, type) -> JsonLdToQuads.toRdfJson(serializer, charset, json, type);
+        return this;
+    }
+
+    /**
+     * Sets the expand context using the location of a remote context document.
+     *
+     * <p>
+     * The supplied URI is stored as the expand context and resolved using the
+     * configured {@link DocumentLoader} during processing. Passing {@code null}
+     * clears the expand context.
+     * </p>
+     *
+     * @param uri the location of the remote context document, or {@code null} to
+     *            clear the expand context
      * @return this {@link Options} instance, for method chaining
      */
     public Options expandContext(final String uri) {
@@ -871,17 +900,15 @@ public final class Options {
     }
 
     /**
-     * Sets the URI validation policy. By default, the policy is set to
-     * {@code Full}.
-     * 
+     * Sets the URI validation policy applied during JSON-LD processing.
+     *
      * <p>
-     * Note: Changing this policy may produce unexpected or non-compliant results,
-     * depending on the specified validation rules.
+     * The default policy is {@link UriValidationPolicy#Full}. Relaxing URI
+     * validation may result in unexpected or non-compliant processing results.
      * </p>
-     * 
-     * @param policy the desired URI validation policy
+     *
+     * @param policy the URI validation policy to apply
      * @return this {@link Options} instance, for method chaining
-     * 
      * @since 1.5.0
      */
     public Options uriValidation(UriValidationPolicy policy) {
@@ -904,14 +931,20 @@ public final class Options {
     }
 
     /**
-     * Sets a processing timeout duration. Processing is terminated after the
-     * specified duration, or never if {@code null}.
+     * Sets the maximum duration allowed for JSON-LD processing.
      *
      * <p>
-     * The timeout does not include time spent in {@link DocumentLoader}.
+     * If the specified duration is exceeded, processing is interrupted and an
+     * exception is thrown. Termination is not guaranteed to be immediate.
+     * </p>
      *
-     * @param timeout the duration to limit processing time, or {@code null} for no
-     *                timeout
+     * <p>
+     * Time spent in the {@link DocumentLoader} is excluded from the timeout.
+     * Passing {@code null} disables the timeout.
+     * </p>
+     *
+     * @param timeout the maximum processing duration, or {@code null} to disable
+     *                the timeout
      * @return this {@link Options} instance, for method chaining
      */
     public Options timeout(Duration timeout) {
@@ -920,24 +953,32 @@ public final class Options {
     }
 
     /**
-     * A processing policy on how proceed with an undefined term during expansion.
-     * {@link ProcessingPolicy#Ignore} by default.
-     * 
-     * @return the processing policy, never <code>null</code>
+     * Returns the policy applied when undefined terms are encountered during
+     * expansion.
+     *
+     * <p>
+     * Defaults to {@link ProcessingPolicy#Warn}.
+     * </p>
+     *
+     * @return the undefined-term processing policy, never {@code null}
      */
     public ProcessingPolicy undefinedTerms() {
         return undefinedTerms;
     }
 
     /**
-     * Set processing policy on how proceed with an undefined term during expansion.
-     * {@link ProcessingPolicy#Ignore} by default.
-     * 
-     * @param policy the processing policy, never <code>null</code>
+     * Sets the policy applied when undefined terms are encountered during
+     * expansion.
+     *
+     * <p>
+     * Defaults to {@link ProcessingPolicy#Warn}.
+     * </p>
+     *
+     * @param policy the processing policy to apply, not {@code null}
      * @return this {@link Options} instance, for method chaining
      */
     public Options undefinedTerms(ProcessingPolicy policy) {
-        this.undefinedTerms = policy;
+        this.undefinedTerms = Objects.requireNonNull(policy);
         return this;
     }
 
@@ -967,11 +1008,14 @@ public final class Options {
     }
 
     /**
-     * A processing policy on how proceed with dropped free floating nodes during
-     * expansion. {@link ProcessingPolicy#Ignore} by default.
-     * 
-     * @return the actual policy for dropped free floating nodes
-     * 
+     * Returns the policy applied when free-floating or malformed nodes are dropped
+     * during expansion.
+     *
+     * <p>
+     * Defaults to {@link ProcessingPolicy#Warn}.
+     * </p>
+     *
+     * @return the dropped-node processing policy, never {@code null}
      * @since 2.0.0
      */
     public ProcessingPolicy droppedNodes() {
@@ -979,15 +1023,78 @@ public final class Options {
     }
 
     /**
-     * Sets the processing policy for dropped free-floating or malformed nodes
-     * during expansion. Defaults to {@link ProcessingPolicy#Ignore}.
+     * Sets the policy applied when free-floating or malformed nodes are dropped
+     * during expansion.
      *
-     * @param policy the processing policy to apply when nodes are dropped
+     * <p>
+     * Defaults to {@link ProcessingPolicy#Warn}.
+     * </p>
+     *
+     * @param policy the processing policy to apply, not {@code null}
      * @return this {@link Options} instance, for method chaining
      * @since 2.0.0
      */
     public Options droppedNodes(ProcessingPolicy policy) {
-        this.droppedNodes = policy;
+        this.droppedNodes = Objects.requireNonNull(policy);
         return this;
     }
+
+    /**
+     * Configures the parser used for selected typed RDF literals.
+     * <p>
+     * The parser determines which datatypes it supports through
+     * {@link RdfLiteralParser#datatypes()}. Supported literals are passed to
+     * {@link RdfLiteralParser#parse(String, String)} when the processing mode is
+     * not JSON-LD 1.0.
+     * </p>
+     * <p>
+     * When parsing fails, the exception is recorded in {@link #error} and
+     * propagated to the caller.
+     * </p>
+     *
+     * @param literalParser the literal parser, or {@code null} to disable custom
+     *                      literal parsing
+     * @return this {@link Options} instance, for method chaining
+     * @since 2.0.0
+     */
+    public Options rdfLiteralParser(RdfLiteralParser parser) {
+        this.rdfLiteralParser = parser;
+        return this;
+    }
+
+    public RdfLiteralParser rdfLiteralParser() {
+        return rdfLiteralParser;
+    }
+
+    public Options rdfJsonParser(Function<String, ?> jsonParser) {
+        this.rdfLiteralParser = (literal, datatype) -> QuadsToJsonLd.toJson(jsonParser, literal, datatype);
+        return this;
+    }
+
+    public Options processingPolicy(ProcessingPolicy policy) {
+        Objects.requireNonNull(policy);
+        this.droppedNodes = policy;
+        this.undefinedTerms = policy;
+        this.invalidStatements = policy;
+        return this;
+    }
+
+    /**
+     * Sets how invalid RDF statements and components are handled during toRDF
+     * transformation.
+     * 
+     * The default is {@link ProcessingPolicy#Warn}.
+     *
+     * @param policy the processing policy; must not be {@code null}
+     * @return this converter instance, for method chaining
+     */
+    public Options invalidStatements(ProcessingPolicy policy) {
+        this.invalidStatements = Objects.requireNonNull(policy);
+        return this;
+    }
+
+    public ProcessingPolicy invalidStatements() {
+        return invalidStatements;
+    }
+
 }

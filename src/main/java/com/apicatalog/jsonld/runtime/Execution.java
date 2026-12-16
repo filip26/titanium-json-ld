@@ -35,14 +35,7 @@ public final class Execution {
         END_MAP,
         BEGIN_LIST,
         END_LIST,
-
-        NEXT_ELEMENT, // TODO
-
-        TYPE_KEY,
         TERM_KEY,
-
-        UNDEFINED_TERM,
-        DROPPED_NODE,
     }
 
     @FunctionalInterface
@@ -60,21 +53,14 @@ public final class Execution {
         this.contextKeysCollector = contextKeysCollector;
     }
 
-    public static Execution of(Options options) {
+    public static Execution create(Options options) {
 
-        if (options.timeout() != null
-                || options.droppedNodes() != null
-                || options.undefinedTerms() != null) {
+        if (options.timeout() != null) {
 
             final var consumers = new ArrayList<EventConsumer>();
 
             if (options.timeout() != null) {
-                consumers.add(TimeLimiter.of(options.timeout())::term);
-            }
-            if (options.droppedNodes() != null || options.undefinedTerms() != null) {
-                consumers.add(new PolicyEnforcer(
-                        options.undefinedTerms(),
-                        options.droppedNodes())::term);
+                consumers.add(TimeLimiter.create(options.timeout())::term);
             }
             return new Execution(consumers, null);
         }

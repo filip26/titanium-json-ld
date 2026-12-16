@@ -62,4 +62,14 @@ public final class TestComponents {
             throw new UncheckedIOException(e);
         }
     }
+
+    public static Object parseJson(String json) {
+        try (var parser = new Jackson2Parser(JSON_FACTORY.createParser(json))) {
+            return Tree.read(parser);
+
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
 }

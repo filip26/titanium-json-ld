@@ -34,17 +34,11 @@ public final class ActiveContext implements Context {
     // JSON-LD context version
     Version version;
 
-    // the active term definitions which specify how keys and values have to be
-    // interpreted
-    private Map<String, TermDefinition> terms;
-
     // the current base URI
     URI baseUri;
 
     // the original base URL
     URI baseUrl;
-
-    private InverseContext inverseContext;
 
     // an optional previous context, used when a non-propagated context is defined.
     Context previousContext;
@@ -57,6 +51,12 @@ public final class ActiveContext implements Context {
 
     // an optional default base direction ("ltr" or "rtl")
     Direction defaultDirection;
+
+    // the active term definitions which specify how keys and values have to be
+    // interpreted
+    private Map<String, TermDefinition> terms;
+
+    private InverseContext inverseContext;
 
     ActiveContext(Version version, URI baseUri, URI baseUrl) {
         this(version, baseUri, baseUrl, null);

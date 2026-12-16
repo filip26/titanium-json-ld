@@ -22,6 +22,7 @@ import java.util.logging.Logger;
 
 import com.apicatalog.jsonld.JsonLdException;
 import com.apicatalog.jsonld.Options;
+import com.apicatalog.jsonld.Options.ProcessingPolicy;
 import com.apicatalog.jsonld.context.ActiveContext;
 import com.apicatalog.jsonld.context.Context;
 import com.apicatalog.jsonld.context.TermDefinition;
@@ -29,7 +30,6 @@ import com.apicatalog.jsonld.context.TermDefinitionBuilder;
 import com.apicatalog.jsonld.lang.Keywords;
 import com.apicatalog.jsonld.loader.DocumentLoader;
 import com.apicatalog.jsonld.runtime.Execution;
-import com.apicatalog.jsonld.runtime.Execution.EventType;
 import com.apicatalog.web.uri.BlankNode;
 import com.apicatalog.web.uri.UriResolver;
 import com.apicatalog.web.uri.UriUtils;
@@ -69,19 +69,26 @@ public final class UriExpansion {
     // mandatory
     private final Context context;
     private final DocumentLoader loader;
+    private final ProcessingPolicy droppedNodePolicy;
     private final Execution runtime;
 
     // optional
     private boolean documentRelative;
     private boolean vocab;
+
     private UriValidationPolicy uriValidation;
 
     private Map<String, ?> localContext;
     private Map<String, Boolean> defined;
 
-    private UriExpansion(final Context context, final DocumentLoader loader, final Execution runtime) {
+    private UriExpansion(
+            Context context,
+            DocumentLoader loader,
+            ProcessingPolicy droppedNodePolicy,
+            Execution runtime) {
         this.context = context;
         this.loader = loader;
+        this.droppedNodePolicy = droppedNodePolicy;
         this.runtime = runtime;
 
         // default values
@@ -97,12 +104,27 @@ public final class UriExpansion {
      * This is the entry point for configuring and executing an URI expansion.
      *
      * @param context the active context to use for expansion
-     * @param loader
+     * @param options
      * @param runtime
      * @return a new, configurable {@code UriExpansion} instance
      */
-    public static UriExpansion with(Context context, DocumentLoader loader, Execution runtime) {
-        return new UriExpansion(context, loader, runtime);
+    public static UriExpansion with(Context context, Options options, Execution runtime) {
+        return new UriExpansion(context, options.loader(), options.droppedNodes(), runtime);
+    }
+
+    /**
+     * Creates a new {@link UriExpansion} instance for the given active context.
+     * This is the entry point for configuring and executing an URI expansion.
+     *
+     * @param context           the active context to use for expansion
+     * @param loader
+     * @param droppedNodePolicy
+     * @param runtime
+     * @return a new, configurable {@code UriExpansion} instance
+     */
+    public static UriExpansion with(Context context, DocumentLoader loader, ProcessingPolicy droppedNodePolicy,
+            Execution runtime) {
+        return new UriExpansion(context, loader, droppedNodePolicy, runtime);
     }
 
     /**
@@ -127,7 +149,7 @@ public final class UriExpansion {
         // a processor SHOULD generate a warning and return null.
         if (Keywords.matchForm(value)) {
             LOGGER.log(Level.WARNING, "Value [{0}] of keyword form [@1*ALPHA] is not allowed.", value);
-            runtime.fireEvent(EventType.DROPPED_NODE, value);
+            Expansion.enforceNodePolicy(droppedNodePolicy, value);
             return null;
         }
 
@@ -260,7 +282,7 @@ public final class UriExpansion {
             }
 
             TermDefinitionBuilder
-                    .create(activeContext, localContext, defined, loader, runtime)
+                    .create(activeContext, localContext, defined, loader, droppedNodePolicy, runtime)
                     .addTerm(value);
 
             // Extension: CBOR-LD context keys collector
@@ -295,7 +317,7 @@ public final class UriExpansion {
             }
 
             TermDefinitionBuilder
-                    .create(activeContext, localContext, defined, loader, runtime)
+                    .create(activeContext, localContext, defined, loader, droppedNodePolicy, runtime)
                     .addTerm(prefix);
 
             // Extension: CBOR-LD context keys collector

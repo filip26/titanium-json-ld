@@ -38,14 +38,6 @@ import com.apicatalog.web.media.MediaType;
 
 class PoliciesTest {
 
-//    static final DocumentLoader UTOPIA_LOADER = StaticLoader.newBuilder()
-//            .reader(MediaType.JSON_LD, SuiteConfig::read)
-//            .classpath("https://www.w3.org/ns/credentials/v2", "/com/apicatalog/jsonld/loader/credentials-v2.jsonld")
-//            .classpath("https://w3id.org/vc-barcodes/v1", "/com/apicatalog/jsonld/loader/vc-barcodes-v1.jsonld")
-//            .classpath("https://w3id.org/utopia/v2", "/com/apicatalog/jsonld/loader/utopia-v2-context.jsonld")
-//            .fallback(LOADER)
-//            .build();
-
     @ParameterizedTest(name = "{0}")
     @MethodSource("data")
     void testExpandPolicy(TestCase testCase) {
@@ -68,7 +60,7 @@ class PoliciesTest {
             Expander.expand(
                     Document.load(testCase.input, options),
                     options,
-                    Execution.of(options).addEventConsumer(termMapper));
+                    Execution.create(options).addEventConsumer(termMapper));
 
             if (testCase.expectErrorCode != null) {
                 JunitRunner.write(testCase, null, null, null);

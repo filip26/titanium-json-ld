@@ -26,10 +26,10 @@ import com.apicatalog.jsonld.flattening.Flattening;
 import com.apicatalog.jsonld.runtime.Execution;
 
 /**
+ * Flattens JSON-LD document.
  *
  * @see <a href=
- *      "https://www.w3.org/TR/json-ld11-api/#dom-jsonldprocessor-compact">JsonLdProcessor.compact()</a>
- *
+ *      "https://www.w3.org/TR/json-ld11-api/#dom-jsonldprocessor-flatten">JsonLdProcessor.flatten()</a>
  */
 public final class Flattener {
 
@@ -37,9 +37,9 @@ public final class Flattener {
     }
 
     public static Object flatten(
-            Document document, 
-            Object context, 
-            Options options, 
+            Document document,
+            Object context,
+            Options options,
             Execution runtime) throws JsonLdException {
 
         // 4.
@@ -54,11 +54,11 @@ public final class Flattener {
                 options,
                 runtime);
     }
-    
+
     public static Object flatten(
-            Map<String, ?> document, 
-            Object context, 
-            Options options, 
+            Map<String, ?> document,
+            Object context,
+            Options options,
             Execution runtime) throws JsonLdException {
 
         // 4.
@@ -84,9 +84,9 @@ public final class Flattener {
     }
 
     public static Object flatten(
-            Collection<?> document, 
-            Object context, 
-            Options options, 
+            Collection<?> document,
+            Object context,
+            Options options,
             Execution runtime) throws JsonLdException {
 
         // 4.
@@ -110,7 +110,7 @@ public final class Flattener {
                 options,
                 runtime);
     }
-    
+
     private static Object flatten(
             final Collection<?> expandedInput,
             final URI documentUrl,

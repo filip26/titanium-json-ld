@@ -237,7 +237,9 @@ public final class StaticLoader implements DocumentLoader {
                         reader.read(contentType, is),
                         contentType != null
                                 ? contentType
-                                : FileLoader.fromFileExtension(resource), // detect media type
+                                : FileLoader.fromFileExtension(
+                                        resource,
+                                        FileLoader.DEFAULT_FILE_EXTENSIONS), // detect media type
                         null, null));
 
             } catch (IOException e) {

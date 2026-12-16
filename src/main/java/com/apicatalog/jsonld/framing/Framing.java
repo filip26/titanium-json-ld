@@ -177,6 +177,8 @@ public final class Framing {
                             graphState,
                             new ArrayList<>(
                                     state.getGraphMap().find(id)
+                                            .or(() -> state.getGraphMap().find(state.getGraphName())) // <— fallback to
+                                                                                                      // current graph
                                             .map(Map::keySet)
                                             .orElse(Set.of())),
                             subframe,
@@ -368,14 +370,16 @@ public final class Framing {
                 if (reverseObject instanceof Map<?, ?> map) {
 
                     final var reverseEntries = ordered
-                            ? map.entrySet().stream().sorted(Map.Entry.comparingByKey(Comparator.comparing(String.class::cast))).toList()
+                            ? map.entrySet().stream()
+                                    .sorted(Map.Entry.comparingByKey(Comparator.comparing(String.class::cast))).toList()
                             : map.entrySet();
 
                     for (final var reverseEntry : reverseEntries) {
 
                         final Frame subframe = Frame.create(map.get(reverseEntry.getValue()));
 
-                        final Set<String> subjectProperties = state.getReversePropertySubjects(state.getGraphName(), (String) reverseEntry.getKey(), id);
+                        final Set<String> subjectProperties = state.getReversePropertySubjects(state.getGraphName(),
+                                (String) reverseEntry.getKey(), id);
 
                         if (!subjectProperties.isEmpty()) {
 

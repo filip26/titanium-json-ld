@@ -81,7 +81,7 @@ final class LanguageTagParser {
      * @return a new {@link LanguageTagParser} instance
      * @throws IllegalArgumentException if {@code languageTag} is {@code null}
      */
-    public static final LanguageTagParser create(final String languageTag) {
+    public static LanguageTagParser create(final String languageTag) {
         return create(languageTag, false);
     }
 
@@ -92,7 +92,7 @@ final class LanguageTagParser {
      * @return {@code true} if {@code languageTag} is well-formed, {@code false}
      *         otherwise
      */
-    public static final boolean isWellFormed(final String languageTag) {
+    public static boolean isWellFormed(final String languageTag) {
 
         try {
 
@@ -105,7 +105,7 @@ final class LanguageTagParser {
         }
     }
 
-    private static final LanguageTagParser create(final String languageTag, boolean verifierMode) {
+    private static LanguageTagParser create(final String languageTag, boolean verifierMode) {
 
         if (languageTag == null) {
             throw new IllegalArgumentException();

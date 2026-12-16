@@ -50,7 +50,8 @@ class LinkTest {
 
     @Test
     void test1() {
-        Collection<Link> result = Link.from("<http://example.com/TheBook/chapter2>; rel=\"previous\"\t; title=\"previous chapter\"");
+        Collection<Link> result = Link
+                .from("<http://example.com/TheBook/chapter2>; rel=\"previous\"\t; title=\"previous chapter\"");
         assertNotNull(result);
         assertEquals(1, result.size());
 
@@ -103,7 +104,8 @@ class LinkTest {
 
     @Test
     void test4() {
-        Collection<Link> result = Link.from("    <http://example.org/> ; rel =  \" start     http://example.net/relation/other\" ");
+        Collection<Link> result = Link
+                .from("    <http://example.org/> ; rel =  \" start     http://example.net/relation/other\" ");
         assertNotNull(result);
         assertEquals(1, result.size());
 
@@ -121,7 +123,8 @@ class LinkTest {
 
     @Test
     void test5() {
-        Collection<Link> result = Link.from("<https://example.org/>;rel=\"st\\\\art\",<https://example.org/index>;rel=\"i\\αn\\tdex\"");
+        Collection<Link> result = Link
+                .from("<https://example.org/>;rel=\"st\\\\art\",<https://example.org/index>;rel=\"i\\αn\\tdex\"");
         assertNotNull(result);
         assertEquals(2, result.size());
 

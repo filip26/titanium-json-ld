@@ -26,6 +26,7 @@ import java.util.logging.Logger;
 
 import com.apicatalog.jsonld.JsonLdException;
 import com.apicatalog.jsonld.JsonLdException.ErrorCode;
+import com.apicatalog.jsonld.Options.ProcessingPolicy;
 import com.apicatalog.jsonld.context.Context.Direction;
 import com.apicatalog.jsonld.expansion.UriExpansion;
 import com.apicatalog.jsonld.lang.JsonLdAdapter;
@@ -79,6 +80,7 @@ public final class TermDefinitionBuilder {
 
     private final Map<String, Boolean> defined;
     private final DocumentLoader loader;
+    private final ProcessingPolicy droppedNodePolicy;
     private final Execution runtime;
 
     // optional
@@ -95,11 +97,13 @@ public final class TermDefinitionBuilder {
             Map<String, ?> localContext,
             Map<String, Boolean> defined,
             DocumentLoader loader,
+            ProcessingPolicy droppedNodePolicy,
             Execution runtime) {
         this.activeContext = activeContext;
         this.localContext = localContext;
         this.defined = defined;
         this.loader = loader;
+        this.droppedNodePolicy = droppedNodePolicy;
         this.runtime = runtime;
 
         // default values
@@ -113,12 +117,13 @@ public final class TermDefinitionBuilder {
      * Creates a new {@link TermDefinitionBuilder} configured with the required
      * context and processing state.
      *
-     * @param activeContext the active context being updated
-     * @param localContext  the local context map containing term definitions
-     * @param defined       tracking map of terms already defined or currently in
-     *                      progress
-     * @param loader        the document loader for resolving remote contexts
-     * @param runtime       the execution environment state
+     * @param activeContext     the active context being updated
+     * @param localContext      the local context map containing term definitions
+     * @param defined           tracking map of terms already defined or currently
+     *                          in progress
+     * @param loader
+     * @param droppedNodePolicy
+     * @param runtime           the execution environment state
      * @return a new {@link TermDefinitionBuilder} instance
      */
     public static TermDefinitionBuilder create(
@@ -126,8 +131,15 @@ public final class TermDefinitionBuilder {
             Map<String, ?> localContext,
             Map<String, Boolean> defined,
             DocumentLoader loader,
+            ProcessingPolicy droppedNodePolicy,
             Execution runtime) {
-        return new TermDefinitionBuilder(activeContext, localContext, defined, loader, runtime);
+        return new TermDefinitionBuilder(
+                activeContext,
+                localContext,
+                defined,
+                loader,
+                droppedNodePolicy,
+                runtime);
     }
 
     /**
@@ -260,7 +272,7 @@ public final class TermDefinitionBuilder {
             if (valueObject.get(Keywords.TYPE) instanceof String typeString) {
 
                 // 12.2.
-                final var expandedTypeString = UriExpansion.with(activeContext, loader, runtime)
+                final var expandedTypeString = UriExpansion.with(activeContext, loader, droppedNodePolicy, runtime)
                         .localContext(localContext)
                         .defined(defined)
                         .vocab(true)
@@ -313,7 +325,7 @@ public final class TermDefinitionBuilder {
 
                 // 13.4.
                 definition.uriMapping(
-                        UriExpansion.with(activeContext, loader, runtime)
+                        UriExpansion.with(activeContext, loader, droppedNodePolicy, runtime)
                                 .localContext(localContext)
                                 .defined(defined)
                                 .vocab(true)
@@ -365,7 +377,7 @@ public final class TermDefinitionBuilder {
 
                     // 14.2.3
                     definition.uriMapping(
-                            UriExpansion.with(activeContext, loader, runtime)
+                            UriExpansion.with(activeContext, loader, droppedNodePolicy, runtime)
                                     .localContext(localContext)
                                     .defined(defined)
                                     .vocab(true)
@@ -391,7 +403,7 @@ public final class TermDefinitionBuilder {
                     defined.put(term, Boolean.TRUE);
 
                     // 14.2.4.2
-                    final var expandedTerm = UriExpansion.with(activeContext, loader, runtime)
+                    final var expandedTerm = UriExpansion.with(activeContext, loader, droppedNodePolicy, runtime)
                             .localContext(localContext)
                             .defined(defined)
                             .vocab(true)
@@ -446,7 +458,7 @@ public final class TermDefinitionBuilder {
         } else if (term.contains("/")) {
 
             definition.uriMapping(
-                    UriExpansion.with(activeContext, loader, runtime)
+                    UriExpansion.with(activeContext, loader, droppedNodePolicy, runtime)
                             .localContext(localContext)
                             .defined(defined)
                             .vocab(true)
@@ -513,7 +525,8 @@ public final class TermDefinitionBuilder {
             // 20.2.
             if (valueObject.get(Keywords.INDEX) instanceof String indexString) {
 
-                final var expandedIndex = UriExpansion.with(activeContext, loader, runtime)
+                final var expandedIndex = UriExpansion
+                        .with(activeContext, loader, droppedNodePolicy, runtime)
                         .localContext(localContext)
                         .defined(defined)
                         .vocab(true)
@@ -542,7 +555,7 @@ public final class TermDefinitionBuilder {
 
             // 21.3.
             try {
-                ContextBuilder.create(loader, runtime)
+                ContextBuilder.create(loader, droppedNodePolicy, runtime)
                         .overrideProtected(true)
                         .remoteContexts(remoteContexts)
                         .validateScopedContext(false)

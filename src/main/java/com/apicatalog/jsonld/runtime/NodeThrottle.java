@@ -53,15 +53,14 @@ public final class NodeThrottle implements EventConsumer {
         case BEGIN_LIST:
         case BEGIN_MAP:
             if (++depth >= maxDepth) {
-                // TODO add ErrorCode.MAX_DEPTH_LIMIT_EXCEEDED
-                throw new JsonLdException(ErrorCode.UNSPECIFIED);
+                throw new JsonLdException(ErrorCode.MAX_DEPTH_LIMIT_EXCEEDED,
+                        "The maximum allowed document tree depth [" + maxDepth + "] was reached during expansion");
             }
-            
+
         case TERM_KEY:
-        case UNDEFINED_TERM:
             if (++counter >= maxNodes) {
-                // TODO add ErrorCode.MAX_NODES_LIMIT_EXCEEDED
-                throw new JsonLdException(ErrorCode.UNSPECIFIED);
+                throw new JsonLdException(ErrorCode.MAX_NODES_LIMIT_EXCEEDED,
+                        "The maximum allowed number of nodes [" + maxNodes + "] has been reached");
             }
             break;
 

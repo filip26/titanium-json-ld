@@ -165,7 +165,7 @@ public final class Compaction {
 
         // 6.
         if (propertyDefinition != null && propertyDefinition.hasLocalContext()) {
-            objectContext = ContextBuilder.create(options.loader(), runtime)
+            objectContext = ContextBuilder.create(options.loader(), options.droppedNodes(), runtime)
                     .overrideProtected(true)
                     .build(objectContext, propertyDefinition.localContext(), propertyDefinition.baseUrl());
         }
@@ -226,7 +226,7 @@ public final class Compaction {
                 // 11.1.
                 if (termDefinition != null && termDefinition.localContext() != null) {
                     objectContext = ContextBuilder.create(
-                            options.loader(), runtime)
+                            options.loader(), options.droppedNodes(), runtime)
                             .propagate(false)
                             .build(objectContext, termDefinition.localContext(), termDefinition.baseUrl());
                 }
@@ -427,7 +427,7 @@ public final class Compaction {
                     // 12.7.2.1.
                     if (!Keywords.NEST.equals(nestTerm)
                             && !Keywords.NEST.equals(
-                                    UriExpansion.with(objectContext, options.loader(), runtime)
+                                    UriExpansion.with(objectContext, options.loader(), options.droppedNodes(), runtime)
                                             .vocab(true)
                                             .expand(nestTerm))) {
                         throw new JsonLdException(ErrorCode.INVALID_KEYWORD_NEST_VALUE);
@@ -470,7 +470,7 @@ public final class Compaction {
                     // 12.8.2.1.
                     if (!Keywords.NEST.equals(nestTerm)
                             && !Keywords.NEST.equals(
-                                    UriExpansion.with(objectContext, options.loader(), runtime)
+                                    UriExpansion.with(objectContext, options.loader(), options.droppedNodes(), runtime)
                                             .vocab(true)
                                             .expand(nestTerm))) {
                         throw new JsonLdException(ErrorCode.INVALID_KEYWORD_NEST_VALUE);
@@ -714,7 +714,7 @@ public final class Compaction {
                         // 12.8.9.6.1.
                         containerKey = UriCompaction.withVocab(
                                 objectContext,
-                                UriExpansion.with(objectContext, options.loader(), runtime)
+                                UriExpansion.with(objectContext, options.loader(), options.droppedNodes(), runtime)
                                         .expand(indexKey),
                                 options);
 
@@ -819,7 +819,8 @@ public final class Compaction {
                         // 12.8.9.8.4.
                         if (compactedItem instanceof Map map && map.size() == 1) {
 
-                            final var expandedKey = UriExpansion.with(objectContext, options.loader(), runtime)
+                            final var expandedKey = UriExpansion
+                                    .with(objectContext, options.loader(), options.droppedNodes(), runtime)
                                     .vocab(true)
                                     .expand((String) map.keySet().iterator().next());
 

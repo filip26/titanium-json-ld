@@ -28,10 +28,10 @@ import com.apicatalog.jsonld.tordf.JsonLdToQuads;
 import com.apicatalog.jsonld.tordf.JsonLdToQuads.QuadConsumer;
 
 /**
+ * Converts a JSON-LD document into RDF.
  *
  * @see <a href=
  *      "https://w3c.github.io/json-ld-api/#dom-jsonldprocessor-tordf">JsonLdProcessor.toRdf()</a>
- *
  */
 public final class RdfEmitter {
 
@@ -57,7 +57,8 @@ public final class RdfEmitter {
             QuadConsumer consumer,
             Options options,
             Execution runtime) throws JsonLdException {
-        final Options expansionOptions = Options.copyOf(options);
+
+        final var expansionOptions = Options.copyOf(options);
 
         expansionOptions.mode(options.mode());
         expansionOptions.base(options.base());
@@ -95,12 +96,12 @@ public final class RdfEmitter {
             QuadConsumer consumer,
             Options options,
             Execution runtime) throws JsonLdException {
-        JsonLdToQuads
-                .with(new NodeMapBuilder(expanded, new NodeMap()).build())
+        new JsonLdToQuads(new NodeMapBuilder(expanded, new NodeMap()).build())
                 .generalizedRdf(options.isProduceGeneralizedRdf())
                 .rdfDirection(options.rdfDirection())
                 .uriValidation(options.uriValidation())
-                .jsonWriter(options.rdfJsonWriter())
+                .literalSerializer(options.rdfLiteralSerializer())
+                .invalidStatementPolicy(options.invalidStatements())
                 .emit(consumer);
     }
 }

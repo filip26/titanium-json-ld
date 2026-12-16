@@ -19,6 +19,7 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Deque;
+import java.util.Objects;
 import java.util.function.BiConsumer;
 
 import com.apicatalog.jsonld.JsonLdException;
@@ -50,7 +51,7 @@ public final class TermMapCollector implements EventConsumer {
             return;
 
         case BEGIN_MAP:
-            path.push(TypeMapCollector.escapeJsonPointerSegment(key));
+            path.push(escapeJsonPointerSegment(key));
             return;
 
         case END_MAP:
@@ -59,14 +60,14 @@ public final class TermMapCollector implements EventConsumer {
 
         case TERM_KEY:
             if (path.isEmpty()) {
-                consumer.accept("/" + TypeMapCollector.escapeJsonPointerSegment(key), value);
+                consumer.accept("/" + escapeJsonPointerSegment(key), value);
                 return;
 
             }
             var pointer = new ArrayList<String>(path.size());
             path.stream().map(Object::toString).forEach(pointer::add);
             Collections.reverse(pointer);
-            pointer.add(TypeMapCollector.escapeJsonPointerSegment(key));
+            pointer.add(escapeJsonPointerSegment(key));
 
             consumer.accept("/" + String.join("/", pointer), value);
 
@@ -81,4 +82,22 @@ public final class TermMapCollector implements EventConsumer {
             return;
         }
     }
+
+    /** Escape a single reference token (RFC6901): ~ -> ~0 and / -> ~1 */
+    static String escapeJsonPointerSegment(String s) {
+        Objects.requireNonNull(s, "segment");
+        int n = s.length();
+        StringBuilder sb = new StringBuilder(n + 4); // small growth room
+        for (int i = 0; i < n; ++i) {
+            char c = s.charAt(i);
+            if (c == '~')
+                sb.append("~0");
+            else if (c == '/')
+                sb.append("~1");
+            else
+                sb.append(c);
+        }
+        return sb.toString();
+    }
+
 }

@@ -41,7 +41,7 @@ public class LoaderException extends Exception {
         UNSPECIFIED,
     }
 
-    private static final long serialVersionUID = -4582534653970001228L;
+    private static final long serialVersionUID = 7134334808256426062L;
 
     private final URI uri;
     private final ErrorCode code;

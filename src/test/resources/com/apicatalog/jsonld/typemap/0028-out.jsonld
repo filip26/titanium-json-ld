@@ -1,5 +1,0 @@
-{
-    "/": "http://example.org/vocab#test",
-    "/date": "http://example.org/vocab#dateTime",
-    "/embed/expandedDate": "http://example.org/vocab#dateTime"
-}
