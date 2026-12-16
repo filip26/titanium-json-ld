@@ -19,6 +19,8 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -170,6 +172,14 @@ public final class QuadsToJsonLd {
     private Map<String, Reference> referenceOnce;
     private JsonLdException error;
 
+    // Predicate values are scanned for duplicates up to this size, then
+    // indexed
+    private static final int INDEX_THRESHOLD = 16;
+
+    // Index of predicate values larger than INDEX_THRESHOLD, keyed by
+    // the values collection instance, so adding N values to one predicate is not O(N^2)
+    private final Map<Collection<?>, Set<Object>> indexes;
+
     /**
      * Creates a new RDF-to-JSON-LD converter.
      * <p>
@@ -190,6 +200,7 @@ public final class QuadsToJsonLd {
         this.graphMap = new GraphMap();
         this.referenceOnce = new LinkedHashMap<>();
         this.compoundLiteralSubjects = new LinkedHashMap<>();
+        this.indexes = new IdentityHashMap<>();
 
         // default values
         this.ordered = false;
@@ -681,10 +692,7 @@ public final class QuadsToJsonLd {
             final var type = graphMap.get(graphName, subject, Keywords.TYPE);
 
             if (type.isPresent()) {
-                var types = new ArrayList<Object>((Collection<?>) type.get());
-                types.add(object);
-
-                graphMap.set(graphName, subject, Keywords.TYPE, types);
+                graphMap.set(graphName, subject, Keywords.TYPE, append((Collection<?>) type.get(), object));
                 return;
             }
 
@@ -710,13 +718,11 @@ public final class QuadsToJsonLd {
         // 5.7.7.
         if (predicateValue.isPresent()) {
 
-            var array = (Collection<?>) predicateValue.get();
+            final var current = (Collection<?>) predicateValue.get();
+            final var values = addIfAbsent(current, value);
 
-            if (!array.contains(value)) {
-                var list = new ArrayList<Object>(array);
-                list.add(value);
-
-                graphMap.set(graphName, subject, predicate, list);
+            if (values != current) {
+                graphMap.set(graphName, subject, predicate, values);
             }
 
         } else {
@@ -745,6 +751,46 @@ public final class QuadsToJsonLd {
                     predicate,
                     value));
         }
+    }
+
+    /**
+     * Adds the value to the predicate values unless an equal value is already
+     * present (5.7.7.).
+     *
+     * @return the collection holding the values, to be stored in place of
+     *         {@code values} if it is a different instance
+     */
+    private Collection<?> addIfAbsent(final Collection<?> values, final Object value) {
+
+        // more than one value, a mutable list updated in place
+        if (values.size() > INDEX_THRESHOLD) {
+            if (indexes.computeIfAbsent(values, HashSet::new).add(value)) {
+                append(values, value);
+            }
+            return values;
+        }
+
+        return values.contains(value)
+                ? values
+                : append(values, value);
+    }
+
+    /**
+     * Appends a value to a collection, in place if it is a mutable
+     * {@link ArrayList}, so repeated appends do not copy the whole collection
+     * every time.
+     */
+    @SuppressWarnings("unchecked")
+    private static Collection<?> append(final Collection<?> values, final Object value) {
+
+        if (values instanceof ArrayList<?> array) {
+            ((List<Object>) array).add(value);
+            return array;
+        }
+
+        final var array = new ArrayList<Object>(values);
+        array.add(value);
+        return array;
     }
 
     /**
