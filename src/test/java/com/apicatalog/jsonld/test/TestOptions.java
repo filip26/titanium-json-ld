@@ -54,8 +54,10 @@ public class TestOptions {
     public URI redirectTo;
     public Integer httpStatus;
     public Set<String> httpLink;
+
     public Options.ProcessingPolicy undefinedTerms = Options.ProcessingPolicy.Ignore;
     public Options.ProcessingPolicy droppedNodes = Options.ProcessingPolicy.Ignore;
+    public Options.ProcessingPolicy invalidStatements = Options.ProcessingPolicy.Ignore;
 
     public static final TestOptions create(Map<String, ?> node, String baseUri) {
 
@@ -162,6 +164,15 @@ public class TestOptions {
 
             case "useInlineContexts":
                 options.useInlineContexts = Boolean.TRUE.equals(entry.getValue());
+                break;
+                
+            case "processingPolicy":
+                var policy = ProcessingPolicy.valueOf((String) entry.getValue());
+
+                options.droppedNodes = policy;
+                options.undefinedTerms = policy;
+                options.invalidStatements = policy;
+                break;
 
             case "processorFeature":
                 // ignore feature declaration
@@ -231,6 +242,9 @@ public class TestOptions {
 
         Optional.ofNullable(droppedNodes)
                 .ifPresent(options::droppedNodes);
+
+        Optional.ofNullable(invalidStatements)
+                .ifPresent(options::invalidStatements);
 
         Optional.ofNullable(useInlineContexts)
                 .ifPresent(options::useInlineContexts);
