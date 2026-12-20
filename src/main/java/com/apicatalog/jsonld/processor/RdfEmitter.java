@@ -66,7 +66,7 @@ public final class RdfEmitter {
 
         final var expanded = Expander.expand(input, expansionOptions, runtime);
 
-        toRdf(expanded, consumer, options, runtime);
+        expandedToRdf(expanded, consumer, options, runtime);
     }
 
     public static void toRdf(
@@ -88,10 +88,32 @@ public final class RdfEmitter {
                 expansionOptions,
                 runtime);
 
-        toRdf(expanded, consumer, options, runtime);
+        expandedToRdf(expanded, consumer, options, runtime);
     }
 
     public static void toRdf(
+            Collection<?> input,
+            QuadConsumer consumer,
+            Options options,
+            Execution runtime) throws JsonLdException {
+
+        final Options expansionOptions = Options.copyOf(options);
+
+        expansionOptions.mode(options.mode());
+        expansionOptions.base(options.base());
+        expansionOptions.expandContext(options.expandContext());
+
+        final var expanded = Expander.expand(
+                input,
+                Expander.context(null, null, options, runtime),
+                options.base(),
+                expansionOptions,
+                runtime);
+
+        expandedToRdf(expanded, consumer, options, runtime);
+    }
+
+    private static void expandedToRdf(
             Collection<?> expanded,
             QuadConsumer consumer,
             Options options,

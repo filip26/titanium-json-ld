@@ -400,7 +400,9 @@ public final class ObjectExpansion {
             if (!frameExpansion && result.isEmpty()
                     || result.containsKey(Keywords.VALUE)
                     || result.containsKey(Keywords.LIST)) {
-                Expansion.enforceNodePolicy(params.options().droppedNodes(), term);
+                if (!result.isEmpty()) {
+                    Expansion.enforceNodePolicy(params.options().droppedNodes(), term);
+                }
                 return null;
             }
 

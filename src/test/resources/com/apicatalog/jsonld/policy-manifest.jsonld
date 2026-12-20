@@ -75,7 +75,7 @@
         ],
         "name": "Test undefined term fail policy",
         "input": "policy/undefined-term-1-in.json",
-      "expectErrorCode": "UNDEFINED_TERM",
+        "expectErrorCode": "UNDEFINED_TERM",
         "option": {
           "expandContext": "policy/undefined-term-context.json",
           "undefinedTermPolicy": "Fail"
@@ -107,6 +107,19 @@
         "option": {
           "expandContext": "policy/undefined-term-context.json",
           "undefinedTermPolicy": "Fail"
+        }
+      },
+      {
+        "@id": "#t0022",
+        "@type": [
+          "jld:PositiveEvaluationTest",
+          "jld:ToRDFTest"
+        ],
+        "name": "Test empty map: issue #476",
+        "input": "policy/empty-map-in.json",
+        "expect": "policy/empty-map-in.json",
+        "option": {
+          "processingPolicy": "Fail"
         }
       }
   ]
