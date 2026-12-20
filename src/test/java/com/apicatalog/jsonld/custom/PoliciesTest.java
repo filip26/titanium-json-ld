@@ -18,6 +18,7 @@ package com.apicatalog.jsonld.custom;
 import static org.junit.jupiter.api.Assertions.fail;
 
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.Objects;
 import java.util.stream.Stream;
 
@@ -27,7 +28,9 @@ import org.junit.jupiter.params.provider.MethodSource;
 import com.apicatalog.jsonld.Document;
 import com.apicatalog.jsonld.JsonLd;
 import com.apicatalog.jsonld.JsonLdException;
+import com.apicatalog.jsonld.Options.ProcessingPolicy;
 import com.apicatalog.jsonld.TestComponents;
+import com.apicatalog.jsonld.loader.SchemeRouter;
 import com.apicatalog.jsonld.loader.StaticLoader;
 import com.apicatalog.jsonld.processor.Expander;
 import com.apicatalog.jsonld.runtime.Execution;
@@ -35,6 +38,8 @@ import com.apicatalog.jsonld.runtime.TermMapCollector;
 import com.apicatalog.jsonld.test.JunitRunner;
 import com.apicatalog.jsonld.test.TestCase;
 import com.apicatalog.jsonld.test.TestCase.Type;
+import com.apicatalog.rdf.model.RdfQuad;
+import com.apicatalog.rdf.provider.QuadSetProvider;
 import com.apicatalog.jsonld.test.TestManifest;
 import com.apicatalog.web.media.MediaType;
 
@@ -59,6 +64,9 @@ class PoliciesTest {
                     .fallback(options.loader())
                     .build());
 
+            options.loader(SchemeRouter.builder().route("http", TestComponents.HTTP_LOADER).fallback(options.loader())
+                    .build());
+
             if (testCase.type.contains(Type.EXPAND_TEST)) {
                 Expander.expand(
                         Document.load(testCase.input, options),
@@ -66,9 +74,10 @@ class PoliciesTest {
                         Execution.create(options).addEventConsumer(termMapper));
 
             } else if (testCase.type.contains(Type.TO_RDF_TEST)) {
+                final var set = new LinkedHashSet<RdfQuad>();
                 JsonLd.toRdf(
                         Document.load(testCase.input, options),
-                        null,
+                        new QuadSetProvider(set)::quad,
                         options);
 
             } else {

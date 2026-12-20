@@ -121,6 +121,19 @@
         "option": {
           "processingPolicy": "Fail"
         }
+      },
+      {
+        "@id": "#t0023",
+        "@type": [
+          "jld:PositiveEvaluationTest",
+          "jld:ToRDFTest"
+        ],
+        "name": "Test arra with one element: issue #477",
+        "input": "policy/array-with-one-element-in.json",
+        "expect": "policy/empty-map-in.json",
+        "option": {
+          "processingPolicy": "Fail"
+        }
       }
   ]
 }

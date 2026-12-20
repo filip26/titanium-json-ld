@@ -1,0 +1,8 @@
+[
+  {
+    "@context": "http://schema.org",
+    "@id": "https://data.example.org/dataset/entity",
+    "@type": "Thing",
+    "description": "A value that ends with a colon:"
+  }
+]
