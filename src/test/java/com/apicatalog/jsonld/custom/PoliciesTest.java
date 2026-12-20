@@ -19,18 +19,21 @@ import static org.junit.jupiter.api.Assertions.fail;
 
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.stream.Stream;
 
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import com.apicatalog.jsonld.Document;
 import com.apicatalog.jsonld.JsonLd;
 import com.apicatalog.jsonld.JsonLdException;
+import com.apicatalog.jsonld.Options;
 import com.apicatalog.jsonld.Options.ProcessingPolicy;
 import com.apicatalog.jsonld.TestComponents;
-import com.apicatalog.jsonld.loader.SchemeRouter;
 import com.apicatalog.jsonld.loader.StaticLoader;
 import com.apicatalog.jsonld.processor.Expander;
 import com.apicatalog.jsonld.runtime.Execution;
@@ -38,9 +41,9 @@ import com.apicatalog.jsonld.runtime.TermMapCollector;
 import com.apicatalog.jsonld.test.JunitRunner;
 import com.apicatalog.jsonld.test.TestCase;
 import com.apicatalog.jsonld.test.TestCase.Type;
+import com.apicatalog.jsonld.test.TestManifest;
 import com.apicatalog.rdf.model.RdfQuad;
 import com.apicatalog.rdf.provider.QuadSetProvider;
-import com.apicatalog.jsonld.test.TestManifest;
 import com.apicatalog.web.media.MediaType;
 
 class PoliciesTest {
@@ -62,9 +65,6 @@ class PoliciesTest {
                     .classpath("https://w3id.org/vc-barcodes/v1", "/com/apicatalog/jsonld/loader/vc-barcodes-v1.jsonld")
                     .classpath("https://w3id.org/utopia/v2", "/com/apicatalog/jsonld/loader/utopia-v2-context.jsonld")
                     .fallback(options.loader())
-                    .build());
-
-            options.loader(SchemeRouter.builder().route("http", TestComponents.HTTP_LOADER).fallback(options.loader())
                     .build());
 
             if (testCase.type.contains(Type.EXPAND_TEST)) {
@@ -105,6 +105,19 @@ class PoliciesTest {
         }
     }
 
+    @Test
+    void testIssue477() throws JsonLdException {
+
+        var input = List.of(Map.of("@context", Map.of("@vocab", "https://schema.org/"), "@type", "Person"));
+
+        // must not fail
+        final var set = new LinkedHashSet<RdfQuad>();
+        JsonLd.toRdf(
+                input,
+                new QuadSetProvider(set)::quad,
+                Options.create().processingPolicy(ProcessingPolicy.Fail));
+    }
+    
     static final Stream<TestCase> data() throws JsonLdException {
         return TestManifest
                 .load(

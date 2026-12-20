@@ -44,7 +44,7 @@ import com.apicatalog.rdf.nquads.NQuadsWriter;
 import com.apicatalog.rdf.provider.QuadEmitter;
 import com.apicatalog.rdf.provider.QuadSetProvider;
 import com.apicatalog.tree.io.Tree;
-import com.apicatalog.tree.io.jakcson.Jackson2Emitter;
+import com.apicatalog.tree.io.jackson.Jackson2Emitter;
 import com.apicatalog.web.media.MediaType;
 
 public class JunitRunner {

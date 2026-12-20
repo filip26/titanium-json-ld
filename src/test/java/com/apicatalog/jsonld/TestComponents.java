@@ -28,7 +28,7 @@ import com.apicatalog.jsonld.loader.HttpLoader;
 import com.apicatalog.jsonld.loader.UriFilter;
 import com.apicatalog.jsonld.loader.ZipResourceLoader;
 import com.apicatalog.tree.io.Tree;
-import com.apicatalog.tree.io.jakcson.Jackson2Parser;
+import com.apicatalog.tree.io.jackson.Jackson2Parser;
 import com.apicatalog.web.media.MediaType;
 import com.fasterxml.jackson.core.JsonFactory;
 
