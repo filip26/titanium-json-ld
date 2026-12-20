@@ -164,7 +164,8 @@ public class TestOptions {
 
             case "useInlineContexts":
                 options.useInlineContexts = Boolean.TRUE.equals(entry.getValue());
-
+                break;
+                
             case "processingPolicy":
                 var policy = ProcessingPolicy.valueOf((String) entry.getValue());
 
