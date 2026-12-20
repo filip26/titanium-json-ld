@@ -43,6 +43,12 @@ public final class TestComponents {
 
     public static final JsonFactory JSON_FACTORY = JsonFactory.builder()
             .build();
+    
+//    public static final Gson GSON = new GsonBuilder()
+//            .setObjectToNumberStrategy(LongOrBigNumberStrategy.getInstance())
+//            .serializeNulls()
+//            .disableHtmlEscaping()
+//            .create();
 
     public static final HttpClient HTTP_CLIENT = HttpClient
             .newBuilder()
@@ -56,6 +62,7 @@ public final class TestComponents {
 
     public static Object read(MediaType contentType, Reader reader) {
         try (var parser = new Jackson2Parser(JSON_FACTORY.createParser(reader))) {
+//            try (var parser = GsonParser.newParser(reader, GSON)) {            
             return Tree.read(parser);
 
         } catch (IOException e) {
@@ -65,6 +72,7 @@ public final class TestComponents {
 
     public static Object parseJson(String json) {
         try (var parser = new Jackson2Parser(JSON_FACTORY.createParser(json))) {
+//        try (var parser = GsonParser.newParser(new StringReader(json), GSON)) {  
             return Tree.read(parser);
 
         } catch (IOException e) {

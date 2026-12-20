@@ -346,6 +346,8 @@ public class JunitRunner {
                 TestComponents.JSON_FACTORY
                         .createGenerator(out)
                         .useDefaultPrettyPrinter())) {
+//            try (var jsonWriter = GsonEmitter.newEmitter(out, TestComponents.GSON)) {
+
             Tree.write(result, jsonWriter);
 
         } catch (IOException e) {
